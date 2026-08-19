@@ -1,0 +1,16 @@
+{
+    "name": "Beatitude.Systems",
+    "rootNamespace": "Beatitude.Systems",
+    "references": [
+        "Beatitude.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

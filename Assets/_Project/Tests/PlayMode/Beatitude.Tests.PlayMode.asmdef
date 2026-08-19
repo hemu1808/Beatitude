@@ -1,0 +1,25 @@
+{
+    "name": "Beatitude.Tests.PlayMode",
+    "rootNamespace": "Beatitude.Tests.PlayMode",
+    "references": [
+        "Beatitude.Core",
+        "Beatitude.Systems",
+        "Beatitude.Infrastructure",
+        "Beatitude.Gameplay",
+        "Beatitude.UI",
+        "Beatitude.Audio"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

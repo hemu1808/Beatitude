@@ -1,0 +1,21 @@
+{
+    "name": "Beatitude.UI",
+    "rootNamespace": "Beatitude.UI",
+    "references": [
+        "Beatitude.Core",
+        "Beatitude.Gameplay",
+        "Beatitude.Infrastructure",
+        "VContainer",
+        "UniTask",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

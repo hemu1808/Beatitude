@@ -1,0 +1,40 @@
+name: Build iOS
+
+on:
+  push:
+    branches:
+      - main
+      - 'release/*'
+
+jobs:
+  build:
+    name: Build for iOS
+    runs-on: macos-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Library
+        uses: actions/cache@v3
+        with:
+          path: Library
+          key: Library-iOS
+          restore-keys: |
+            Library-
+
+      - name: Build iOS Xcode Project
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          projectPath: .
+          targetPlatform: iOS
+          buildMethod: UnityBuilderAction.BuildScript.Build
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: iOS Xcode Project
+          path: build/iOS

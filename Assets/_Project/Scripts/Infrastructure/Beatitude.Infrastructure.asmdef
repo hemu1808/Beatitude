@@ -1,0 +1,20 @@
+{
+    "name": "Beatitude.Infrastructure",
+    "rootNamespace": "Beatitude.Infrastructure",
+    "references": [
+        "Beatitude.Core",
+        "VContainer",
+        "MessagePipe",
+        "MessagePipe.VContainer",
+        "UniTask"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
