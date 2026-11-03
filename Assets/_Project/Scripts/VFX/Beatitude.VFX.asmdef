@@ -1,0 +1,20 @@
+{
+    "name": "Beatitude.VFX",
+    "rootNamespace": "Beatitude.VFX",
+    "references": [
+        "Beatitude.Core",
+        "Beatitude.Infrastructure.Events",
+        "VContainer",
+        "MessagePipe",
+        "UniTask"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

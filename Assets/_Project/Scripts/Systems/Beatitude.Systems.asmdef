@@ -2,7 +2,11 @@
     "name": "Beatitude.Systems",
     "rootNamespace": "Beatitude.Systems",
     "references": [
-        "Beatitude.Core"
+        "Beatitude.Core",
+        "Beatitude.Infrastructure.Events",
+        "VContainer",
+        "MessagePipe",
+        "UniTask"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

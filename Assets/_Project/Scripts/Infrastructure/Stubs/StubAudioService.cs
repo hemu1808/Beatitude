@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Beatitude.Audio;
 using UnityEngine;
 
@@ -9,7 +10,17 @@ namespace Beatitude.Infrastructure.Stubs
     /// </summary>
     public sealed class StubAudioService : IAudioService
     {
+        private readonly Dictionary<string, float> _parameters = new Dictionary<string, float>();
         private bool _warned;
+
+        /// <inheritdoc />
+        public float MasterVolume { get; private set; } = 1f;
+
+        /// <inheritdoc />
+        public float MusicVolume { get; private set; } = 0.8f;
+
+        /// <inheritdoc />
+        public float SfxVolume { get; private set; } = 1f;
 
         private void WarnOnce()
         {
@@ -27,16 +38,40 @@ namespace Beatitude.Infrastructure.Stubs
         public void PlayOneShot(string eventPath, float x, float y, float z) => WarnOnce();
 
         /// <inheritdoc />
-        public void SetGlobalParameter(string name, float value) { }
+        public void SetGlobalParameter(string name, float value)
+        {
+            if (!string.IsNullOrEmpty(name))
+            {
+                _parameters[name] = value;
+            }
+        }
 
         /// <inheritdoc />
-        public void SetMasterVolume(float volume) { }
+        public float GetGlobalParameter(string name)
+        {
+            return !string.IsNullOrEmpty(name) && _parameters.TryGetValue(name, out float val) ? val : 0f;
+        }
 
         /// <inheritdoc />
-        public void SetMusicVolume(float volume) { }
+        public void SetMusicTension(float tension) => SetGlobalParameter("Tension", Mathf.Clamp01(tension));
 
         /// <inheritdoc />
-        public void SetSfxVolume(float volume) { }
+        public void SetMusicProgress(float progress) => SetGlobalParameter("Progress", Mathf.Clamp01(progress));
+
+        /// <inheritdoc />
+        public void SetMusicSpeed(float speed) => SetGlobalParameter("Speed", Mathf.Clamp01(speed));
+
+        /// <inheritdoc />
+        public void SetBiome(int biomeIndex) => SetGlobalParameter("Biome", Mathf.Clamp(biomeIndex, 0, 4));
+
+        /// <inheritdoc />
+        public void SetMasterVolume(float volume) => MasterVolume = Mathf.Clamp01(volume);
+
+        /// <inheritdoc />
+        public void SetMusicVolume(float volume) => MusicVolume = Mathf.Clamp01(volume);
+
+        /// <inheritdoc />
+        public void SetSfxVolume(float volume) => SfxVolume = Mathf.Clamp01(volume);
 
         /// <inheritdoc />
         public void StopAll() { }

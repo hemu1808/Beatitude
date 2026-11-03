@@ -3,8 +3,17 @@
     "rootNamespace": "Beatitude.Tests.EditMode",
     "references": [
         "Beatitude.Core",
+        "Beatitude.Infrastructure.Events",
         "Beatitude.Systems",
-        "Beatitude.Infrastructure"
+        "Beatitude.Audio",
+        "Beatitude.VFX",
+        "Beatitude.Infrastructure",
+        "Beatitude.Gameplay",
+        "Beatitude.UI",
+        "Beatitude.Infrastructure.DI",
+        "VContainer",
+        "MessagePipe",
+        "UniTask"
     ],
     "includePlatforms": [
         "Editor"

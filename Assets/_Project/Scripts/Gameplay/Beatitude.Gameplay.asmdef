@@ -3,8 +3,15 @@
     "rootNamespace": "Beatitude.Gameplay",
     "references": [
         "Beatitude.Core",
+        "Beatitude.Infrastructure.Events",
+        "Beatitude.Infrastructure",
+        "Beatitude.Systems",
+        "Beatitude.Audio",
+        "Beatitude.VFX",
         "VContainer",
-        "UniTask"
+        "UniTask",
+        "Unity.InputSystem",
+        "MessagePipe"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

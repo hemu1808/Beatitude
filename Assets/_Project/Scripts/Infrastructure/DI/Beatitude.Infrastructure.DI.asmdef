@@ -1,0 +1,27 @@
+{
+    "name": "Beatitude.Infrastructure.DI",
+    "rootNamespace": "Beatitude.Infrastructure.DI",
+    "references": [
+        "Beatitude.Core",
+        "Beatitude.Infrastructure.Events",
+        "Beatitude.Systems",
+        "Beatitude.Audio",
+        "Beatitude.VFX",
+        "Beatitude.Infrastructure",
+        "Beatitude.Gameplay",
+        "Beatitude.UI",
+        "VContainer",
+        "MessagePipe",
+        "MessagePipe.VContainer",
+        "UniTask"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

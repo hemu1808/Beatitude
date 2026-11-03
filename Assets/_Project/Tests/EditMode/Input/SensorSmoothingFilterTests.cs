@@ -1,0 +1,98 @@
+using NUnit.Framework;
+using Beatitude.Gameplay.Input;
+using UnityEngine;
+
+namespace Beatitude.Tests.EditMode.Input
+{
+    /// <summary>
+    /// Tests for the SensorSmoothingFilter EMA implementation.
+    /// </summary>
+    [TestFixture]
+    public sealed class SensorSmoothingFilterTests
+    {
+        [Test]
+        public void Filter_FirstCall_ReturnsRawInput()
+        {
+            var filter = new SensorSmoothingFilter(0.5f);
+            var result = filter.Filter(new Vector2(0.7f, 0.3f));
+            Assert.AreEqual(0.7f, result.x, 0.001f);
+            Assert.AreEqual(0.3f, result.y, 0.001f);
+        }
+
+        [Test]
+        public void Filter_SecondCall_AppliesSmoothing()
+        {
+            var filter = new SensorSmoothingFilter(0.5f);
+            filter.Filter(new Vector2(1f, 0f));  // first: initializes
+            var result = filter.Filter(new Vector2(0f, 0f));  // second: smoothed
+            // EMA: 0.5 * 0 + 0.5 * 1 = 0.5
+            Assert.AreEqual(0.5f, result.x, 0.001f);
+            Assert.AreEqual(0f, result.y, 0.001f);
+        }
+
+        [Test]
+        public void Filter_HighAlpha_MoreResponsive()
+        {
+            var filter = new SensorSmoothingFilter(0.9f);
+            filter.Filter(new Vector2(1f, 0f));
+            var result = filter.Filter(new Vector2(0f, 0f));
+            // EMA: 0.9 * 0 + 0.1 * 1 = 0.1
+            Assert.AreEqual(0.1f, result.x, 0.001f);
+        }
+
+        [Test]
+        public void Filter_LowAlpha_MoreSmooth()
+        {
+            var filter = new SensorSmoothingFilter(0.1f);
+            filter.Filter(new Vector2(1f, 0f));
+            var result = filter.Filter(new Vector2(0f, 0f));
+            // EMA: 0.1 * 0 + 0.9 * 1 = 0.9
+            Assert.AreEqual(0.9f, result.x, 0.001f);
+        }
+
+        [Test]
+        public void Filter_ConstantInput_ConvergesToInput()
+        {
+            var filter = new SensorSmoothingFilter(0.3f);
+            var target = new Vector2(0.5f, -0.5f);
+            Vector2 result = Vector2.zero;
+            for (int i = 0; i < 100; i++)
+            {
+                result = filter.Filter(target);
+            }
+            Assert.AreEqual(target.x, result.x, 0.01f);
+            Assert.AreEqual(target.y, result.y, 0.01f);
+        }
+
+        [Test]
+        public void Reset_ClearsState()
+        {
+            var filter = new SensorSmoothingFilter(0.5f);
+            filter.Filter(new Vector2(1f, 1f));
+            filter.Filter(new Vector2(0.5f, 0.5f));
+            filter.Reset();
+
+            // After reset, next call should return raw input again
+            var result = filter.Filter(new Vector2(0.2f, 0.3f));
+            Assert.AreEqual(0.2f, result.x, 0.001f);
+            Assert.AreEqual(0.3f, result.y, 0.001f);
+        }
+
+        [Test]
+        public void SetAlpha_ClampsToZeroOne()
+        {
+            var filter = new SensorSmoothingFilter();
+            filter.SetAlpha(1.5f);
+            Assert.AreEqual(1f, filter.Alpha, 0.001f);
+            filter.SetAlpha(-0.5f);
+            Assert.AreEqual(0f, filter.Alpha, 0.001f);
+        }
+
+        [Test]
+        public void Constructor_DefaultAlpha_Is035()
+        {
+            var filter = new SensorSmoothingFilter();
+            Assert.AreEqual(0.35f, filter.Alpha, 0.001f);
+        }
+    }
+}

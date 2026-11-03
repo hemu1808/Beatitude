@@ -1,0 +1,127 @@
+using System.Threading.Tasks;
+using Beatitude.Gameplay.Input;
+using Beatitude.Systems.Settings;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Beatitude.Tests.EditMode.Input
+{
+    /// <summary>
+    /// Unit tests for InputRouter provider prioritization, fallback, and settings integration.
+    /// </summary>
+    [TestFixture]
+    public sealed class InputRouterTests
+    {
+        private sealed class FakeMotionInputProvider : IMotionInputProvider
+        {
+            public FakeMotionInputProvider(string displayName, int priority, bool isAvailable, Vector2 tilt)
+            {
+                DisplayName = displayName;
+                Priority = priority;
+                IsAvailable = isAvailable;
+                _tilt = tilt;
+            }
+
+            private readonly Vector2 _tilt;
+            public bool IsAvailable { get; set; }
+            public string DisplayName { get; }
+            public int Priority { get; }
+            public bool IsEnabled { get; private set; }
+
+            public Vector2 GetTiltVector() => IsEnabled ? _tilt : Vector2.zero;
+            public void Enable() => IsEnabled = true;
+            public void Disable() => IsEnabled = false;
+        }
+
+        private sealed class FakeSettingsService : ISettingsService
+        {
+            public float MasterVolume { get; set; } = 1f;
+            public float MusicVolume { get; set; } = 1f;
+            public float SfxVolume { get; set; } = 1f;
+            public bool HapticsEnabled { get; set; } = true;
+            public string InputMode { get; set; } = string.Empty;
+            public float GyroSensitivity { get; set; } = 1f;
+            public Task LoadAsync() => Task.CompletedTask;
+            public Task SaveAsync() => Task.CompletedTask;
+        }
+
+        [Test]
+        public void Initialize_SelectsHighestPriorityAvailableProvider()
+        {
+            var gyro = new FakeMotionInputProvider("Gyroscope", 100, isAvailable: false, new Vector2(1f, 0f));
+            var accel = new FakeMotionInputProvider("Accelerometer", 75, isAvailable: true, new Vector2(0.5f, 0.5f));
+            var touch = new FakeMotionInputProvider("Touch Joystick", 50, isAvailable: true, new Vector2(0f, 1f));
+
+            using var router = new InputRouter(new IMotionInputProvider[] { touch, gyro, accel });
+            router.Initialize();
+
+            Assert.AreEqual("Accelerometer", router.ActiveProviderName);
+            Assert.IsTrue(accel.IsEnabled);
+            Assert.IsFalse(touch.IsEnabled);
+            Assert.AreEqual(new Vector2(0.5f, 0.5f), router.GetTiltVector());
+        }
+
+        [Test]
+        public void Initialize_RespectsPreferredProviderFromSettings()
+        {
+            var gyro = new FakeMotionInputProvider("Gyroscope", 100, isAvailable: true, new Vector2(1f, 0f));
+            var touch = new FakeMotionInputProvider("Touch Joystick", 50, isAvailable: true, new Vector2(0f, 1f));
+            var settings = new FakeSettingsService { InputMode = "Touch Joystick" };
+
+            using var router = new InputRouter(new IMotionInputProvider[] { gyro, touch }, settings);
+            router.Initialize();
+
+            Assert.AreEqual("Touch Joystick", router.ActiveProviderName);
+            Assert.IsTrue(touch.IsEnabled);
+            Assert.IsFalse(gyro.IsEnabled);
+        }
+
+        [Test]
+        public void SwitchTo_DisablesPreviousAndEnablesNewProvider()
+        {
+            var gyro = new FakeMotionInputProvider("Gyroscope", 100, isAvailable: true, new Vector2(1f, 0f));
+            var touch = new FakeMotionInputProvider("Touch Joystick", 50, isAvailable: true, new Vector2(0f, 1f));
+
+            using var router = new InputRouter(new IMotionInputProvider[] { gyro, touch });
+            router.Initialize();
+            Assert.IsTrue(gyro.IsEnabled);
+
+            bool switched = router.SwitchTo("Touch Joystick");
+
+            Assert.IsTrue(switched);
+            Assert.IsFalse(gyro.IsEnabled);
+            Assert.IsTrue(touch.IsEnabled);
+            Assert.AreEqual("Touch Joystick", router.ActiveProviderName);
+        }
+
+        [Test]
+        public void SwitchToFallback_SelectsNextHighestAvailableProvider()
+        {
+            var gyro = new FakeMotionInputProvider("Gyroscope", 100, isAvailable: true, Vector2.right);
+            var touch = new FakeMotionInputProvider("Touch Joystick", 50, isAvailable: true, Vector2.up);
+
+            using var router = new InputRouter(new IMotionInputProvider[] { gyro, touch });
+            router.Initialize();
+
+            router.SwitchToFallback();
+
+            Assert.AreEqual("Touch Joystick", router.ActiveProviderName);
+            Assert.IsFalse(gyro.IsEnabled);
+            Assert.IsTrue(touch.IsEnabled);
+        }
+
+        [Test]
+        public void Dispose_DisablesActiveProvider()
+        {
+            var gyro = new FakeMotionInputProvider("Gyroscope", 100, isAvailable: true, Vector2.right);
+            var router = new InputRouter(new IMotionInputProvider[] { gyro });
+            router.Initialize();
+            Assert.IsTrue(gyro.IsEnabled);
+
+            router.Dispose();
+
+            Assert.IsFalse(gyro.IsEnabled);
+            Assert.IsNull(router.ActiveProvider);
+        }
+    }
+}

@@ -3,9 +3,14 @@
     "rootNamespace": "Beatitude.UI",
     "references": [
         "Beatitude.Core",
-        "Beatitude.Gameplay",
+        "Beatitude.Infrastructure.Events",
+        "Beatitude.Systems",
+        "Beatitude.Audio",
+        "Beatitude.VFX",
         "Beatitude.Infrastructure",
+        "Beatitude.Gameplay",
         "VContainer",
+        "MessagePipe",
         "UniTask",
         "Unity.TextMeshPro"
     ],

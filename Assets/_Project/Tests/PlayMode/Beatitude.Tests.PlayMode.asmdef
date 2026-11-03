@@ -3,11 +3,17 @@
     "rootNamespace": "Beatitude.Tests.PlayMode",
     "references": [
         "Beatitude.Core",
+        "Beatitude.Infrastructure.Events",
         "Beatitude.Systems",
         "Beatitude.Infrastructure",
         "Beatitude.Gameplay",
         "Beatitude.UI",
-        "Beatitude.Audio"
+        "Beatitude.Audio",
+        "Beatitude.VFX",
+        "Beatitude.Infrastructure.DI",
+        "VContainer",
+        "MessagePipe",
+        "UniTask"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

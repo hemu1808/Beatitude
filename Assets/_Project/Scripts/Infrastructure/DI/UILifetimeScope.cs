@@ -1,12 +1,15 @@
+using Beatitude.UI;
+using Beatitude.UI.Screens;
 using VContainer;
 using VContainer.Unity;
 
 namespace Beatitude.Infrastructure.DI
 {
     /// <summary>
-    /// Scene scope for UI scenes.
+    /// Scene lifetime scope for UI navigation and screens.
+    /// Registers all <see cref="IScreen"/> implementations and the stack-based <see cref="ScreenNavigator"/>.
     /// </summary>
-    public class UILifetimeScope : LifetimeScope
+    public sealed class UILifetimeScope : LifetimeScope
     {
         /// <summary>
         /// Configures the dependency injection container for UI.
@@ -14,8 +17,15 @@ namespace Beatitude.Infrastructure.DI
         /// <param name="builder">The container builder.</param>
         protected override void Configure(IContainerBuilder builder)
         {
-            // Placeholder: builder.Register<ScreenNavigator>(Lifetime.Scoped);
-            // Placeholder: register various IScreen implementations here
+            builder.Register<MainMenuScreen>(Lifetime.Scoped).AsSelf().As<IScreen>();
+            builder.Register<GameplayHUDScreen>(Lifetime.Scoped).AsSelf().As<IScreen>();
+            builder.Register<PauseScreen>(Lifetime.Scoped).AsSelf().As<IScreen>();
+            builder.Register<LevelCompleteScreen>(Lifetime.Scoped).AsSelf().As<IScreen>();
+            builder.Register<SettingsScreen>(Lifetime.Scoped).AsSelf().As<IScreen>();
+            builder.Register<CalibrationScreen>(Lifetime.Scoped).AsSelf().As<IScreen>();
+            builder.Register<LeaderboardScreen>(Lifetime.Scoped).AsSelf().As<IScreen>();
+
+            builder.Register<ScreenNavigator>(Lifetime.Scoped);
         }
     }
 }

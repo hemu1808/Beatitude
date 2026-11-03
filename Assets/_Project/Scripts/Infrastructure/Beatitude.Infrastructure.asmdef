@@ -3,6 +3,10 @@
     "rootNamespace": "Beatitude.Infrastructure",
     "references": [
         "Beatitude.Core",
+        "Beatitude.Infrastructure.Events",
+        "Beatitude.Systems",
+        "Beatitude.Audio",
+        "Beatitude.VFX",
         "VContainer",
         "MessagePipe",
         "MessagePipe.VContainer",

@@ -1,9 +1,12 @@
 using Beatitude.Audio;
+using Beatitude.Core.Difficulty;
 using Beatitude.Core.GameState;
 using Beatitude.Core.GameState.States;
 using Beatitude.Core.GameState.Transitions;
+using Beatitude.Core.Pathfinding;
+using Beatitude.Core.Scoring;
+using Beatitude.Infrastructure.AssetManagement;
 using Beatitude.Infrastructure.Events;
-using Beatitude.Infrastructure.Stubs;
 using Beatitude.Systems.Analytics;
 using Beatitude.Systems.Localization;
 using Beatitude.Systems.Progression;
@@ -17,7 +20,7 @@ namespace Beatitude.Infrastructure.DI
 {
     /// <summary>
     /// Root lifetime scope for the entire project.
-    /// Manages application-wide singletons, core state machine, service stubs, and MessagePipe event brokers.
+    /// Manages application-wide singletons, core state machine, production services, and MessagePipe event brokers.
     /// </summary>
     public class ProjectLifetimeScope : LifetimeScope
     {
@@ -27,13 +30,31 @@ namespace Beatitude.Infrastructure.DI
         /// <param name="builder">The container builder.</param>
         protected override void Configure(IContainerBuilder builder)
         {
-            // Register Services
-            builder.Register<StubSaveService>(Lifetime.Singleton).As<ISaveService>();
-            builder.Register<StubSettingsService>(Lifetime.Singleton).As<ISettingsService>();
-            builder.Register<NullAnalyticsService>(Lifetime.Singleton).As<IAnalyticsService>();
-            builder.Register<StubAudioService>(Lifetime.Singleton).As<IAudioService>();
-            builder.Register<StubProgressionService>(Lifetime.Singleton).As<IProgressionService>();
-            builder.Register<StubLocalizationService>(Lifetime.Singleton).As<ILocalizationService>();
+            // Register Save & Migration Services
+            builder.Register<MigrationService>(Lifetime.Singleton);
+            builder.Register<LocalSaveService>(Lifetime.Singleton).As<ISaveService>();
+
+            // Register Settings, Accessibility, Analytics, Progression, Localization & Asset Loader
+            builder.Register<AccessibilitySettings>(Lifetime.Singleton);
+            builder.Register<SettingsService>(Lifetime.Singleton).As<ISettingsService>();
+            builder.Register<UnityAnalyticsService>(Lifetime.Singleton).As<IAnalyticsService>().AsImplementedInterfaces();
+            builder.Register<BiomeProgressionTree>(Lifetime.Singleton);
+            builder.Register<ProgressionService>(Lifetime.Singleton).As<IProgressionService>();
+            builder.Register<LocalizationService>(Lifetime.Singleton).As<ILocalizationService>();
+            builder.Register<AddressableLoader>(Lifetime.Singleton).As<IAddressableLoader>().AsImplementedInterfaces();
+
+            // Register Core Scoring, Pathfinding & Adaptive Difficulty Engine
+            builder.Register<ScoreCalculator>(Lifetime.Singleton).As<IScoreCalculator>();
+            builder.Register<LeaderboardRepository>(Lifetime.Singleton);
+            builder.Register<AStarPathfinder>(Lifetime.Singleton).As<IPathfinder>();
+            builder.Register<PlayerPerformanceTracker>(Lifetime.Singleton);
+            builder.Register<AdaptiveDifficultyEngine>(Lifetime.Singleton).As<IDifficultyProvider>();
+
+            // Register Audio & Haptic Services
+            builder.Register<FMODAudioService>(Lifetime.Singleton).As<IAudioService>().AsImplementedInterfaces();
+            builder.Register<MusicParameterController>(Lifetime.Singleton).AsSelf().AsImplementedInterfaces();
+            builder.Register<AmbienceController>(Lifetime.Singleton).AsSelf().AsImplementedInterfaces();
+            builder.Register<HapticFeedbackService>(Lifetime.Singleton).As<IHapticFeedbackService>().AsImplementedInterfaces();
 
             // Register MessagePipe Infrastructure
             var options = builder.RegisterMessagePipe();

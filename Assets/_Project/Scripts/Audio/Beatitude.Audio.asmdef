@@ -3,7 +3,11 @@
     "rootNamespace": "Beatitude.Audio",
     "references": [
         "Beatitude.Core",
-        "Beatitude.Infrastructure"
+        "Beatitude.Systems",
+        "Beatitude.Infrastructure.Events",
+        "VContainer",
+        "MessagePipe",
+        "UniTask"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+using Beatitude.Infrastructure.Events;
+using MessagePipe;
+using VContainer.Unity;
+
+namespace Beatitude.Systems.Analytics
+{
+    /// <summary>
+    /// Immutable record of a single analytics telemetry event.
+    /// </summary>
+    public readonly struct RecordedAnalyticsEvent
+    {
+        public string EventName { get; init; }
+        public IReadOnlyDictionary<string, object> Parameters { get; init; }
+    }
+
+    /// <summary>
+    /// Production analytics service that records structured telemetry and automatically
+    /// subscribes to core gameplay events via MessagePipe for per-maze drop-off and completion tracking.
+    /// </summary>
+    public sealed class UnityAnalyticsService : IAnalyticsService, IInitializable, IDisposable
+    {
+        private readonly List<RecordedAnalyticsEvent> _recordedEvents = new List<RecordedAnalyticsEvent>();
+        private readonly List<(Exception Exception, string Context)> _recordedErrors = new List<(Exception, string)>();
+        private readonly Dictionary<string, string> _userProperties = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        private readonly ISubscriber<MazeGeneratedEvent> _mazeGeneratedSubscriber;
+        private readonly ISubscriber<LevelCompletedEvent> _levelCompletedSubscriber;
+        private readonly ISubscriber<CollectiblePickedUpEvent> _collectibleSubscriber;
+
+        private IDisposable _subscriptions;
+        private bool _disposed;
+
+        /// <summary>Gets all recorded telemetry events in the current session.</summary>
+        public IReadOnlyList<RecordedAnalyticsEvent> RecordedEvents => _recordedEvents;
+
+        /// <summary>Gets all recorded exceptions in the current session.</summary>
+        public IReadOnlyList<(Exception Exception, string Context)> RecordedErrors => _recordedErrors;
+
+        /// <summary>Gets all user properties set in the current session.</summary>
+        public IReadOnlyDictionary<string, string> UserProperties => _userProperties;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="UnityAnalyticsService"/> class.
+        /// </summary>
+        public UnityAnalyticsService(
+            ISubscriber<MazeGeneratedEvent> mazeGeneratedSubscriber = null,
+            ISubscriber<LevelCompletedEvent> levelCompletedSubscriber = null,
+            ISubscriber<CollectiblePickedUpEvent> collectibleSubscriber = null)
+        {
+            _mazeGeneratedSubscriber = mazeGeneratedSubscriber;
+            _levelCompletedSubscriber = levelCompletedSubscriber;
+            _collectibleSubscriber = collectibleSubscriber;
+        }
+
+        /// <inheritdoc />
+        public void Initialize()
+        {
+            var bag = DisposableBag.CreateBuilder();
+            _mazeGeneratedSubscriber?.Subscribe(OnMazeGenerated).AddTo(bag);
+            _levelCompletedSubscriber?.Subscribe(OnLevelCompleted).AddTo(bag);
+            _collectibleSubscriber?.Subscribe(OnCollectiblePickedUp).AddTo(bag);
+            _subscriptions = bag.Build();
+        }
+
+        /// <inheritdoc />
+        public void RecordEvent(string eventName, IDictionary<string, object> parameters = null)
+        {
+            if (_disposed || string.IsNullOrEmpty(eventName))
+            {
+                return;
+            }
+
+            var copy = parameters != null
+                ? new Dictionary<string, object>(parameters)
+                : new Dictionary<string, object>();
+
+            _recordedEvents.Add(new RecordedAnalyticsEvent
+            {
+                EventName = eventName,
+                Parameters = copy
+            });
+        }
+
+        /// <inheritdoc />
+        public void RecordError(Exception exception, string context = null)
+        {
+            if (_disposed || exception == null)
+            {
+                return;
+            }
+
+            _recordedErrors.Add((exception, context ?? string.Empty));
+        }
+
+        /// <inheritdoc />
+        public void SetUserProperty(string key, string value)
+        {
+            if (_disposed || string.IsNullOrEmpty(key))
+            {
+                return;
+            }
+
+            _userProperties[key] = value ?? string.Empty;
+        }
+
+        /// <inheritdoc />
+        public void Flush()
+        {
+            // Self-hosted batch flush hook
+        }
+
+        private void OnMazeGenerated(MazeGeneratedEvent evt)
+        {
+            RecordEvent(
+                AnalyticsEvents.LevelStarted,
+                AnalyticsEvents.LevelParams(0, evt.Algorithm, evt.Width, evt.Height, evt.DifficultyScore));
+        }
+
+        private void OnLevelCompleted(LevelCompletedEvent evt)
+        {
+            RecordEvent(
+                AnalyticsEvents.LevelCompleted,
+                AnalyticsEvents.LevelCompletedParams(
+                    evt.LevelIndex,
+                    evt.CompletionTimeSeconds,
+                    evt.MovesUsed,
+                    evt.CollectiblesFound,
+                    evt.OptimalLength,
+                    evt.Score));
+        }
+
+        private void OnCollectiblePickedUp(CollectiblePickedUpEvent evt)
+        {
+            RecordEvent(
+                AnalyticsEvents.CollectibleFound,
+                AnalyticsEvents.CollectibleParams(evt.CollectibleId, evt.CellX, evt.CellY));
+        }
+
+        /// <inheritdoc />
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _subscriptions?.Dispose();
+        }
+    }
+}
