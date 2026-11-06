@@ -1,3 +1,4 @@
+using Beatitude.Core.MazeGeneration;
 using Beatitude.Gameplay.Input;
 using Beatitude.Gameplay.Player;
 using NUnit.Framework;
@@ -41,6 +42,32 @@ namespace Beatitude.Tests.PlayMode
                 Assert.Greater(controller.WorldPosition.x, 1.0f);
                 Assert.Greater(controller.CurrentCell.X, 0);
                 Assert.Greater(controller.MovesCount, 0);
+            }
+            finally
+            {
+                Object.DestroyImmediate(playerGo);
+            }
+        }
+
+        [Test]
+        public void PlayerController_BoundToClosedMazeGrid_ClampsPositionAgainstCorridorWalls()
+        {
+            var playerGo = new GameObject("TestPlayerOrbWallClamp");
+            try
+            {
+                // 2x2 grid with NO connections carved -> player in (0,0) must be blocked by East wall
+                var grid = new MazeGrid(2, 2);
+                var controller = playerGo.AddComponent<PlayerController>();
+                controller.Construct(new FixedTiltInputProvider(new Vector2(1.0f, 0.0f)));
+                controller.BindMazeGrid(grid);
+
+                for (int i = 0; i < 40; i++)
+                {
+                    controller.StepPhysics(0.02f);
+                }
+
+                Assert.LessOrEqual(controller.WorldPosition.x, 0.5f);
+                Assert.AreEqual(new MazeCell(0, 0), controller.CurrentCell);
             }
             finally
             {

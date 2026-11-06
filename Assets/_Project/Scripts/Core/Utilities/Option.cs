@@ -67,16 +67,7 @@ namespace Beatitude.Core.Utilities
         /// <summary>
         /// Gets the contained value or a default value if empty.
         /// </summary>
-        public T GetOrElse(T defaultValue) => IsSome ? _value : defaultValue;
-
-        /// <summary>
-        /// Gets the contained value or a computed default value if empty.
-        /// </summary>
-        public T GetOrElse(Func<T> factory)
-        {
-            if (factory == null) throw new ArgumentNullException(nameof(factory));
-            return IsSome ? _value : factory();
-        }
+        public T GetOrElse(T defaultValue = default) => IsSome ? _value : defaultValue;
 
         public static implicit operator Option<T>(T value) => value != null ? Some(value) : None;
 
@@ -94,5 +85,21 @@ namespace Beatitude.Core.Utilities
         public static bool operator !=(Option<T> left, Option<T> right) => !left.Equals(right);
 
         public override string ToString() => IsSome ? $"Some({_value})" : "None";
+    }
+
+    /// <summary>
+    /// Extension methods for <see cref="Option{T}"/>.
+    /// Placed on a static extension class so <c>option.GetOrElse(default)</c> resolves unambiguously to the value overload.
+    /// </summary>
+    public static class OptionExtensions
+    {
+        /// <summary>
+        /// Gets the contained value or a computed default value if empty.
+        /// </summary>
+        public static T GetOrElse<T>(this Option<T> option, Func<T> factory)
+        {
+            if (factory == null) throw new ArgumentNullException(nameof(factory));
+            return option.Match(v => v, factory);
+        }
     }
 }

@@ -27,6 +27,8 @@ namespace Beatitude.Gameplay.Rendering
         private Mesh _wallMesh;
         private MeshFilter _floorMeshFilter;
         private MeshFilter _wallMeshFilter;
+        private MeshCollider _wallMeshCollider;
+        private Material _sharedDefaultMaterial;
         private bool _disposed;
 
         /// <inheritdoc />
@@ -123,16 +125,38 @@ namespace Beatitude.Gameplay.Rendering
                 else DestroyImmediate(_wallMesh);
                 _wallMesh = null;
             }
+
+            if (_sharedDefaultMaterial != null)
+            {
+                if (Application.isPlaying) Destroy(_sharedDefaultMaterial);
+                else DestroyImmediate(_sharedDefaultMaterial);
+                _sharedDefaultMaterial = null;
+            }
         }
 
         private void EnsureMeshContainers()
         {
+            if (_sharedDefaultMaterial == null)
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Lit")
+                                ?? Shader.Find("Sprites/Default")
+                                ?? Shader.Find("Standard");
+                if (shader != null)
+                {
+                    _sharedDefaultMaterial = new Material(shader) { name = "MazeProceduralMaterial3D" };
+                }
+            }
+
             if (_floorMeshFilter == null)
             {
                 var floorGo = new GameObject("FloorBatch3D");
                 floorGo.transform.SetParent(transform, worldPositionStays: false);
                 _floorMeshFilter = floorGo.AddComponent<MeshFilter>();
-                floorGo.AddComponent<MeshRenderer>();
+                var floorRenderer = floorGo.AddComponent<MeshRenderer>();
+                if (_sharedDefaultMaterial != null)
+                {
+                    floorRenderer.sharedMaterial = _sharedDefaultMaterial;
+                }
             }
 
             if (_wallMeshFilter == null)
@@ -140,7 +164,12 @@ namespace Beatitude.Gameplay.Rendering
                 var wallGo = new GameObject("WallBatch3D");
                 wallGo.transform.SetParent(transform, worldPositionStays: false);
                 _wallMeshFilter = wallGo.AddComponent<MeshFilter>();
-                wallGo.AddComponent<MeshRenderer>();
+                var wallRenderer = wallGo.AddComponent<MeshRenderer>();
+                if (_sharedDefaultMaterial != null)
+                {
+                    wallRenderer.sharedMaterial = _sharedDefaultMaterial;
+                }
+                _wallMeshCollider = wallGo.AddComponent<MeshCollider>();
             }
         }
 
@@ -239,6 +268,10 @@ namespace Beatitude.Gameplay.Rendering
             _wallMesh.RecalculateNormals();
             _wallMesh.RecalculateBounds();
             _wallMeshFilter.sharedMesh = _wallMesh;
+            if (_wallMeshCollider != null && wallVerts.Count > 0)
+            {
+                _wallMeshCollider.sharedMesh = _wallMesh;
+            }
         }
 
         private static void AddVolumetricWallBox(

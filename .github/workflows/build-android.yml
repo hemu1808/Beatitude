@@ -34,8 +34,8 @@ jobs:
           ANDROID_KEYALIAS_PASS: ${{ secrets.ANDROID_KEYALIAS_PASS }}
         with:
           projectPath: .
+          unityVersion: 2022.3.20f1
           targetPlatform: Android
-          buildMethod: UnityBuilderAction.BuildScript.Build
           androidAppBundle: true
 
       - name: Upload Artifact

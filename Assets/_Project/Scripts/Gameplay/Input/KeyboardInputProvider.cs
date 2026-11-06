@@ -1,10 +1,11 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Beatitude.Gameplay.Input
 {
     /// <summary>
-    /// Keyboard input provider for editor testing and debugging.
-    /// Maps WASD and arrow keys to a tilt vector.
+    /// Keyboard input provider for editor testing and debugging via Unity Input System.
+    /// Maps WASD and arrow keys to a normalized tilt vector.
     /// Not intended for production mobile builds.
     /// </summary>
     public sealed class KeyboardInputProvider : IMotionInputProvider
@@ -17,7 +18,7 @@ namespace Beatitude.Gameplay.Input
             _settings = settings;
         }
 
-        public bool IsAvailable => Application.isEditor || SystemInfo.deviceType == DeviceType.Desktop;
+        public bool IsAvailable => Keyboard.current != null || Application.isEditor || SystemInfo.deviceType == DeviceType.Desktop;
         public string DisplayName => "Keyboard";
         public int Priority => 25;
         public bool IsEnabled => _isEnabled;
@@ -36,17 +37,19 @@ namespace Beatitude.Gameplay.Input
         {
             if (!_isEnabled) return Vector2.zero;
 
+            var keyboard = Keyboard.current;
+            if (keyboard == null) return Vector2.zero;
+
             float x = 0f;
             float y = 0f;
 
-            // WASD
-            if (UnityEngine.Input.GetKey(KeyCode.A) || UnityEngine.Input.GetKey(KeyCode.LeftArrow))
+            if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed)
                 x -= 1f;
-            if (UnityEngine.Input.GetKey(KeyCode.D) || UnityEngine.Input.GetKey(KeyCode.RightArrow))
+            if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed)
                 x += 1f;
-            if (UnityEngine.Input.GetKey(KeyCode.W) || UnityEngine.Input.GetKey(KeyCode.UpArrow))
+            if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed)
                 y += 1f;
-            if (UnityEngine.Input.GetKey(KeyCode.S) || UnityEngine.Input.GetKey(KeyCode.DownArrow))
+            if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed)
                 y -= 1f;
 
             Vector2 raw = new Vector2(x, y);

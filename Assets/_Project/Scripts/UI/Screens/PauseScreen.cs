@@ -11,7 +11,7 @@ namespace Beatitude.UI.Screens
     public sealed class PauseScreen : IScreen
     {
         private readonly IPublisher<ResumeRequestedEvent> _resumePublisher;
-        private readonly ScreenNavigator _navigator;
+        private ScreenNavigator _navigator;
 
         /// <inheritdoc />
         public string ScreenName => "PauseScreen";
@@ -22,6 +22,12 @@ namespace Beatitude.UI.Screens
         public PauseScreen(IPublisher<ResumeRequestedEvent> resumePublisher = null, ScreenNavigator navigator = null)
         {
             _resumePublisher = resumePublisher;
+            _navigator = navigator;
+        }
+
+        /// <summary>Binds the parent <see cref="ScreenNavigator"/> after registration to avoid circular DI resolution.</summary>
+        public void BindNavigator(ScreenNavigator navigator)
+        {
             _navigator = navigator;
         }
 

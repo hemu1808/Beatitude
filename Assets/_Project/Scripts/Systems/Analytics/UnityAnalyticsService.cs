@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Beatitude.Infrastructure.Events;
+using Beatitude.Systems.Save;
 using MessagePipe;
 using VContainer.Unity;
 
@@ -28,9 +29,25 @@ namespace Beatitude.Systems.Analytics
         private readonly ISubscriber<MazeGeneratedEvent> _mazeGeneratedSubscriber;
         private readonly ISubscriber<LevelCompletedEvent> _levelCompletedSubscriber;
         private readonly ISubscriber<CollectiblePickedUpEvent> _collectibleSubscriber;
+        private readonly ISaveService _saveService;
 
         private IDisposable _subscriptions;
+        private bool _consentGranted = true;
         private bool _disposed;
+
+        /// <summary>Gets or sets a value indicating whether analytics telemetry collection is permitted by user consent.</summary>
+        public bool IsConsentGranted
+        {
+            get => _consentGranted && (_saveService?.CurrentData?.Analytics == null || _saveService.CurrentData.Analytics.AnalyticsConsentGranted);
+            set
+            {
+                _consentGranted = value;
+                if (_saveService?.CurrentData?.Analytics != null)
+                {
+                    _saveService.CurrentData.Analytics.AnalyticsConsentGranted = value;
+                }
+            }
+        }
 
         /// <summary>Gets all recorded telemetry events in the current session.</summary>
         public IReadOnlyList<RecordedAnalyticsEvent> RecordedEvents => _recordedEvents;
@@ -47,11 +64,13 @@ namespace Beatitude.Systems.Analytics
         public UnityAnalyticsService(
             ISubscriber<MazeGeneratedEvent> mazeGeneratedSubscriber = null,
             ISubscriber<LevelCompletedEvent> levelCompletedSubscriber = null,
-            ISubscriber<CollectiblePickedUpEvent> collectibleSubscriber = null)
+            ISubscriber<CollectiblePickedUpEvent> collectibleSubscriber = null,
+            ISaveService saveService = null)
         {
             _mazeGeneratedSubscriber = mazeGeneratedSubscriber;
             _levelCompletedSubscriber = levelCompletedSubscriber;
             _collectibleSubscriber = collectibleSubscriber;
+            _saveService = saveService;
         }
 
         /// <inheritdoc />
@@ -67,7 +86,7 @@ namespace Beatitude.Systems.Analytics
         /// <inheritdoc />
         public void RecordEvent(string eventName, IDictionary<string, object> parameters = null)
         {
-            if (_disposed || string.IsNullOrEmpty(eventName))
+            if (_disposed || !IsConsentGranted || string.IsNullOrEmpty(eventName))
             {
                 return;
             }
@@ -86,7 +105,7 @@ namespace Beatitude.Systems.Analytics
         /// <inheritdoc />
         public void RecordError(Exception exception, string context = null)
         {
-            if (_disposed || exception == null)
+            if (_disposed || !IsConsentGranted || exception == null)
             {
                 return;
             }
@@ -115,7 +134,7 @@ namespace Beatitude.Systems.Analytics
         {
             RecordEvent(
                 AnalyticsEvents.LevelStarted,
-                AnalyticsEvents.LevelParams(0, evt.Algorithm, evt.Width, evt.Height, evt.DifficultyScore));
+                AnalyticsEvents.LevelParams(evt.LevelIndex, evt.Algorithm, evt.Width, evt.Height, evt.DifficultyScore));
         }
 
         private void OnLevelCompleted(LevelCompletedEvent evt)

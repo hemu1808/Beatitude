@@ -1,15 +1,16 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Beatitude.Systems.Progression;
 
 namespace Beatitude.Core.GameState.States
 {
     /// <summary>
     /// State when a level is completed.
+    /// Pure C# — invokes an optional async persistence callback configured by the DI composition root.
     /// </summary>
     public class LevelCompleteState : IGameState
     {
-        private readonly IProgressionService _progressionService;
+        private readonly Func<CancellationToken, Task> _onEnterCallback;
 
         /// <summary>
         /// Gets the name of the state.
@@ -17,19 +18,23 @@ namespace Beatitude.Core.GameState.States
         public string Name => "LevelComplete";
 
         /// <summary>
-        /// Initializes a new instance of LevelCompleteState.
+        /// Initializes a new instance of <see cref="LevelCompleteState"/>.
         /// </summary>
-        public LevelCompleteState(IProgressionService progressionService)
+        /// <param name="onEnterCallback">Optional async callback invoked on entry (e.g., saving progression).</param>
+        public LevelCompleteState(Func<CancellationToken, Task> onEnterCallback = null)
         {
-            _progressionService = progressionService;
+            _onEnterCallback = onEnterCallback;
         }
 
         /// <summary>
         /// Called when the state is entered.
         /// </summary>
-        public Task OnEnterAsync(CancellationToken ct = default)
+        public async Task OnEnterAsync(CancellationToken ct = default)
         {
-            return Task.CompletedTask;
+            if (_onEnterCallback != null)
+            {
+                await _onEnterCallback(ct);
+            }
         }
 
         /// <summary>

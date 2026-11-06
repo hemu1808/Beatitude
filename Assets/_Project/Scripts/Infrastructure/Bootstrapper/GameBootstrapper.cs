@@ -46,17 +46,16 @@ namespace Beatitude.Infrastructure.Bootstrapper
 
         private async UniTask BootstrapAsync()
         {
-            // Initialize/load services asynchronously in dependency order
-            await _saveService.LoadAsync();
-            await _settingsService.LoadAsync();
+            // BootState loads save data, settings, and progression in dependency order
+            await _gameStateMachine.PushStateAsync<BootState>();
 
             if (_skipToGameplay)
             {
-                await _gameStateMachine.PushStateAsync<GameplayState>();
+                await _gameStateMachine.ReplaceStateAsync<GameplayState>();
             }
             else
             {
-                await _gameStateMachine.PushStateAsync<BootState>();
+                await _gameStateMachine.ReplaceStateAsync<MainMenuState>();
             }
         }
     }

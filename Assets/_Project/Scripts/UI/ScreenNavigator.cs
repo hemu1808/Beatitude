@@ -57,6 +57,15 @@ namespace Beatitude.UI
         {
             if (screen == null) return;
             _registry[screen.GetType()] = screen;
+
+            if (screen is MainMenuScreen mainMenu)
+            {
+                mainMenu.BindNavigator(this);
+            }
+            else if (screen is PauseScreen pauseScreen)
+            {
+                pauseScreen.BindNavigator(this);
+            }
         }
 
         /// <summary>

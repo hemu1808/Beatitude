@@ -53,7 +53,7 @@ namespace Beatitude.Core.Pathfinding
             gScore[startIdx] = 0f;
 
             var openHeap = new MinHeap(Math.Max(16, totalCells / 2));
-            openHeap.Push(new PathNode(start, 0f, ComputeHeuristic(start, start, goal)));
+            openHeap.Push(new PathNode(start, 0f, ComputeHeuristic(start, start, goal, totalCells)));
 
             while (openHeap.Count > 0)
             {
@@ -88,7 +88,7 @@ namespace Beatitude.Core.Pathfinding
                     {
                         cameFrom[neighborIdx] = currentIdx;
                         gScore[neighborIdx] = tentativeG;
-                        float h = ComputeHeuristic(neighbor, start, goal);
+                        float h = ComputeHeuristic(neighbor, start, goal, totalCells);
                         openHeap.Push(new PathNode(neighbor, tentativeG, h));
                     }
                 }
@@ -107,10 +107,10 @@ namespace Beatitude.Core.Pathfinding
         }
 
         /// <summary>
-        /// Computes Manhattan distance plus a small vector cross-product tie-breaker
-        /// so A* prefers paths that stay close to the straight line between <paramref name="start"/> and <paramref name="goal"/>.
+        /// Computes Manhattan distance plus a normalized vector cross-product tie-breaker strictly bounded in [0, 0.001)
+        /// so A* remains admissible on arbitrarily large grids while preferring paths aligned with the start-to-goal vector.
         /// </summary>
-        private static float ComputeHeuristic(MazeCell current, MazeCell start, MazeCell goal)
+        private static float ComputeHeuristic(MazeCell current, MazeCell start, MazeCell goal, int totalCells)
         {
             float manhattan = Math.Abs(current.X - goal.X) + Math.Abs(current.Y - goal.Y);
 
@@ -119,8 +119,9 @@ namespace Beatitude.Core.Pathfinding
             int dx2 = start.X - goal.X;
             int dy2 = start.Y - goal.Y;
             int cross = Math.Abs((dx1 * dy2) - (dx2 * dy1));
+            float normalizedCross = cross / (float)Math.Max(1, totalCells + 1);
 
-            return manhattan + (cross * TieBreakerWeight);
+            return manhattan + (normalizedCross * TieBreakerWeight);
         }
 
         private static IReadOnlyList<MazeCell> ReconstructPath(int[] cameFrom, int startIdx, int goalIdx, int width)

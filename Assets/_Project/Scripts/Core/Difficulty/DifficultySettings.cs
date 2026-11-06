@@ -46,12 +46,19 @@ namespace Beatitude.Core.Difficulty
             return MazeWidth == other.MazeWidth &&
                    MazeHeight == other.MazeHeight &&
                    string.Equals(AlgorithmName, other.AlgorithmName, StringComparison.Ordinal) &&
-                   Math.Abs(TargetDifficultyScore - other.TargetDifficultyScore) < 0.001f;
+                   QuantizeMill(TargetDifficultyScore) == QuantizeMill(other.TargetDifficultyScore);
         }
 
         public override bool Equals(object obj) => obj is DifficultySettings other && Equals(other);
 
-        public override int GetHashCode() => (MazeWidth * 397) ^ MazeHeight ^ TargetDifficultyScore.GetHashCode();
+        public override int GetHashCode()
+        {
+            int hash = (MazeWidth * 397) ^ MazeHeight;
+            hash = (hash * 397) ^ (AlgorithmName != null ? StringComparer.Ordinal.GetHashCode(AlgorithmName) : 0);
+            return (hash * 397) ^ QuantizeMill(TargetDifficultyScore);
+        }
+
+        private static int QuantizeMill(float value) => (int)Math.Round(value * 1000f);
     }
 
     /// <summary>

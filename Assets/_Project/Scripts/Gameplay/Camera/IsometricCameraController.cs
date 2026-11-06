@@ -1,4 +1,5 @@
 using System;
+using Beatitude.Gameplay.Rendering;
 using Beatitude.Infrastructure.Events;
 using MessagePipe;
 using UnityEngine;
@@ -31,6 +32,9 @@ namespace Beatitude.Gameplay.Camera
 
         /// <summary>Gets the underlying trauma shake model.</summary>
         public CameraShake ShakeModel => _shake;
+
+        /// <summary>Gets or sets the active render mode for plane-aware camera follow (XY in Mode2D, XZ in Mode3D).</summary>
+        public RenderMode ActiveRenderMode { get; set; } = RenderMode.Mode2D;
 
         /// <summary>
         /// Injects camera settings and MessagePipe subscribers via VContainer.
@@ -84,11 +88,25 @@ namespace Beatitude.Gameplay.Camera
         {
             if (deltaTime <= 0f) return;
 
-            Vector3 desired = new Vector3(_targetPosition.x, _targetPosition.y, _settings.CameraDistance);
-            if (_hasBounds)
+            Vector3 desired;
+            if (ActiveRenderMode == RenderMode.Mode3D)
             {
-                desired.x = Mathf.Clamp(desired.x, _mazeBounds.min.x, _mazeBounds.max.x);
-                desired.y = Mathf.Clamp(desired.y, _mazeBounds.min.y, _mazeBounds.max.y);
+                float height = Mathf.Abs(_settings.CameraDistance);
+                desired = new Vector3(_targetPosition.x, height, _targetPosition.z + _settings.CameraDistance);
+                if (_hasBounds)
+                {
+                    desired.x = Mathf.Clamp(desired.x, _mazeBounds.min.x, _mazeBounds.max.x);
+                    desired.z = Mathf.Clamp(desired.z, _mazeBounds.min.z + _settings.CameraDistance, _mazeBounds.max.z + _settings.CameraDistance);
+                }
+            }
+            else
+            {
+                desired = new Vector3(_targetPosition.x, _targetPosition.y, _settings.CameraDistance);
+                if (_hasBounds)
+                {
+                    desired.x = Mathf.Clamp(desired.x, _mazeBounds.min.x, _mazeBounds.max.x);
+                    desired.y = Mathf.Clamp(desired.y, _mazeBounds.min.y, _mazeBounds.max.y);
+                }
             }
 
             Vector3 smoothed = Vector3.SmoothDamp(

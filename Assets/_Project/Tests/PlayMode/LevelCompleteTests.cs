@@ -1,4 +1,6 @@
+using Beatitude.Core.MazeGeneration;
 using Beatitude.Gameplay.Level;
+using Beatitude.Gameplay.Mechanisms;
 using Beatitude.Infrastructure.Stubs;
 using Beatitude.Systems.Progression;
 using NUnit.Framework;
@@ -7,7 +9,7 @@ namespace Beatitude.Tests.PlayMode
 {
     /// <summary>
     /// PlayMode integration tests verifying end-to-end level generation, collectible pickup,
-    /// goal completion evaluation, and progression unlocking.
+    /// goal completion evaluation, mechanisms, and progression unlocking.
     /// </summary>
     [TestFixture]
     public sealed class LevelCompleteTests
@@ -17,7 +19,7 @@ namespace Beatitude.Tests.PlayMode
         {
             var saveService = new StubSaveService();
             var progression = new ProgressionService(saveService);
-            var controller = new LevelController(progression);
+            using var controller = new LevelController(progression);
 
             var grid = controller.StartLevel(new LevelData
             {
@@ -37,6 +39,25 @@ namespace Beatitude.Tests.PlayMode
             Assert.IsTrue(scoreOpt.IsSome);
             Assert.IsTrue(controller.IsCompleted);
             Assert.AreEqual(1, progression.HighestUnlockedLevel);
+        }
+
+        [Test]
+        public void LevelController_SteppingOnPressurePlate_ActivatesLinkedMechanism()
+        {
+            using var controller = new LevelController();
+            var grid = controller.StartLevel(new LevelData { Width = 4, Height = 4, Seed = 42 });
+
+            var wall = new MovingWallMechanism("wall_1", grid, new MazeCell(1, 1), new MazeCell(1, 2));
+            var plate = new PressurePlateMechanism("plate_1", new MazeCell(1, 0), new IMechanism[] { wall });
+            controller.RegisterMechanism(plate);
+
+            Assert.IsFalse(wall.IsActive);
+            controller.OnPlayerEnteredCell(new MazeCell(1, 0));
+            controller.Tick(0.5f);
+
+            Assert.IsTrue(plate.IsActive);
+            Assert.IsTrue(wall.IsActive);
+            Assert.AreEqual(1.0f, wall.OpenProgress, 0.01f);
         }
     }
 }

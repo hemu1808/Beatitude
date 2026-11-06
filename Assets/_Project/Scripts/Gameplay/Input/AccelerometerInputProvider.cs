@@ -14,8 +14,8 @@ namespace Beatitude.Gameplay.Input
         private readonly SensorSettings _settings;
         private bool _isEnabled;
 
-        // Reference gravity when calibrated (typically device flat: 0, -1, 0)
-        private Vector3 _referenceGravity = new Vector3(0f, -1f, 0f);
+        // Reference gravity when calibrated (device held flat face-up: 0, 0, -1)
+        private Vector3 _referenceGravity = new Vector3(0f, 0f, -1f);
         private bool _isCalibrated;
 
         public AccelerometerInputProvider(
@@ -66,11 +66,9 @@ namespace Beatitude.Gameplay.Input
 
             gravity = gravity.normalized;
 
-            // Compute tilt relative to reference
-            // X tilt = dot product with right vector of reference frame
-            // Y tilt = dot product with forward vector of reference frame
+            // Compute tilt relative to reference (X = roll right/left, Y = pitch forward/back)
             float tiltX = gravity.x - _referenceGravity.x;
-            float tiltY = gravity.z - _referenceGravity.z;
+            float tiltY = gravity.y - _referenceGravity.y;
 
             // Normalize
             float maxAngle = _settings.MaxTiltAngleDegrees;
@@ -79,7 +77,7 @@ namespace Beatitude.Gameplay.Input
 
             Vector2 rawTilt = new Vector2(
                 Mathf.Clamp(tiltX / normalizer, -1f, 1f),
-                Mathf.Clamp(-tiltY / normalizer, -1f, 1f));
+                Mathf.Clamp(tiltY / normalizer, -1f, 1f));
 
             Vector2 smoothed = _filter.Filter(rawTilt);
             smoothed = ApplyDeadZone(smoothed, _settings.DeadZone);
@@ -95,7 +93,7 @@ namespace Beatitude.Gameplay.Input
                 return GravitySensor.current.gravity.ReadValue();
             if (Accelerometer.current != null && Accelerometer.current.enabled)
                 return Accelerometer.current.acceleration.ReadValue();
-            return Vector3.down;
+            return new Vector3(0f, 0f, -1f);
         }
 
         private static Vector2 ApplyDeadZone(Vector2 input, float deadZone)

@@ -1,25 +1,24 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Beatitude.Infrastructure.Events;
 using Beatitude.Systems.Settings;
+using MessagePipe;
 using UnityEngine;
 
 namespace Beatitude.Gameplay.Input
 {
     /// <summary>
-    /// Selects and manages the active IMotionInputProvider.
-    /// Priority: Gyroscope (100) > Accelerometer (75) > TouchJoystick (50) > Keyboard (25)
-    /// Respects user's explicit preference in settings.
+    /// Selects and manages the active <see cref="IMotionInputProvider"/>.
+    /// Priority: Gyroscope (100) &gt; Accelerometer (75) &gt; TouchJoystick (50) &gt; Keyboard (25).
+    /// Respects user's explicit preference in settings and implements <see cref="IMotionInputProvider"/>
+    /// so consumers can inject the router transparently.
     /// </summary>
-    /// <remarks>
-    /// Architecture: Constructed with all available providers via VContainer.
-    /// Call Initialize() after construction to auto-select the best provider.
-    /// Call SwitchTo(name) to manually switch. Call GetTiltVector() each frame.
-    /// </remarks>
-    public sealed class InputRouter : IDisposable
+    public sealed class InputRouter : IMotionInputProvider, IDisposable
     {
         private readonly IReadOnlyList<IMotionInputProvider> _providers;
         private readonly ISettingsService _settings;
+        private readonly IDisposable _settingsSubscription;
         private IMotionInputProvider _active;
         private bool _disposed;
 
@@ -29,17 +28,44 @@ namespace Beatitude.Gameplay.Input
         /// <summary>Human-readable name of the active provider.</summary>
         public string ActiveProviderName => _active?.DisplayName ?? "None";
 
-        public InputRouter(IEnumerable<IMotionInputProvider> providers, ISettingsService settings = null)
+        /// <inheritdoc />
+        public bool IsAvailable => _active?.IsAvailable ?? false;
+
+        /// <inheritdoc />
+        public string DisplayName => ActiveProviderName;
+
+        /// <inheritdoc />
+        public int Priority => _active?.Priority ?? 0;
+
+        /// <inheritdoc />
+        public bool IsEnabled => _active?.IsEnabled ?? false;
+
+        public InputRouter(
+            IEnumerable<IMotionInputProvider> providers,
+            ISettingsService settings = null,
+            ISubscriber<SettingsChangedEvent> settingsChangedSubscriber = null)
         {
             if (providers == null) throw new ArgumentNullException(nameof(providers));
 
             _settings = settings;
             // Store sorted by priority descending
             _providers = providers
+                .Where(p => p != null && !(p is InputRouter))
                 .OrderByDescending(p => p.Priority)
                 .ToList()
                 .AsReadOnly();
+
+            if (settingsChangedSubscriber != null)
+            {
+                _settingsSubscription = settingsChangedSubscriber.Subscribe(OnSettingsChanged);
+            }
         }
+
+        /// <inheritdoc />
+        public void Enable() => _active?.Enable();
+
+        /// <inheritdoc />
+        public void Disable() => _active?.Disable();
 
         /// <summary>
         /// Initializes the router by honoring user settings if available, or auto-selecting the highest-priority available provider.
@@ -135,10 +161,25 @@ namespace Beatitude.Gameplay.Input
             if (_disposed) return;
             _disposed = true;
 
+            _settingsSubscription?.Dispose();
+
             if (_active != null)
             {
                 _active.Disable();
                 _active = null;
+            }
+        }
+
+        private void OnSettingsChanged(SettingsChangedEvent evt)
+        {
+            if (_disposed) return;
+            if (string.Equals(evt.SettingKey, "InputMode", StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrEmpty(evt.NewValue))
+            {
+                if (!SwitchTo(evt.NewValue))
+                {
+                    AutoSelectBest();
+                }
             }
         }
 

@@ -89,14 +89,27 @@ namespace Beatitude.Core.Difficulty
                 rawSignal += 0.05f;
             }
 
-            // 4. Mastery streak momentum (subtle acceleration when crushing consecutive mazes)
+            // 4. Mastery streak momentum + rolling tracker trend
             if (_masteryStreak >= 3)
             {
                 rawSignal += 0.025f;
             }
 
-            // 5. Derivative damping to prevent sawtooth oscillation
-            float dampedDelta = rawSignal - (DerivativeDamping * (_previousDelta - rawSignal));
+            if (_tracker.Count >= 2)
+            {
+                float trendTimeRatio = _tracker.AverageTimeRatio;
+                if (trendTimeRatio < 0.85f && _tracker.FullCollectibleClearRate >= 0.5f)
+                {
+                    rawSignal += 0.015f;
+                }
+                else if (trendTimeRatio > 1.75f || _tracker.AverageRetries > 2.0f)
+                {
+                    rawSignal -= 0.02f;
+                }
+            }
+
+            // 5. Derivative damping to prevent sawtooth oscillation: u = e - Kd * (e - e_prev)
+            float dampedDelta = rawSignal - (DerivativeDamping * (rawSignal - _previousDelta));
             dampedDelta = MathExtensions.Clamp(dampedDelta, -MaxStepDownPerLevel, MaxStepUpPerLevel);
 
             _previousDelta = dampedDelta;

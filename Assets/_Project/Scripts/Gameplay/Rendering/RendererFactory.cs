@@ -1,6 +1,8 @@
 using System;
 using Beatitude.Core.MazeGeneration;
+using Beatitude.Gameplay.Camera;
 using Beatitude.Gameplay.Level;
+using Beatitude.Gameplay.Player;
 using Beatitude.Systems.Analytics;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
@@ -60,15 +62,34 @@ namespace Beatitude.Gameplay.Rendering
             IMazeRenderer current,
             RenderMode newMode,
             MazeGrid grid,
-            BiomeDefinition biome = null)
+            BiomeDefinition biome = null,
+            PlayerController player = null,
+            IsometricCameraController cameraController = null)
         {
             string previousMode = current != null ? current.Mode.ToString() : "None";
+            MazeCell preservedCell = player != null ? player.CurrentCell : new MazeCell(0, 0);
             current?.Dispose();
 
             var nextRenderer = await CreateAsync(newMode);
             if (grid != null)
             {
                 await nextRenderer.RenderAsync(grid, biome);
+            }
+
+            if (player != null)
+            {
+                player.ActiveRenderMode = newMode;
+                Vector3 newWorldPos = nextRenderer.GetWorldPosition(preservedCell);
+                player.TeleportTo(newWorldPos, preservedCell);
+            }
+
+            if (cameraController != null)
+            {
+                cameraController.ActiveRenderMode = newMode;
+                if (player != null)
+                {
+                    cameraController.SetTargetPosition(player.WorldPosition);
+                }
             }
 
             _analyticsService?.RecordEvent(

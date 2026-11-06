@@ -86,11 +86,13 @@ namespace Beatitude.Audio
         /// </summary>
         public void OnGameStateChanged(GameStateChangedEvent evt)
         {
-            if (string.Equals(evt.ToState, "PausedState", StringComparison.Ordinal))
+            if (string.Equals(evt.ToState, "PausedState", StringComparison.Ordinal) ||
+                string.Equals(evt.ToState, "Paused", StringComparison.Ordinal))
             {
                 _targetIntensity = 0.35f;
             }
-            else if (string.Equals(evt.ToState, "GameplayState", StringComparison.Ordinal))
+            else if (string.Equals(evt.ToState, "GameplayState", StringComparison.Ordinal) ||
+                     string.Equals(evt.ToState, "Gameplay", StringComparison.Ordinal))
             {
                 _targetIntensity = 1.0f;
             }

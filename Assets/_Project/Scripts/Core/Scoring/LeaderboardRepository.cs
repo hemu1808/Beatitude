@@ -24,13 +24,19 @@ namespace Beatitude.Core.Scoring
             _entries.Add(entry);
             _entries.Sort();
 
-            var levelEntries = _entries.Where(e => e.LevelIndex == entry.LevelIndex).ToList();
-            if (levelEntries.Count > _maxEntriesPerLevel)
+            int countForLevel = 0;
+            for (int i = 0; i < _entries.Count; i++)
             {
-                var toRemove = levelEntries.Skip(_maxEntriesPerLevel).ToList();
-                foreach (var excess in toRemove)
+                if (_entries[i].LevelIndex != entry.LevelIndex)
                 {
-                    _entries.Remove(excess);
+                    continue;
+                }
+
+                countForLevel++;
+                if (countForLevel > _maxEntriesPerLevel)
+                {
+                    _entries.RemoveAt(i);
+                    i--;
                 }
             }
         }

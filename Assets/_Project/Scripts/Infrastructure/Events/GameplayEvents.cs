@@ -153,6 +153,11 @@ namespace Beatitude.Infrastructure.Events
     public readonly struct MazeGeneratedEvent
     {
         /// <summary>
+        /// Gets the index of the level for which the maze was generated.
+        /// </summary>
+        public int LevelIndex { get; init; }
+
+        /// <summary>
         /// Gets the width of the generated maze.
         /// </summary>
         public int Width { get; init; }

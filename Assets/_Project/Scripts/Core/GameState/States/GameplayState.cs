@@ -1,19 +1,17 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Beatitude.Systems.Analytics;
-using Beatitude.Audio;
-using Beatitude.Systems.Progression;
 
 namespace Beatitude.Core.GameState.States
 {
     /// <summary>
     /// Core gameplay state.
+    /// Pure C# — invokes enter/exit hooks configured by the DI composition root.
     /// </summary>
     public class GameplayState : IGameState
     {
-        private readonly IAnalyticsService _analyticsService;
-        private readonly IAudioService _audioService;
-        private readonly IProgressionService _progressionService;
+        private readonly Action _onEnter;
+        private readonly Action _onExit;
 
         /// <summary>
         /// Gets the name of the state.
@@ -21,13 +19,14 @@ namespace Beatitude.Core.GameState.States
         public string Name => "Gameplay";
 
         /// <summary>
-        /// Initializes a new instance of GameplayState.
+        /// Initializes a new instance of <see cref="GameplayState"/>.
         /// </summary>
-        public GameplayState(IAnalyticsService analyticsService, IAudioService audioService, IProgressionService progressionService)
+        /// <param name="onEnter">Optional callback invoked when gameplay begins.</param>
+        /// <param name="onExit">Optional callback invoked when gameplay exits.</param>
+        public GameplayState(Action onEnter = null, Action onExit = null)
         {
-            _analyticsService = analyticsService;
-            _audioService = audioService;
-            _progressionService = progressionService;
+            _onEnter = onEnter;
+            _onExit = onExit;
         }
 
         /// <summary>
@@ -35,7 +34,7 @@ namespace Beatitude.Core.GameState.States
         /// </summary>
         public Task OnEnterAsync(CancellationToken ct = default)
         {
-            _analyticsService?.RecordEvent("gameplay_started");
+            _onEnter?.Invoke();
             return Task.CompletedTask;
         }
 
@@ -49,7 +48,7 @@ namespace Beatitude.Core.GameState.States
         /// </summary>
         public Task OnExitAsync(CancellationToken ct = default)
         {
-            _analyticsService?.RecordEvent("gameplay_ended");
+            _onExit?.Invoke();
             return Task.CompletedTask;
         }
     }

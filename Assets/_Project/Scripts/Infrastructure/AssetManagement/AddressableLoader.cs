@@ -37,20 +37,31 @@ namespace Beatitude.Infrastructure.AssetManagement
         }
 
         /// <inheritdoc />
-        public UniTask<T> LoadAsync<T>(string address) where T : Object
+        public async UniTask<T> LoadAsync<T>(string address) where T : Object
         {
             if (_disposed || string.IsNullOrEmpty(address))
             {
-                return UniTask.FromResult<T>(null);
+                return null;
             }
 
             if (_registeredAssets.TryGetValue(address, out Object registered) && registered is T typed)
             {
                 IncrementRefCount(typed);
-                return UniTask.FromResult(typed);
+                return typed;
             }
 
-            return UniTask.FromResult<T>(null);
+#if ADDRESSABLES_LIVE
+            var handle = UnityEngine.AddressableAssets.Addressables.LoadAssetAsync<T>(address);
+            T loaded = await handle.ToUniTask();
+            if (loaded != null)
+            {
+                IncrementRefCount(loaded);
+            }
+            return loaded;
+#else
+            await UniTask.CompletedTask;
+            return null;
+#endif
         }
 
         /// <inheritdoc />

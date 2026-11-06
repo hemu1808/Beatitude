@@ -17,10 +17,12 @@ namespace Beatitude.Audio
         private readonly List<string> _playedEventsHistory = new List<string>();
         private readonly IPublisher<MusicParameterChangedEvent> _parameterPublisher;
         private readonly IPublisher<AudioVolumeChangedEvent> _volumePublisher;
+        private readonly IDisposable _volumeSubscription;
 
         private float _masterVolume = 1.0f;
         private float _musicVolume = 0.8f;
         private float _sfxVolume = 1.0f;
+        private bool _suppressVolumePublish;
         private bool _disposed;
 
         /// <summary>Gets the current master volume in [0, 1].</summary>
@@ -40,9 +42,11 @@ namespace Beatitude.Audio
         /// </summary>
         /// <param name="parameterPublisher">Optional MessagePipe publisher for parameter changes.</param>
         /// <param name="volumePublisher">Optional MessagePipe publisher for volume changes.</param>
+        /// <param name="volumeSubscriber">Optional MessagePipe subscriber for volume changes from settings.</param>
         public FMODAudioService(
             IPublisher<MusicParameterChangedEvent> parameterPublisher = null,
-            IPublisher<AudioVolumeChangedEvent> volumePublisher = null)
+            IPublisher<AudioVolumeChangedEvent> volumePublisher = null,
+            ISubscriber<AudioVolumeChangedEvent> volumeSubscriber = null)
         {
             _parameterPublisher = parameterPublisher;
             _volumePublisher = volumePublisher;
@@ -51,6 +55,11 @@ namespace Beatitude.Audio
             _globalParameters[AudioEvents.Param_Progress] = 0f;
             _globalParameters[AudioEvents.Param_Biome] = 0f;
             _globalParameters[AudioEvents.Param_Speed] = 0f;
+
+            if (volumeSubscriber != null)
+            {
+                _volumeSubscription = volumeSubscriber.Subscribe(OnAudioVolumeChanged);
+            }
         }
 
         /// <inheritdoc />
@@ -140,11 +149,14 @@ namespace Beatitude.Audio
             FMODUnity.RuntimeManager.GetVCA(AudioEvents.Vca_Master).setVolume(_masterVolume);
 #endif
 
-            _volumePublisher?.Publish(new AudioVolumeChangedEvent
+            if (!_suppressVolumePublish)
             {
-                Channel = "Master",
-                Volume = _masterVolume
-            });
+                _volumePublisher?.Publish(new AudioVolumeChangedEvent
+                {
+                    Channel = "Master",
+                    Volume = _masterVolume
+                });
+            }
         }
 
         /// <inheritdoc />
@@ -157,11 +169,14 @@ namespace Beatitude.Audio
             FMODUnity.RuntimeManager.GetVCA(AudioEvents.Vca_Music).setVolume(_musicVolume);
 #endif
 
-            _volumePublisher?.Publish(new AudioVolumeChangedEvent
+            if (!_suppressVolumePublish)
             {
-                Channel = "Music",
-                Volume = _musicVolume
-            });
+                _volumePublisher?.Publish(new AudioVolumeChangedEvent
+                {
+                    Channel = "Music",
+                    Volume = _musicVolume
+                });
+            }
         }
 
         /// <inheritdoc />
@@ -174,11 +189,40 @@ namespace Beatitude.Audio
             FMODUnity.RuntimeManager.GetVCA(AudioEvents.Vca_Sfx).setVolume(_sfxVolume);
 #endif
 
-            _volumePublisher?.Publish(new AudioVolumeChangedEvent
+            if (!_suppressVolumePublish)
             {
-                Channel = "SFX",
-                Volume = _sfxVolume
-            });
+                _volumePublisher?.Publish(new AudioVolumeChangedEvent
+                {
+                    Channel = "SFX",
+                    Volume = _sfxVolume
+                });
+            }
+        }
+
+        private void OnAudioVolumeChanged(AudioVolumeChangedEvent evt)
+        {
+            if (_disposed || _suppressVolumePublish) return;
+
+            _suppressVolumePublish = true;
+            try
+            {
+                if (string.Equals(evt.Channel, "Master", StringComparison.OrdinalIgnoreCase))
+                {
+                    SetMasterVolume(evt.Volume);
+                }
+                else if (string.Equals(evt.Channel, "Music", StringComparison.OrdinalIgnoreCase))
+                {
+                    SetMusicVolume(evt.Volume);
+                }
+                else if (string.Equals(evt.Channel, "SFX", StringComparison.OrdinalIgnoreCase))
+                {
+                    SetSfxVolume(evt.Volume);
+                }
+            }
+            finally
+            {
+                _suppressVolumePublish = false;
+            }
         }
 
         /// <inheritdoc />
@@ -204,6 +248,7 @@ namespace Beatitude.Audio
         public void Dispose()
         {
             if (_disposed) return;
+            _volumeSubscription?.Dispose();
             StopAll();
             _disposed = true;
         }

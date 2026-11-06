@@ -69,5 +69,21 @@ namespace Beatitude.Tests.EditMode.Scoring
             Assert.AreEqual("p2", top[1].PlayerId);
             Assert.AreEqual("p1", top[2].PlayerId);
         }
+
+        [Test]
+        public void LeaderboardRepository_DuplicatePlayerAndScore_PreservesFastestCompletionTime()
+        {
+            var repo = new LeaderboardRepository(maxEntriesPerLevel: 2);
+            var now = System.DateTime.UtcNow;
+
+            repo.AddEntry(new LeaderboardEntry("LocalPlayer", 1, 2000f, 15.0f, now));
+            repo.AddEntry(new LeaderboardEntry("LocalPlayer", 1, 1800f, 20.0f, now.AddMinutes(1)));
+            repo.AddEntry(new LeaderboardEntry("LocalPlayer", 1, 2000f, 28.0f, now.AddMinutes(2)));
+
+            var top = repo.GetTopEntries(1);
+            Assert.AreEqual(2, top.Count);
+            Assert.AreEqual(15.0f, top[0].CompletionTimeSeconds, 0.001f);
+            Assert.AreEqual(28.0f, top[1].CompletionTimeSeconds, 0.001f);
+        }
     }
 }

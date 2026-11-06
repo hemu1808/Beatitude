@@ -10,8 +10,14 @@ on:
 
 jobs:
   testRunner:
-    name: Test in EditMode
+    name: Test in ${{ matrix.testMode }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        testMode:
+          - editmode
+          - playmode
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -22,7 +28,7 @@ jobs:
         uses: actions/cache@v3
         with:
           path: Library
-          key: Library-EditMode
+          key: Library-${{ matrix.testMode }}
           restore-keys: |
             Library-
 
@@ -33,13 +39,13 @@ jobs:
         with:
           projectPath: .
           unityVersion: 2022.3.20f1
-          testMode: editmode
-          artifactsPath: artifacts
+          testMode: ${{ matrix.testMode }}
+          artifactsPath: artifacts-${{ matrix.testMode }}
           githubToken: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload Test Results
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Test results
-          path: artifacts
+          name: Test results (${{ matrix.testMode }})
+          path: artifacts-${{ matrix.testMode }}

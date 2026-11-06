@@ -45,11 +45,22 @@ namespace Beatitude.Core.Scoring
         {
             return string.Equals(PlayerId, other.PlayerId, StringComparison.Ordinal) &&
                    LevelIndex == other.LevelIndex &&
-                   Math.Abs(Score - other.Score) < 0.001f;
+                   QuantizeMill(Score) == QuantizeMill(other.Score) &&
+                   QuantizeMill(CompletionTimeSeconds) == QuantizeMill(other.CompletionTimeSeconds) &&
+                   TimestampUtc.Equals(other.TimestampUtc);
         }
 
         public override bool Equals(object obj) => obj is LeaderboardEntry other && Equals(other);
 
-        public override int GetHashCode() => (LevelIndex * 397) ^ Score.GetHashCode();
+        public override int GetHashCode()
+        {
+            int hash = PlayerId != null ? StringComparer.Ordinal.GetHashCode(PlayerId) : 0;
+            hash = (hash * 397) ^ LevelIndex;
+            hash = (hash * 397) ^ QuantizeMill(Score);
+            hash = (hash * 397) ^ QuantizeMill(CompletionTimeSeconds);
+            return (hash * 397) ^ TimestampUtc.GetHashCode();
+        }
+
+        private static int QuantizeMill(float value) => (int)Math.Round(value * 1000f);
     }
 }

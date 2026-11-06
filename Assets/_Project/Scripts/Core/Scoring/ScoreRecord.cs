@@ -35,11 +35,13 @@ namespace Beatitude.Core.Scoring
 
         public bool Equals(ScoreRecord other)
         {
-            return Math.Abs(TotalScore - other.TotalScore) < 0.001f && Stars == other.Stars;
+            return QuantizeMill(TotalScore) == QuantizeMill(other.TotalScore) && Stars == other.Stars;
         }
 
         public override bool Equals(object obj) => obj is ScoreRecord other && Equals(other);
 
-        public override int GetHashCode() => (TotalScore.GetHashCode() * 397) ^ Stars;
+        public override int GetHashCode() => (QuantizeMill(TotalScore) * 397) ^ Stars;
+
+        private static int QuantizeMill(float value) => (int)Math.Round(value * 1000f);
     }
 }

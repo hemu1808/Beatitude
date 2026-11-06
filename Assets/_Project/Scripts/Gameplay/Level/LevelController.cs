@@ -1,7 +1,13 @@
+using System;
+using System.Collections.Generic;
+using Beatitude.Audio;
 using Beatitude.Core.Collectibles;
 using Beatitude.Core.MazeGeneration;
 using Beatitude.Core.Scoring;
 using Beatitude.Core.Utilities;
+using Beatitude.Gameplay.Mechanisms;
+using Beatitude.Gameplay.Player;
+using Beatitude.Gameplay.Tiles.SpecialTiles;
 using Beatitude.Infrastructure.Events;
 using Beatitude.Systems.Progression;
 using MessagePipe;
@@ -10,10 +16,10 @@ namespace Beatitude.Gameplay.Level
 {
     /// <summary>
     /// Coordinates active level lifecycle: generating the maze via <see cref="LevelLoader"/>,
-    /// spawning collectibles, tracking elapsed time and cell visits, and publishing
-    /// <see cref="LevelCompletedEvent"/> when the goal cell is reached.
+    /// spawning collectibles, driving special tiles and mechanisms, tracking elapsed time and cell visits,
+    /// and publishing <see cref="LevelCompletedEvent"/> and <see cref="BiomeChangedEvent"/>.
     /// </summary>
-    public sealed class LevelController
+    public sealed class LevelController : IDisposable
     {
         private readonly LevelLoader _loader;
         private readonly LevelCompleteEvaluator _evaluator;
@@ -22,21 +28,35 @@ namespace Beatitude.Gameplay.Level
         private readonly CollectibleSpawner _collectibleSpawner;
         private readonly CollectibleRegistry _collectibleRegistry;
         private readonly ComboMultiplier _combo;
+        private readonly IceTile _iceTile = new IceTile();
+        private readonly SandTile _sandTile = new SandTile();
+        private readonly Dictionary<MazeCell, PortalTile> _portals = new Dictionary<MazeCell, PortalTile>();
+        private readonly Dictionary<MazeCell, ConveyorTile> _conveyors = new Dictionary<MazeCell, ConveyorTile>();
+        private readonly HashSet<MazeCell> _iceCells = new HashSet<MazeCell>();
+        private readonly HashSet<MazeCell> _sandCells = new HashSet<MazeCell>();
+        private readonly List<IMechanism> _mechanisms = new List<IMechanism>();
         private readonly IProgressionService _progressionService;
         private readonly IPublisher<MazeGeneratedEvent> _mazeGeneratedPublisher;
         private readonly IPublisher<CollectiblePickedUpEvent> _collectiblePublisher;
         private readonly IPublisher<LevelCompletedEvent> _levelCompletedPublisher;
+        private readonly IPublisher<BiomeChangedEvent> _biomeChangedPublisher;
+        private readonly IAudioService _audioService;
+        private readonly IDisposable _positionSubscription;
 
+        private IPlayerController _player;
         private LevelData _currentLevelData;
         private MazeGrid _currentGrid;
+        private MazeCell _lastPlayerCell = new MazeCell(-1, -1);
         private int _optimalLength;
         private float _elapsedTimeSeconds;
         private int _movesUsed;
         private bool _isCompleted;
+        private bool _disposed;
 
         public MazeGrid CurrentGrid => _currentGrid;
         public CollectibleRegistry Collectibles => _collectibleRegistry;
         public ComboMultiplier Combo => _combo;
+        public IReadOnlyList<IMechanism> Mechanisms => _mechanisms;
         public float ElapsedTimeSeconds => _elapsedTimeSeconds;
         public bool IsCompleted => _isCompleted;
 
@@ -44,7 +64,10 @@ namespace Beatitude.Gameplay.Level
             IProgressionService progressionService = null,
             IPublisher<MazeGeneratedEvent> mazeGeneratedPublisher = null,
             IPublisher<CollectiblePickedUpEvent> collectiblePublisher = null,
-            IPublisher<LevelCompletedEvent> levelCompletedPublisher = null)
+            IPublisher<LevelCompletedEvent> levelCompletedPublisher = null,
+            IPublisher<BiomeChangedEvent> biomeChangedPublisher = null,
+            ISubscriber<PlayerPositionChangedEvent> playerPositionSubscriber = null,
+            IAudioService audioService = null)
         {
             _loader = new LevelLoader();
             _evaluator = new LevelCompleteEvaluator();
@@ -57,6 +80,40 @@ namespace Beatitude.Gameplay.Level
             _mazeGeneratedPublisher = mazeGeneratedPublisher;
             _collectiblePublisher = collectiblePublisher;
             _levelCompletedPublisher = levelCompletedPublisher;
+            _biomeChangedPublisher = biomeChangedPublisher;
+            _audioService = audioService;
+
+            if (playerPositionSubscriber != null)
+            {
+                _positionSubscription = playerPositionSubscriber.Subscribe(OnPlayerPositionChanged);
+            }
+        }
+
+        /// <summary>Binds the active <see cref="IPlayerController"/> so special tiles and conveyors can apply surface/force effects.</summary>
+        public void BindPlayer(IPlayerController player) => _player = player;
+
+        /// <summary>Registers a <see cref="PortalTile"/> on its source cell.</summary>
+        public void RegisterPortal(PortalTile portal)
+        {
+            if (portal != null) _portals[portal.SourceCell] = portal;
+        }
+
+        /// <summary>Registers a <see cref="ConveyorTile"/> at <paramref name="cell"/>.</summary>
+        public void RegisterConveyor(MazeCell cell, ConveyorTile conveyor)
+        {
+            if (conveyor != null) _conveyors[cell] = conveyor;
+        }
+
+        /// <summary>Marks <paramref name="cell"/> as a slippery <see cref="IceTile"/> surface.</summary>
+        public void RegisterIceCell(MazeCell cell) => _iceCells.Add(cell);
+
+        /// <summary>Marks <paramref name="cell"/> as a high-damping <see cref="SandTile"/> surface.</summary>
+        public void RegisterSandCell(MazeCell cell) => _sandCells.Add(cell);
+
+        /// <summary>Registers an interactive <see cref="IMechanism"/> for the active level.</summary>
+        public void RegisterMechanism(IMechanism mechanism)
+        {
+            if (mechanism != null) _mechanisms.Add(mechanism);
         }
 
         /// <summary>
@@ -69,6 +126,11 @@ namespace Beatitude.Gameplay.Level
             _optimalLength = _solver.GetOptimalLength(_currentGrid);
 
             _collectibleRegistry.Clear();
+            _portals.Clear();
+            _conveyors.Clear();
+            _iceCells.Clear();
+            _sandCells.Clear();
+            _mechanisms.Clear();
             _collectibleSpawner.Spawn(
                 _currentGrid,
                 _collectibleRegistry,
@@ -79,12 +141,20 @@ namespace Beatitude.Gameplay.Level
             _elapsedTimeSeconds = 0f;
             _movesUsed = 0;
             _isCompleted = false;
+            _lastPlayerCell = _currentGrid.StartCell.GetOrElse(new MazeCell(0, 0));
 
             var metrics = _difficultyAnalyzer.Analyze(_currentGrid);
             var algo = LevelLoader.ResolveAlgorithm(_currentLevelData.Biome);
 
+            _biomeChangedPublisher?.Publish(new BiomeChangedEvent
+            {
+                BiomeIndex = (int)_currentLevelData.Biome,
+                BiomeName = _currentLevelData.Biome.ToString()
+            });
+
             _mazeGeneratedPublisher?.Publish(new MazeGeneratedEvent
             {
+                LevelIndex = _currentLevelData.LevelIndex,
                 Width = _currentGrid.Width,
                 Height = _currentGrid.Height,
                 Algorithm = algo.Name,
@@ -96,17 +166,27 @@ namespace Beatitude.Gameplay.Level
         }
 
         /// <summary>
-        /// Advances level timer and combo decay by <paramref name="deltaTimeSeconds"/>.
+        /// Advances level timer, combo decay, active mechanisms, and conveyor pushes by <paramref name="deltaTimeSeconds"/>.
         /// </summary>
         public void Tick(float deltaTimeSeconds)
         {
             if (_isCompleted || deltaTimeSeconds <= 0f) return;
             _elapsedTimeSeconds += deltaTimeSeconds;
             _combo.Tick(deltaTimeSeconds);
+
+            for (int i = 0; i < _mechanisms.Count; i++)
+            {
+                _mechanisms[i]?.Tick(deltaTimeSeconds);
+            }
+
+            if (_player != null && _conveyors.TryGetValue(_player.CurrentCell, out ConveyorTile conveyor))
+            {
+                conveyor.ApplyStay(_player, deltaTimeSeconds);
+            }
         }
 
         /// <summary>
-        /// Processes the player entering <paramref name="cell"/>, checking collectibles and goal completion.
+        /// Processes the player entering <paramref name="cell"/>, checking special tiles, mechanisms, collectibles, and goal completion.
         /// </summary>
         public Option<ScoreRecord> OnPlayerEnteredCell(MazeCell cell)
         {
@@ -116,6 +196,37 @@ namespace Beatitude.Gameplay.Level
             }
 
             _movesUsed++;
+
+            for (int i = 0; i < _mechanisms.Count; i++)
+            {
+                if (_mechanisms[i] is PressurePlateMechanism plate)
+                {
+                    plate.EvaluatePlayerCell(cell);
+                }
+            }
+
+            if (_player != null)
+            {
+                if (_iceCells.Contains(cell))
+                {
+                    _iceTile.OnEnter(_player);
+                }
+                else if (_sandCells.Contains(cell))
+                {
+                    _sandTile.OnEnter(_player);
+                }
+                else
+                {
+                    _player.SetSurfaceModifiers(1.0f, 1.0f);
+                }
+
+                if (_portals.TryGetValue(cell, out PortalTile portal) &&
+                    portal.TryEnter(_player, _elapsedTimeSeconds, _audioService))
+                {
+                    cell = portal.DestinationCell;
+                    _lastPlayerCell = cell;
+                }
+            }
 
             var collected = _collectibleRegistry.TryCollectAt(cell);
             if (collected.IsSome)
@@ -161,6 +272,29 @@ namespace Beatitude.Gameplay.Level
             }
 
             return Option<ScoreRecord>.None;
+        }
+
+        private void OnPlayerPositionChanged(PlayerPositionChangedEvent evt)
+        {
+            if (_disposed || _isCompleted || _currentGrid == null)
+            {
+                return;
+            }
+
+            var cell = new MazeCell(evt.CellX, evt.CellY);
+            if (cell != _lastPlayerCell)
+            {
+                _lastPlayerCell = cell;
+                OnPlayerEnteredCell(cell);
+            }
+        }
+
+        /// <inheritdoc />
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _positionSubscription?.Dispose();
         }
     }
 }

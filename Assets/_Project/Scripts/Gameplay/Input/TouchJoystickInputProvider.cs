@@ -1,17 +1,13 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Beatitude.Gameplay.Input
 {
     /// <summary>
-    /// Virtual joystick input provider for touch screens.
-    /// Provides a draggable thumb area that maps finger position to a tilt vector.
+    /// Virtual joystick input provider for touch screens using Unity Input System.
+    /// Provides a draggable thumb area that maps finger or pointer position to a tilt vector.
     /// The joystick visual is handled by the UI layer — this class only computes the vector.
     /// </summary>
-    /// <remarks>
-    /// Architecture: This reads touch position directly via UnityEngine.Input
-    /// (legacy API, simpler for virtual joystick). The visual joystick prefab
-    /// is a separate UI component that syncs position from this provider.
-    /// </remarks>
     public sealed class TouchJoystickInputProvider : IMotionInputProvider
     {
         private readonly SensorSettings _settings;
@@ -28,7 +24,7 @@ namespace Beatitude.Gameplay.Input
             _joystickRadius = Mathf.Max(Screen.dpi * 0.5f, 80f);
         }
 
-        public bool IsAvailable => UnityEngine.Input.touchSupported || Application.isEditor;
+        public bool IsAvailable => Touchscreen.current != null || Application.isEditor;
         public string DisplayName => "Touch Joystick";
         public int Priority => 50;
         public bool IsEnabled => _isEnabled;
@@ -63,75 +59,62 @@ namespace Beatitude.Gameplay.Input
 
         private void UpdateTouchState()
         {
-            if (UnityEngine.Input.touchCount > 0)
+            var touchscreen = Touchscreen.current;
+            if (touchscreen != null && touchscreen.primaryTouch.press.isPressed)
             {
-                Touch touch = UnityEngine.Input.GetTouch(0);
-
-                switch (touch.phase)
+                Vector2 pos = touchscreen.primaryTouch.position.ReadValue();
+                if (touchscreen.primaryTouch.press.wasPressedThisFrame || !_isDragging)
                 {
-                    case TouchPhase.Began:
-                        _isDragging = true;
-                        _touchOrigin = touch.position;
-                        _currentTilt = Vector2.zero;
-                        break;
-
-                    case TouchPhase.Moved:
-                    case TouchPhase.Stationary:
-                        if (_isDragging)
-                        {
-                            Vector2 delta = touch.position - _touchOrigin;
-                            Vector2 normalized = delta / _joystickRadius;
-
-                            // Clamp magnitude to 1.0
-                            if (normalized.magnitude > 1f)
-                                normalized = normalized.normalized;
-
-                            // Apply sensitivity
-                            normalized *= _settings.Sensitivity;
-
-                            _currentTilt = new Vector2(
-                                Mathf.Clamp(normalized.x, -1f, 1f),
-                                Mathf.Clamp(normalized.y, -1f, 1f));
-                        }
-                        break;
-
-                    case TouchPhase.Ended:
-                    case TouchPhase.Canceled:
-                        _isDragging = false;
-                        _currentTilt = Vector2.zero;
-                        break;
+                    _isDragging = true;
+                    _touchOrigin = pos;
+                    _currentTilt = Vector2.zero;
                 }
+                else
+                {
+                    UpdateTiltFromPosition(pos);
+                }
+                return;
             }
-            else if (UnityEngine.Input.GetMouseButton(0) && Application.isEditor)
+
+            var mouse = Mouse.current;
+            if (mouse != null && mouse.leftButton.isPressed && Application.isEditor)
             {
-                // Editor mouse fallback
-                Vector2 mousePos = (Vector2)UnityEngine.Input.mousePosition;
-                if (UnityEngine.Input.GetMouseButtonDown(0))
+                Vector2 mousePos = mouse.position.ReadValue();
+                if (mouse.leftButton.wasPressedThisFrame || !_isDragging)
                 {
                     _isDragging = true;
                     _touchOrigin = mousePos;
                     _currentTilt = Vector2.zero;
                 }
-                else if (_isDragging)
+                else
                 {
-                    Vector2 delta = mousePos - _touchOrigin;
-                    Vector2 normalized = delta / _joystickRadius;
-                    if (normalized.magnitude > 1f)
-                        normalized = normalized.normalized;
-                    normalized *= _settings.Sensitivity;
-                    _currentTilt = new Vector2(
-                        Mathf.Clamp(normalized.x, -1f, 1f),
-                        Mathf.Clamp(normalized.y, -1f, 1f));
+                    UpdateTiltFromPosition(mousePos);
                 }
+                return;
             }
-            else
+
+            if (_isDragging)
             {
-                if (_isDragging)
-                {
-                    _isDragging = false;
-                    _currentTilt = Vector2.zero;
-                }
+                _isDragging = false;
+                _currentTilt = Vector2.zero;
             }
+        }
+
+        private void UpdateTiltFromPosition(Vector2 currentPosition)
+        {
+            Vector2 delta = currentPosition - _touchOrigin;
+            Vector2 normalized = delta / _joystickRadius;
+
+            if (normalized.magnitude > 1f)
+            {
+                normalized = normalized.normalized;
+            }
+
+            normalized *= _settings.Sensitivity;
+
+            _currentTilt = new Vector2(
+                Mathf.Clamp(normalized.x, -1f, 1f),
+                Mathf.Clamp(normalized.y, -1f, 1f));
         }
     }
 }

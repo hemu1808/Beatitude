@@ -1,10 +1,11 @@
+using System.Collections.Generic;
 using Beatitude.Audio;
 using Beatitude.Core.Difficulty;
 using Beatitude.Core.GameState;
 using Beatitude.Core.GameState.States;
-using Beatitude.Core.GameState.Transitions;
 using Beatitude.Core.Pathfinding;
 using Beatitude.Core.Scoring;
+using Beatitude.Gameplay.Input;
 using Beatitude.Infrastructure.AssetManagement;
 using Beatitude.Infrastructure.Events;
 using Beatitude.Systems.Analytics;
@@ -30,33 +31,7 @@ namespace Beatitude.Infrastructure.DI
         /// <param name="builder">The container builder.</param>
         protected override void Configure(IContainerBuilder builder)
         {
-            // Register Save & Migration Services
-            builder.Register<MigrationService>(Lifetime.Singleton);
-            builder.Register<LocalSaveService>(Lifetime.Singleton).As<ISaveService>();
-
-            // Register Settings, Accessibility, Analytics, Progression, Localization & Asset Loader
-            builder.Register<AccessibilitySettings>(Lifetime.Singleton);
-            builder.Register<SettingsService>(Lifetime.Singleton).As<ISettingsService>();
-            builder.Register<UnityAnalyticsService>(Lifetime.Singleton).As<IAnalyticsService>().AsImplementedInterfaces();
-            builder.Register<BiomeProgressionTree>(Lifetime.Singleton);
-            builder.Register<ProgressionService>(Lifetime.Singleton).As<IProgressionService>();
-            builder.Register<LocalizationService>(Lifetime.Singleton).As<ILocalizationService>();
-            builder.Register<AddressableLoader>(Lifetime.Singleton).As<IAddressableLoader>().AsImplementedInterfaces();
-
-            // Register Core Scoring, Pathfinding & Adaptive Difficulty Engine
-            builder.Register<ScoreCalculator>(Lifetime.Singleton).As<IScoreCalculator>();
-            builder.Register<LeaderboardRepository>(Lifetime.Singleton);
-            builder.Register<AStarPathfinder>(Lifetime.Singleton).As<IPathfinder>();
-            builder.Register<PlayerPerformanceTracker>(Lifetime.Singleton);
-            builder.Register<AdaptiveDifficultyEngine>(Lifetime.Singleton).As<IDifficultyProvider>();
-
-            // Register Audio & Haptic Services
-            builder.Register<FMODAudioService>(Lifetime.Singleton).As<IAudioService>().AsImplementedInterfaces();
-            builder.Register<MusicParameterController>(Lifetime.Singleton).AsSelf().AsImplementedInterfaces();
-            builder.Register<AmbienceController>(Lifetime.Singleton).AsSelf().AsImplementedInterfaces();
-            builder.Register<HapticFeedbackService>(Lifetime.Singleton).As<IHapticFeedbackService>().AsImplementedInterfaces();
-
-            // Register MessagePipe Infrastructure
+            // Register MessagePipe Infrastructure First
             var options = builder.RegisterMessagePipe();
 
             // Register Event Brokers (GameplayEvents)
@@ -84,19 +59,191 @@ namespace Beatitude.Infrastructure.DI
             builder.RegisterMessageBroker<BiomeUnlockedEvent>(options);
             builder.RegisterMessageBroker<AchievementUnlockedEvent>(options);
 
+            // Register Save & Migration Services
+            builder.Register<MigrationService>(Lifetime.Singleton);
+            builder.Register(r => new LocalSaveService(r.Resolve<MigrationService>()), Lifetime.Singleton)
+                .As<ISaveService>()
+                .AsSelf();
+
+            // Register Settings, Accessibility, Analytics, Progression, Localization & Asset Loader
+            builder.Register<AccessibilitySettings>(Lifetime.Singleton);
+            builder.Register(r => new SettingsService(
+                r.Resolve<ISaveService>(),
+                r.Resolve<IPublisher<SettingsChangedEvent>>(),
+                r.Resolve<IPublisher<AudioVolumeChangedEvent>>()), Lifetime.Singleton)
+                .As<ISettingsService>();
+
+            builder.Register(r => new UnityAnalyticsService(
+                r.Resolve<ISubscriber<MazeGeneratedEvent>>(),
+                r.Resolve<ISubscriber<LevelCompletedEvent>>(),
+                r.Resolve<ISubscriber<CollectiblePickedUpEvent>>(),
+                r.Resolve<ISaveService>()), Lifetime.Singleton)
+                .As<IAnalyticsService>()
+                .AsImplementedInterfaces();
+
+            builder.Register<BiomeProgressionTree>(Lifetime.Singleton);
+            builder.Register(r => new ProgressionService(
+                r.Resolve<ISaveService>(),
+                r.Resolve<BiomeProgressionTree>(),
+                r.Resolve<IPublisher<LevelUnlockedEvent>>(),
+                r.Resolve<IPublisher<BiomeUnlockedEvent>>()), Lifetime.Singleton)
+                .As<IProgressionService>();
+
+            builder.Register(r => new LocalizationService(), Lifetime.Singleton)
+                .As<ILocalizationService>();
+
+            builder.Register<AddressableLoader>(Lifetime.Singleton)
+                .As<IAddressableLoader>()
+                .AsImplementedInterfaces();
+
+            // Register Core Scoring, Pathfinding & Adaptive Difficulty Engine
+            builder.Register<ScoreCalculator>(Lifetime.Singleton).As<IScoreCalculator>();
+            builder.Register(_ => new LeaderboardRepository(10), Lifetime.Singleton);
+            builder.Register<AStarPathfinder>(Lifetime.Singleton).As<IPathfinder>();
+            builder.Register(_ => new PlayerPerformanceTracker(5), Lifetime.Singleton);
+            builder.Register(r => new AdaptiveDifficultyEngine(r.Resolve<PlayerPerformanceTracker>(), 0.35f), Lifetime.Singleton)
+                .As<IDifficultyProvider>();
+
+            // Register Shared Sensor Calibration & Motion Input Pipeline
+            builder.Register<SensorSettings>(Lifetime.Singleton);
+            builder.Register(r => new SensorSmoothingFilter(r.Resolve<SensorSettings>().SmoothingAlpha), Lifetime.Singleton);
+            builder.Register(r => new GyroCalibrator(r.Resolve<SensorSettings>().CalibrationFrameCount), Lifetime.Singleton);
+            builder.Register<GyroscopeInputProvider>(Lifetime.Singleton).AsSelf();
+            builder.Register<AccelerometerInputProvider>(Lifetime.Singleton).AsSelf();
+            builder.Register<TouchJoystickInputProvider>(Lifetime.Singleton).AsSelf();
+            builder.Register<KeyboardInputProvider>(Lifetime.Singleton).AsSelf();
+            builder.Register(r =>
+            {
+                var providers = new IMotionInputProvider[]
+                {
+                    r.Resolve<GyroscopeInputProvider>(),
+                    r.Resolve<AccelerometerInputProvider>(),
+                    r.Resolve<TouchJoystickInputProvider>(),
+                    r.Resolve<KeyboardInputProvider>()
+                };
+                var router = new InputRouter(
+                    providers,
+                    r.Resolve<ISettingsService>(),
+                    r.Resolve<ISubscriber<SettingsChangedEvent>>());
+                router.Initialize();
+                return router;
+            }, Lifetime.Singleton).AsSelf().As<IMotionInputProvider>();
+
+            // Register Audio & Haptic Services
+            builder.Register(r => new FMODAudioService(
+                r.Resolve<IPublisher<MusicParameterChangedEvent>>(),
+                r.Resolve<IPublisher<AudioVolumeChangedEvent>>(),
+                r.Resolve<ISubscriber<AudioVolumeChangedEvent>>()), Lifetime.Singleton)
+                .As<IAudioService>()
+                .AsImplementedInterfaces();
+
+            builder.Register(r => new MusicParameterController(
+                r.Resolve<IAudioService>(),
+                r.Resolve<ISubscriber<PlayerPositionChangedEvent>>(),
+                r.Resolve<ISubscriber<WallCollisionEvent>>(),
+                r.Resolve<ISubscriber<CollectiblePickedUpEvent>>(),
+                r.Resolve<ISubscriber<BiomeChangedEvent>>(),
+                r.Resolve<ISubscriber<LevelCompletedEvent>>()), Lifetime.Singleton)
+                .AsSelf()
+                .AsImplementedInterfaces();
+
+            builder.Register(r => new AmbienceController(
+                r.Resolve<IAudioService>(),
+                r.Resolve<ISubscriber<BiomeChangedEvent>>(),
+                r.Resolve<ISubscriber<GameStateChangedEvent>>()), Lifetime.Singleton)
+                .AsSelf()
+                .AsImplementedInterfaces();
+
+            builder.Register(r => new HapticFeedbackService(
+                r.Resolve<ISettingsService>(),
+                r.Resolve<ISubscriber<WallCollisionEvent>>(),
+                r.Resolve<ISubscriber<CollectiblePickedUpEvent>>(),
+                r.Resolve<ISubscriber<LevelCompletedEvent>>()), Lifetime.Singleton)
+                .As<IHapticFeedbackService>()
+                .AsImplementedInterfaces();
+
             // Register State Transition Validator
             builder.Register<StateTransitionValidator>(Lifetime.Singleton).As<IStateTransitionValidator>();
 
-            // Register Individual Game States
-            builder.Register<BootState>(Lifetime.Singleton).AsSelf().As<IGameState>();
+            // Register Individual Game States with Pure C# Delegate Hooks
+            builder.Register(r =>
+            {
+                var save = r.Resolve<ISaveService>();
+                var settings = r.Resolve<ISettingsService>();
+                var progression = r.Resolve<IProgressionService>();
+                var audio = r.Resolve<IAudioService>();
+                return new BootState(async _ =>
+                {
+                    await save.LoadAsync();
+                    await settings.LoadAsync();
+                    await progression.LoadAsync();
+                    audio.SetMasterVolume(settings.MasterVolume);
+                    audio.SetMusicVolume(settings.MusicVolume);
+                    audio.SetSfxVolume(settings.SfxVolume);
+                });
+            }, Lifetime.Singleton).AsSelf().As<IGameState>();
+
             builder.Register<MainMenuState>(Lifetime.Singleton).AsSelf().As<IGameState>();
-            builder.Register<GameplayState>(Lifetime.Singleton).AsSelf().As<IGameState>();
+
+            builder.Register(r =>
+            {
+                var analytics = r.Resolve<IAnalyticsService>();
+                var audio = r.Resolve<IAudioService>();
+                return new GameplayState(
+                    onEnter: () =>
+                    {
+                        analytics.RecordEvent("gameplay_started");
+                        audio.PlayOneShot(AudioEvents.Level_Start);
+                    },
+                    onExit: () => analytics.RecordEvent("gameplay_ended"));
+            }, Lifetime.Singleton).AsSelf().As<IGameState>();
+
             builder.Register<PausedState>(Lifetime.Singleton).AsSelf().As<IGameState>();
-            builder.Register<LevelCompleteState>(Lifetime.Singleton).AsSelf().As<IGameState>();
+
+            builder.Register(r =>
+            {
+                var progression = r.Resolve<IProgressionService>();
+                return new LevelCompleteState(async _ => await progression.SaveAsync());
+            }, Lifetime.Singleton).AsSelf().As<IGameState>();
+
             builder.Register<GameOverState>(Lifetime.Singleton).AsSelf().As<IGameState>();
 
-            // Register Game State Machine (resolves IEnumerable<IGameState>)
-            builder.Register<GameStateMachine>(Lifetime.Singleton).As<IGameStateMachine>();
+            // Register Game State Machine and Bridge StateChanged + Pause/Resume Events
+            builder.Register(r =>
+            {
+                var states = r.Resolve<IEnumerable<IGameState>>();
+                var validator = r.Resolve<IStateTransitionValidator>();
+                var statePublisher = r.Resolve<IPublisher<GameStateChangedEvent>>();
+                var pauseSubscriber = r.Resolve<ISubscriber<PauseRequestedEvent>>();
+                var resumeSubscriber = r.Resolve<ISubscriber<ResumeRequestedEvent>>();
+                var machine = new GameStateMachine(states, validator);
+                machine.StateChanged += (from, to) =>
+                {
+                    statePublisher.Publish(new GameStateChangedEvent
+                    {
+                        FromState = from?.GetType().Name ?? string.Empty,
+                        ToState = to?.GetType().Name ?? string.Empty
+                    });
+                };
+
+                pauseSubscriber.Subscribe(_ =>
+                {
+                    if (machine.IsInState<GameplayState>())
+                    {
+                        _ = machine.PushStateAsync<PausedState>();
+                    }
+                });
+
+                resumeSubscriber.Subscribe(_ =>
+                {
+                    if (machine.IsInState<PausedState>())
+                    {
+                        _ = machine.PopStateAsync();
+                    }
+                });
+
+                return machine;
+            }, Lifetime.Singleton).As<IGameStateMachine>();
         }
     }
 }

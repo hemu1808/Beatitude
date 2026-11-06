@@ -11,7 +11,7 @@ namespace Beatitude.UI.Screens
     public sealed class MainMenuScreen : IScreen
     {
         private readonly IGameStateMachine _stateMachine;
-        private readonly ScreenNavigator _navigator;
+        private ScreenNavigator _navigator;
 
         /// <inheritdoc />
         public string ScreenName => "MainMenuScreen";
@@ -22,6 +22,12 @@ namespace Beatitude.UI.Screens
         public MainMenuScreen(IGameStateMachine stateMachine = null, ScreenNavigator navigator = null)
         {
             _stateMachine = stateMachine;
+            _navigator = navigator;
+        }
+
+        /// <summary>Binds the parent <see cref="ScreenNavigator"/> after registration to avoid circular DI resolution.</summary>
+        public void BindNavigator(ScreenNavigator navigator)
+        {
             _navigator = navigator;
         }
 

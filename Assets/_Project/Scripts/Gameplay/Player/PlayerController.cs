@@ -1,6 +1,7 @@
 using Beatitude.Audio;
 using Beatitude.Core.MazeGeneration;
 using Beatitude.Gameplay.Input;
+using Beatitude.Gameplay.Rendering;
 using Beatitude.Infrastructure.Events;
 using MessagePipe;
 using UnityEngine;
@@ -43,6 +44,9 @@ namespace Beatitude.Gameplay.Player
         /// <summary>Gets the total number of discrete cell transitions made by the player.</summary>
         public int MovesCount => _movesCount;
 
+        /// <summary>Gets or sets the active coordinate plane mode (XY for Mode2D, XZ for Mode3D).</summary>
+        public RenderMode ActiveRenderMode { get; set; } = RenderMode.Mode2D;
+
         /// <summary>
         /// Injects dependencies via VContainer.
         /// </summary>
@@ -71,6 +75,14 @@ namespace Beatitude.Gameplay.Player
         }
 
         /// <summary>
+        /// Binds the active <see cref="MazeGrid"/> to enforce corridor wall collisions.
+        /// </summary>
+        public void BindMazeGrid(MazeGrid grid)
+        {
+            _physics.BindMazeGrid(grid, _cellSize);
+        }
+
+        /// <summary>
         /// Advances player movement by <paramref name="deltaTime"/> seconds.
         /// Exposed for deterministic EditMode and PlayMode testing.
         /// </summary>
@@ -82,34 +94,62 @@ namespace Beatitude.Gameplay.Player
             }
 
             Vector2 tilt = _input.GetTiltVector();
-            Vector2 nextPos = _physics.Step(tilt, deltaTime);
+            Vector2 nextPos = _physics.Step(tilt, deltaTime, out bool hitWall, out Vector2 wallNormal, out float impactSpeed);
 
-            if (_rigidbody2D != null && Application.isPlaying)
+            Vector3 worldPos;
+            if (ActiveRenderMode == RenderMode.Mode3D)
             {
-                _rigidbody2D.MovePosition(nextPos);
+                worldPos = new Vector3(nextPos.x, transform.position.y, nextPos.y);
+                transform.position = worldPos;
             }
-
-            transform.position = new Vector3(nextPos.x, nextPos.y, transform.position.z);
+            else
+            {
+                worldPos = new Vector3(nextPos.x, nextPos.y, transform.position.z);
+                if (_rigidbody2D != null && Application.isPlaying)
+                {
+                    _rigidbody2D.MovePosition(nextPos);
+                }
+                else
+                {
+                    transform.position = worldPos;
+                }
+            }
 
             int cellX = Mathf.RoundToInt(nextPos.x / Mathf.Max(0.1f, _cellSize));
             int cellY = Mathf.RoundToInt(nextPos.y / Mathf.Max(0.1f, _cellSize));
             var newCell = new MazeCell(cellX, cellY);
+            bool cellChanged = newCell != _currentCell;
 
-            if (newCell != _currentCell)
+            if (cellChanged)
             {
                 _currentCell = newCell;
                 _movesCount++;
             }
 
-            _positionPublisher?.Publish(new PlayerPositionChangedEvent
+            if (hitWall && impactSpeed > 0.25f)
             {
-                CellX = _currentCell.X,
-                CellY = _currentCell.Y,
-                WorldX = nextPos.x,
-                WorldY = nextPos.y,
-                WorldZ = transform.position.z,
-                Velocity = _physics.Speed
-            });
+                _collisionPublisher?.Publish(new WallCollisionEvent
+                {
+                    CellX = _currentCell.X,
+                    CellY = _currentCell.Y,
+                    NormalX = wallNormal.x,
+                    NormalY = wallNormal.y,
+                    ImpactForce = impactSpeed
+                });
+            }
+
+            if (cellChanged || _physics.Speed > 0.001f)
+            {
+                _positionPublisher?.Publish(new PlayerPositionChangedEvent
+                {
+                    CellX = _currentCell.X,
+                    CellY = _currentCell.Y,
+                    WorldX = worldPos.x,
+                    WorldY = worldPos.y,
+                    WorldZ = worldPos.z,
+                    Velocity = _physics.Speed
+                });
+            }
 
             _audio?.SetMusicSpeed(_physics.Speed / _physics.MaxSpeed);
         }
@@ -117,7 +157,11 @@ namespace Beatitude.Gameplay.Player
         /// <inheritdoc />
         public void TeleportTo(Vector3 worldPosition, MazeCell cell)
         {
-            _physics.ResetAt(new Vector2(worldPosition.x, worldPosition.y));
+            Vector2 physicsPos = ActiveRenderMode == RenderMode.Mode3D
+                ? new Vector2(worldPosition.x, worldPosition.z)
+                : new Vector2(worldPosition.x, worldPosition.y);
+
+            _physics.ResetAt(physicsPos);
             transform.position = worldPosition;
             _currentCell = cell;
         }

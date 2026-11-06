@@ -1,17 +1,16 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Beatitude.Systems.Save;
-using Beatitude.Systems.Settings;
 
 namespace Beatitude.Core.GameState.States
 {
     /// <summary>
-    /// Initial state for bootstrapping the game, loading save data and settings.
+    /// Initial state for bootstrapping the game, loading save data, settings, and progression.
+    /// Pure C# — receives asynchronous initialization callback from the DI composition root.
     /// </summary>
     public class BootState : IGameState
     {
-        private readonly ISaveService _saveService;
-        private readonly ISettingsService _settingsService;
+        private readonly Func<CancellationToken, Task> _onEnterCallback;
 
         /// <summary>
         /// Gets the name of the state.
@@ -19,12 +18,12 @@ namespace Beatitude.Core.GameState.States
         public string Name => "Boot";
 
         /// <summary>
-        /// Initializes a new instance of BootState.
+        /// Initializes a new instance of <see cref="BootState"/>.
         /// </summary>
-        public BootState(ISaveService saveService, ISettingsService settingsService)
+        /// <param name="onEnterCallback">Optional async bootstrap callback invoked when entering the state.</param>
+        public BootState(Func<CancellationToken, Task> onEnterCallback = null)
         {
-            _saveService = saveService;
-            _settingsService = settingsService;
+            _onEnterCallback = onEnterCallback;
         }
 
         /// <summary>
@@ -32,11 +31,10 @@ namespace Beatitude.Core.GameState.States
         /// </summary>
         public async Task OnEnterAsync(CancellationToken ct = default)
         {
-            if (_settingsService != null)
-                await _settingsService.LoadAsync();
-                
-            if (_saveService != null)
-                await _saveService.LoadAsync();
+            if (_onEnterCallback != null)
+            {
+                await _onEnterCallback(ct);
+            }
         }
 
         /// <summary>

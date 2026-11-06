@@ -59,8 +59,15 @@ namespace Beatitude.Core.MazeGeneration
 
         public override bool Equals(object obj) => obj is DifficultyMetrics other && Equals(other);
 
-        public override int GetHashCode() =>
-            HashCode.Combine(NormalizedScore, DeadEndCount, JunctionCount, BranchingFactor, LongestDeadEndDepth, OptimalPathLength);
+        public override int GetHashCode()
+        {
+            int hash = NormalizedScore.GetHashCode();
+            hash = (hash * 397) ^ DeadEndCount;
+            hash = (hash * 397) ^ JunctionCount;
+            hash = (hash * 397) ^ BranchingFactor.GetHashCode();
+            hash = (hash * 397) ^ LongestDeadEndDepth;
+            return (hash * 397) ^ OptimalPathLength;
+        }
 
         public static bool operator ==(DifficultyMetrics left, DifficultyMetrics right) => left.Equals(right);
         public static bool operator !=(DifficultyMetrics left, DifficultyMetrics right) => !left.Equals(right);
@@ -145,7 +152,7 @@ namespace Beatitude.Core.MazeGeneration
                                     0.15f * score4 +
                                     0.10f * score5;
 
-            normalizedScore = Math.Clamp(normalizedScore, 0f, 1f);
+            normalizedScore = MathExtensions.Clamp01(normalizedScore);
 
             return new DifficultyMetrics(normalizedScore, deadEndCount, junctionCount, branchingFactor, longestDeadEndDepth, optimalPathLength);
         }
@@ -189,7 +196,7 @@ namespace Beatitude.Core.MazeGeneration
         {
             if (max <= min) return 0f;
             float normalized = (value - min) / (max - min);
-            return Math.Clamp(normalized, 0f, 1f);
+            return MathExtensions.Clamp01(normalized);
         }
     }
 }

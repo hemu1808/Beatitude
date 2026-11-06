@@ -26,6 +26,11 @@ namespace Beatitude.Tests.EditMode.Systems
             Assert.AreEqual(AnalyticsEvents.LevelStarted, analytics.RecordedEvents[0].EventName);
             Assert.AreEqual(3, analytics.RecordedEvents[0].Parameters["level_index"]);
             Assert.AreEqual("high", analytics.UserProperties["device_tier"]);
+
+            // Revoking consent suppresses subsequent telemetry events
+            analytics.IsConsentGranted = false;
+            analytics.RecordEvent(AnalyticsEvents.LevelAbandoned);
+            Assert.AreEqual(1, analytics.RecordedEvents.Count);
         }
 
         [Test]

@@ -22,4 +22,4 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Run code quality checks
-        run: dotnet build -c Release -p:TreatWarningsAsErrors=true
+        run: dotnet build .github/build/Beatitude.Core.csproj -c Release -p:TreatWarningsAsErrors=true
