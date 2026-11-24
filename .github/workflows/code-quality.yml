@@ -8,7 +8,48 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
+  project-structure:
+    name: Unity project structure
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Verify ProjectSettings and .meta files
+        run: |
+          set -euo pipefail
+          status=0
+          if [ ! -f ProjectSettings/ProjectVersion.txt ]; then
+            echo "::error file=ProjectSettings/ProjectVersion.txt::Missing - Unity cannot open the project"
+            status=1
+          fi
+          # Every asset and folder under Assets/ (except dot-files Unity ignores) needs a committed .meta
+          while IFS= read -r -d '' path; do
+            case "$path" in *.meta) continue ;; esac
+            if [ ! -f "$path.meta" ]; then
+              echo "::error file=$path::Missing $path.meta"
+              status=1
+            fi
+          done < <(find Assets -mindepth 1 ! -name '.*' ! -path '*/.*' -print0)
+          # Orphaned .meta files (asset deleted, meta left behind)
+          while IFS= read -r -d '' meta; do
+            if [ ! -e "${meta%.meta}" ]; then
+              echo "::error file=$meta::Orphaned .meta file"
+              status=1
+            fi
+          done < <(find Assets -name '*.meta' -print0)
+          # GUIDs must be unique
+          dups=$(grep -rh '^guid:' --include='*.meta' Assets | sort | uniq -d || true)
+          if [ -n "$dups" ]; then
+            echo "::error::Duplicate .meta GUIDs: $dups"
+            status=1
+          fi
+          exit $status
+
   code-quality:
     name: Roslyn Analyzers and StyleCop
     runs-on: ubuntu-latest

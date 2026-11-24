@@ -25,6 +25,8 @@ namespace Beatitude.Gameplay.Rendering
 
         private MazeGrid _currentGrid;
         private BiomeDefinition _currentBiome;
+        private Texture2D _unitTexture;
+        private Sprite _unitSprite;
         private bool _disposed;
 
         /// <inheritdoc />
@@ -52,9 +54,13 @@ namespace Beatitude.Gameplay.Rendering
 
             _currentGrid = grid;
             _currentBiome = biome != null ? biome : BiomeDefinition.CreatePreset(BiomeType.Stone);
+            EnsureUnitSprite();
 
             float half = _cellSize * 0.5f;
             const float wallThickness = 0.12f;
+            BiomeColorPalette palette = _currentBiome.Palette;
+            MazeCell startCell = grid.StartCell.GetOrElse(new MazeCell(-1, -1));
+            MazeCell endCell = grid.EndCell.GetOrElse(new MazeCell(-1, -1));
 
             foreach (MazeCell cell in grid.GetAllCells())
             {
@@ -66,26 +72,31 @@ namespace Beatitude.Gameplay.Rendering
                 Vector3 targetLocalPos = new Vector3(cell.X * _cellSize, cell.Y * _cellSize, 0f);
                 cellGo.transform.localPosition = targetLocalPos;
 
+                Color floorColor = palette.PathColor;
+                if (cell == startCell) floorColor = palette.StartTile;
+                else if (cell == endCell) floorColor = palette.EndTile;
+                AddVisualQuad(cellGo, "Floor", Vector2.zero, new Vector2(_cellSize, _cellSize), floorColor, sortingOrder: 0);
+
                 var animator = cellGo.AddComponent<TileAnimator>();
                 float staggerDelay = (cell.X + cell.Y) * _revealStaggerPerTileSeconds;
                 animator.PlayReveal(targetLocalPos, staggerDelay);
 
-                // Generate 2D wall colliders on missing connections so Rigidbody2D / physics queries collide with walls
+                // Generate 2D wall colliders and visuals on missing connections
                 if (!grid.IsConnected(cell, Direction.North))
                 {
-                    AddWallCollider2D(cellGo, new Vector2(0f, half), new Vector2(_cellSize + wallThickness, wallThickness));
+                    AddWall2D(cellGo, new Vector2(0f, half), new Vector2(_cellSize + wallThickness, wallThickness), palette.WallColor);
                 }
                 if (!grid.IsConnected(cell, Direction.East))
                 {
-                    AddWallCollider2D(cellGo, new Vector2(half, 0f), new Vector2(wallThickness, _cellSize + wallThickness));
+                    AddWall2D(cellGo, new Vector2(half, 0f), new Vector2(wallThickness, _cellSize + wallThickness), palette.WallColor);
                 }
                 if (cell.Y == 0 && !grid.IsConnected(cell, Direction.South))
                 {
-                    AddWallCollider2D(cellGo, new Vector2(0f, -half), new Vector2(_cellSize + wallThickness, wallThickness));
+                    AddWall2D(cellGo, new Vector2(0f, -half), new Vector2(_cellSize + wallThickness, wallThickness), palette.WallColor);
                 }
                 if (cell.X == 0 && !grid.IsConnected(cell, Direction.West))
                 {
-                    AddWallCollider2D(cellGo, new Vector2(-half, 0f), new Vector2(wallThickness, _cellSize + wallThickness));
+                    AddWall2D(cellGo, new Vector2(-half, 0f), new Vector2(wallThickness, _cellSize + wallThickness), palette.WallColor);
                 }
 
                 _cellObjects[cell] = cellGo;
@@ -95,11 +106,49 @@ namespace Beatitude.Gameplay.Rendering
             return UniTask.CompletedTask;
         }
 
-        private static void AddWallCollider2D(GameObject cellGo, Vector2 offset, Vector2 size)
+        private void EnsureUnitSprite()
+        {
+            if (_unitSprite != null)
+            {
+                return;
+            }
+
+            _unitTexture = new Texture2D(1, 1, TextureFormat.RGBA32, false)
+            {
+                name = "TilemapMazeRenderer2D_UnitTex",
+                filterMode = FilterMode.Point
+            };
+            _unitTexture.SetPixel(0, 0, Color.white);
+            _unitTexture.Apply();
+
+            _unitSprite = Sprite.Create(
+                _unitTexture,
+                new Rect(0f, 0f, 1f, 1f),
+                new Vector2(0.5f, 0.5f),
+                pixelsPerUnit: 1f);
+            _unitSprite.name = "TilemapMazeRenderer2D_UnitSprite";
+        }
+
+        private void AddWall2D(GameObject cellGo, Vector2 offset, Vector2 size, Color wallColor)
         {
             var collider = cellGo.AddComponent<BoxCollider2D>();
             collider.offset = offset;
             collider.size = size;
+
+            AddVisualQuad(cellGo, "Wall", offset, size, wallColor, sortingOrder: 2);
+        }
+
+        private void AddVisualQuad(GameObject parent, string childName, Vector2 offset, Vector2 size, Color color, int sortingOrder)
+        {
+            var visualGo = new GameObject(childName);
+            visualGo.transform.SetParent(parent.transform, worldPositionStays: false);
+            visualGo.transform.localPosition = new Vector3(offset.x, offset.y, 0f);
+            visualGo.transform.localScale = new Vector3(size.x, size.y, 1f);
+
+            var sr = visualGo.AddComponent<SpriteRenderer>();
+            sr.sprite = _unitSprite;
+            sr.color = color;
+            sr.sortingOrder = sortingOrder;
         }
 
         /// <inheritdoc />
@@ -177,6 +226,29 @@ namespace Beatitude.Gameplay.Rendering
             if (_disposed) return;
             _disposed = true;
             Clear();
+            DestroyUnitSprite();
+        }
+
+        private void OnDestroy()
+        {
+            DestroyUnitSprite();
+        }
+
+        private void DestroyUnitSprite()
+        {
+            if (_unitSprite != null)
+            {
+                if (Application.isPlaying) Destroy(_unitSprite);
+                else DestroyImmediate(_unitSprite);
+                _unitSprite = null;
+            }
+
+            if (_unitTexture != null)
+            {
+                if (Application.isPlaying) Destroy(_unitTexture);
+                else DestroyImmediate(_unitTexture);
+                _unitTexture = null;
+            }
         }
     }
 }

@@ -7,6 +7,7 @@ using Beatitude.Infrastructure.Events;
 using Beatitude.Systems.Analytics;
 using Beatitude.Systems.Progression;
 using MessagePipe;
+using UnityEngine;
 using VContainer;
 using VContainer.Unity;
 
@@ -19,12 +20,20 @@ namespace Beatitude.Infrastructure.DI
     /// </summary>
     public sealed class GameplayLifetimeScope : LifetimeScope
     {
+        [SerializeField] private CameraSettings _cameraSettings;
+
         /// <summary>
         /// Configures the dependency injection container for gameplay.
         /// </summary>
         /// <param name="builder">The container builder.</param>
         protected override void Configure(IContainerBuilder builder)
         {
+            // Camera configuration: IsometricCameraController.Construct takes CameraSettings,
+            // so it must always be resolvable. Fall back to runtime defaults when no asset is assigned.
+            builder.RegisterInstance(_cameraSettings != null
+                ? _cameraSettings
+                : ScriptableObject.CreateInstance<CameraSettings>());
+
             // Rendering & Level Lifecycle Registrations
             builder.Register(r => new RendererFactory(r.Resolve<IAnalyticsService>()), Lifetime.Scoped);
             builder.Register<LevelLoader>(Lifetime.Scoped);
@@ -43,6 +52,9 @@ namespace Beatitude.Infrastructure.DI
             // Scene Hierarchy Component Registrations
             builder.RegisterComponentInHierarchy<PlayerController>().As<IPlayerController>().AsSelf();
             builder.RegisterComponentInHierarchy<IsometricCameraController>().As<ICameraController>().AsSelf();
+
+            // Session lifecycle entry point (generates/renders maze on entering GameplayState and ticks LevelController)
+            builder.RegisterEntryPoint<GameplaySessionRunner>();
         }
     }
 }

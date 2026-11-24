@@ -14,6 +14,7 @@ using Beatitude.Systems.Progression;
 using Beatitude.Systems.Save;
 using Beatitude.Systems.Settings;
 using MessagePipe;
+using UnityEngine;
 using VContainer;
 using VContainer.Unity;
 
@@ -22,7 +23,9 @@ namespace Beatitude.Infrastructure.DI
     /// <summary>
     /// Root lifetime scope for the entire project.
     /// Manages application-wide singletons, core state machine, production services, and MessagePipe event brokers.
+    /// Runs before child <see cref="LifetimeScope"/> components (-5000) so <see cref="LifetimeScope.Parent"/> is always built first.
     /// </summary>
+    [DefaultExecutionOrder(-5100)]
     public class ProjectLifetimeScope : LifetimeScope
     {
         /// <summary>

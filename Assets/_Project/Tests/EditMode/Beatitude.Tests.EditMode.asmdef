@@ -13,7 +13,9 @@
         "Beatitude.Infrastructure.DI",
         "VContainer",
         "MessagePipe",
-        "UniTask"
+        "UniTask",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
     ],
     "includePlatforms": [
         "Editor"

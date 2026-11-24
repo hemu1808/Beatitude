@@ -10,7 +10,9 @@
         "VContainer",
         "MessagePipe",
         "MessagePipe.VContainer",
-        "UniTask"
+        "UniTask",
+        "Unity.Addressables",
+        "Unity.ResourceManager"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -7,9 +7,9 @@
 - Root: `D:/repos/Beatitude`
 - Product: Unity maze game
 - Initial audit: 2026-08-24
-- Status: Promising structured Unity codebase; proposal-only by user instruction.
+- Status: Structured Unity codebase; Unity project scaffolding added 2026-11-23 (pending first editor open + commit of generated assets).
 - Safety: never delete, push, deploy or alter remotes without explicit authorization; preserve unrelated changes.
-- Change mode: **proposal only** until the user explicitly changes this instruction.
+- Change mode: **implementation authorized** (user instruction 2026-11-23: "fix the blocking problems"). Still no push/deploy without explicit request.
 
 ## Executive verdict
 
@@ -189,3 +189,24 @@ Seed sharing, daily challenges, ghosts/replays, a level validator, accessibility
 ### Go-live gate
 
 No-go until at least one clean target build, PlayMode suite, device/input matrix, performance capture, save migration test, and crash/rollback process exist.
+
+## Implementation ledger - 2026-11-23 blocking-issue fixes
+
+Objective: make the repository an openable, buildable Unity project and give CI a chance to go green.
+
+| Blocker | Fix | Files |
+|---|---|---|
+| No `ProjectSettings/` (Unity/GameCI cannot open project) | Added `ProjectVersion.txt` pinned to 2022.3.20f1; Unity generates the remaining settings on first open | `ProjectSettings/ProjectVersion.txt` |
+| No `.meta` files (unstable GUIDs) | Generated 266 `.meta` files with deterministic GUIDs; generator kept for future use; CI now fails on missing/orphaned/duplicate metas | `Assets/**/*.meta`, `Tools/generate-meta-files.ps1`, `code-quality.yml` |
+| `.asset/.unity/.prefab` routed through LFS | Moved Unity YAML to text + `unityyamlmerge`; binaries stay in LFS | `.gitattributes` |
+| Missing built-in modules/packages (ParticleSystem used by VFX; uGUI; JSON, physics, etc.) | Added explicit module list + `com.unity.ugui` | `Packages/manifest.json` |
+| `AddressableLoader` uses Addressables but asmdef lacked references | Added `Unity.Addressables`, `Unity.ResourceManager` | `Beatitude.Infrastructure.asmdef` |
+| Test asmdefs lacked TestRunner references | Added `UnityEngine.TestRunner` (+ `UnityEditor.TestRunner` for EditMode) | test asmdefs |
+| `IsometricCameraController.Construct(CameraSettings)` unresolvable (VContainer ignores C# default params) | `GameplayLifetimeScope` registers a `CameraSettings` instance (serialized asset or runtime default) | `GameplayLifetimeScope.cs` |
+| `ProjectLifetimeScope` vs child `LifetimeScope` undefined `Awake()` order (`Parent.Container` NRE) | Pinned `[DefaultExecutionOrder(-5100)]` on `ProjectLifetimeScope` (child scopes inherit `-5000`) | `ProjectLifetimeScope.cs` |
+| Nothing started, rendered, or ticked a maze level on Play + `TilemapMazeRenderer2D` spawned invisible cells | Added `GameplaySessionRunner` entry point (builds/renders maze, binds player & camera, ticks level, advances on completion) and procedural 2D floor/wall sprites in `TilemapMazeRenderer2D` | `GameplaySessionRunner.cs`, `GameplayLifetimeScope.cs`, `TilemapMazeRenderer2D.cs` |
+| No scenes / prefabs / URP asset / build settings | Editor tool `Beatitude/Setup/Run Project Setup` (auto-prompts on first open; batch: `-executeMethod Beatitude.EditorTools.BeatitudeProjectSetup.RunFromCommandLine`) creates URP asset, CameraSettings, placeholder orb sprite, `Main.unity` with Project/Gameplay/UI lifetime scopes + bootstrapper + player + camera, Build Settings, Input System handler, Android IL2CPP/ARM64, bundle id `com.hemu1808.beatitude` | `Assets/_Project/Scripts/Editor/*` |
+| CI | `actions/cache@v4` with content-hash keys; `unityVersion` auto from ProjectVersion; explicit secret checks (UNITY_LICENSE/EMAIL/PASSWORD); Android signing passed as builder inputs + `androidExportType`; iOS moved to ubuntu (unsigned Xcode project); `checks: write` for test reports | `.github/workflows/*` |
+| Old `D:/repos/Beatitude.zip` | Verified: snapshot of commit 953ec07 plus early drafts of input files that HEAD supersedes; deleted per user | - |
+
+Not verified: no Unity editor or .NET SDK on this machine, so nothing was compiled or run. Remaining debt: FMOD package (still compiled out via `FMOD_LIVE`), real art/audio, scene-flow (states do not load scenes; single Main scene boots straight into gameplay), iOS signing.
