@@ -75,6 +75,9 @@ namespace Beatitude.Core.MazeGeneration.Algorithms
                     stack.Pop();
                 }
             }
+
+            if (grid.StartCell.IsNone) grid.SetStart(0, 0);
+            if (grid.EndCell.IsNone) grid.SetEnd(width - 1, height - 1);
         }
     }
 }

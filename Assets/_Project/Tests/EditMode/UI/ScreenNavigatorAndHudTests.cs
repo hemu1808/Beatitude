@@ -55,10 +55,10 @@ namespace Beatitude.Tests.EditMode.UI
 
             Assert.AreEqual(1.0f, hud.CanvasGroupAlpha, 0.001f);
 
-            // Simulate player rolling fast -> HUD fades out
-            hud.OnPlayerPositionChanged(new PlayerPositionChangedEvent { Velocity = 3.5f });
+            // Simulate player rolling fast -> HUD fades out while movement events keep arriving
             for (int i = 0; i < 10; i++)
             {
+                hud.OnPlayerPositionChanged(new PlayerPositionChangedEvent { Velocity = 3.5f });
                 hud.Step(0.1f);
             }
 

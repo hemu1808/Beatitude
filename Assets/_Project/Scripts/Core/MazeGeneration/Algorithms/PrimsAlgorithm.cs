@@ -50,6 +50,9 @@ namespace Beatitude.Core.MazeGeneration.Algorithms
                     AddFrontierEdges(edge.to, grid, inMaze, frontier);
                 }
             }
+
+            if (grid.StartCell.IsNone) grid.SetStart(0, 0);
+            if (grid.EndCell.IsNone) grid.SetEnd(width - 1, height - 1);
         }
 
         private void AddFrontierEdges(MazeCell cell, MazeGrid grid, bool[,] inMaze, List<(MazeCell, Direction, MazeCell)> frontier)

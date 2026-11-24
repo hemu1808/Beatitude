@@ -1,18 +1,13 @@
 # Beatitude
 
-Gyroscope tilt-to-roll maze game for iOS/Android (Unity 2022.3 LTS, URP, VContainer, MessagePipe, UniTask).
+Gyroscope tilt-to-roll maze game for iOS/Android (Unity 6000.6, URP, VContainer, MessagePipe, UniTask).
 
 ## First-time setup
 
-1. Install **Unity 2022.3.20f1** via Unity Hub with the **Android Build Support** and **iOS Build Support** modules.
+1. Install **Unity 6000.6.10f1** via Unity Hub with the **Android Build Support** and **iOS Build Support** modules.
 2. Install Git LFS (`git lfs install`), then clone.
-3. Unity Hub → **Add project from disk** → select this folder. The first import resolves packages (including git-URL packages, so git must be on PATH).
-4. When prompted, click **Run setup** (or use the menu **Beatitude → Setup → Run Project Setup**). This generates:
-   - `Assets/_Project/Scenes/Main.unity` (lifetime scopes, bootstrapper, player, camera)
-   - `Assets/_Project/Settings/` (URP pipeline asset, camera settings)
-   - placeholder orb sprite, Build Settings, Input System handler, Android IL2CPP/ARM64 settings
-5. Restart the editor if asked (input-handler change), press **Play** — arrow keys/WASD tilt the orb in the editor.
-6. Commit everything generated, including `ProjectSettings/` and all `.meta` files.
+3. Unity Hub → **Add → Add project from disk** → select this folder. The first import resolves packages (including git-URL packages, so git must be on PATH).
+4. Open `Assets/_Project/Scenes/Main.unity` and press **Play** — arrow keys/WASD tilt the orb in the editor. (To re-run or repair project setup at any time, use **Beatitude → Setup → Run Project Setup**.)
 
 Headless alternative for step 4:
 

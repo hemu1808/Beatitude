@@ -81,7 +81,6 @@ namespace Beatitude.Infrastructure.DI
                 r.Resolve<ISubscriber<LevelCompletedEvent>>(),
                 r.Resolve<ISubscriber<CollectiblePickedUpEvent>>(),
                 r.Resolve<ISaveService>()), Lifetime.Singleton)
-                .As<IAnalyticsService>()
                 .AsImplementedInterfaces();
 
             builder.Register<BiomeProgressionTree>(Lifetime.Singleton);
@@ -96,7 +95,6 @@ namespace Beatitude.Infrastructure.DI
                 .As<ILocalizationService>();
 
             builder.Register<AddressableLoader>(Lifetime.Singleton)
-                .As<IAddressableLoader>()
                 .AsImplementedInterfaces();
 
             // Register Core Scoring, Pathfinding & Adaptive Difficulty Engine
@@ -137,7 +135,6 @@ namespace Beatitude.Infrastructure.DI
                 r.Resolve<IPublisher<MusicParameterChangedEvent>>(),
                 r.Resolve<IPublisher<AudioVolumeChangedEvent>>(),
                 r.Resolve<ISubscriber<AudioVolumeChangedEvent>>()), Lifetime.Singleton)
-                .As<IAudioService>()
                 .AsImplementedInterfaces();
 
             builder.Register(r => new MusicParameterController(
@@ -162,7 +159,6 @@ namespace Beatitude.Infrastructure.DI
                 r.Resolve<ISubscriber<WallCollisionEvent>>(),
                 r.Resolve<ISubscriber<CollectiblePickedUpEvent>>(),
                 r.Resolve<ISubscriber<LevelCompletedEvent>>()), Lifetime.Singleton)
-                .As<IHapticFeedbackService>()
                 .AsImplementedInterfaces();
 
             // Register State Transition Validator
@@ -229,7 +225,7 @@ namespace Beatitude.Infrastructure.DI
                     });
                 };
 
-                pauseSubscriber.Subscribe(_ =>
+                pauseSubscriber.Subscribe(evt =>
                 {
                     if (machine.IsInState<GameplayState>())
                     {
@@ -237,7 +233,7 @@ namespace Beatitude.Infrastructure.DI
                     }
                 });
 
-                resumeSubscriber.Subscribe(_ =>
+                resumeSubscriber.Subscribe(evt =>
                 {
                     if (machine.IsInState<PausedState>())
                     {

@@ -13,6 +13,7 @@ using Cysharp.Threading.Tasks;
 using MessagePipe;
 using UnityEngine;
 using VContainer.Unity;
+using RenderMode = Beatitude.Gameplay.Rendering.RenderMode;
 
 namespace Beatitude.Gameplay.Level
 {

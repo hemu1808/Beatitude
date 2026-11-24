@@ -4,6 +4,7 @@ using Beatitude.Infrastructure.Events;
 using MessagePipe;
 using UnityEngine;
 using VContainer;
+using RenderMode = Beatitude.Gameplay.Rendering.RenderMode;
 
 namespace Beatitude.Gameplay.Camera
 {

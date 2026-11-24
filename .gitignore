@@ -11,10 +11,13 @@
 /Assets/StreamingAssets/aa.meta
 /Assets/AddressableAssetsData/*/*.bin*
 /artifacts*/
+/.github/build/bin/
+/.github/build/obj/
 *.csproj
 !.github/build/*.csproj
 *.unityproj
 *.sln
+*.slnx
 *.suo
 *.tmp
 *.user

@@ -94,6 +94,9 @@ namespace Beatitude.Core.MazeGeneration.Algorithms
                     cy += offset.Y;
                 }
             }
+
+            if (grid.StartCell.IsNone) grid.SetStart(0, 0);
+            if (grid.EndCell.IsNone) grid.SetEnd(width - 1, height - 1);
         }
     }
 }

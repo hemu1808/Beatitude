@@ -8,9 +8,13 @@ namespace Beatitude.Core.Utilities
     /// </summary>
     public class SeededRandom
     {
-        private const long Multiplier = 1103515245L;
-        private const long Increment = 12345L;
-        private const long Modulus = 2147483648L; // 2^31
+        // 64-bit LCG (Knuth MMIX constants); taking the top 31 bits avoids the
+        // classic power-of-2 LCG low-bit periodicity (e.g. Next() % 4 cycling 0,1,2,3).
+        private const ulong Multiplier = 6364136223846793005UL;
+        private const ulong Increment = 1442695040888963407UL;
+        private const double Divisor = 2147483648.0; // 2^31
+
+        private ulong _state;
 
         /// <summary>
         /// Gets the original seed used to initialize this instance.
@@ -20,7 +24,7 @@ namespace Beatitude.Core.Utilities
         /// <summary>
         /// Gets the current state of the random number generator.
         /// </summary>
-        public long CurrentState { get; private set; }
+        public long CurrentState => unchecked((long)_state);
 
         /// <summary>
         /// Initializes a new instance of the SeededRandom class.
@@ -28,13 +32,15 @@ namespace Beatitude.Core.Utilities
         public SeededRandom(int seed)
         {
             Seed = seed;
-            CurrentState = seed;
+            _state = unchecked((ulong)(uint)seed);
+            // Warm up one step so adjacent seeds diverge immediately in the top bits.
+            Next();
         }
 
         private long Next()
         {
-            CurrentState = (Multiplier * CurrentState + Increment) % Modulus;
-            return CurrentState;
+            _state = unchecked(_state * Multiplier + Increment);
+            return (long)((_state >> 33) & 0x7FFFFFFFUL);
         }
 
         /// <summary>
@@ -63,12 +69,12 @@ namespace Beatitude.Core.Utilities
         /// <summary>
         /// Returns a random floating-point number that is greater than or equal to 0.0, and less than 1.0.
         /// </summary>
-        public float NextFloat() => (float)Next() / Modulus;
+        public float NextFloat() => (float)(Next() / Divisor);
 
         /// <summary>
         /// Returns a random double-precision floating-point number that is greater than or equal to 0.0, and less than 1.0.
         /// </summary>
-        public double NextDouble() => (double)Next() / Modulus;
+        public double NextDouble() => Next() / Divisor;
 
         /// <summary>
         /// Returns a random boolean value.

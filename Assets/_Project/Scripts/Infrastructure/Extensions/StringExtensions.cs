@@ -1,3 +1,4 @@
+using System;
 using System.Text;
 
 namespace Beatitude.Infrastructure.Extensions

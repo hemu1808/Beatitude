@@ -154,5 +154,8 @@ namespace Beatitude.Systems.Save
 
         [JsonProperty("totalCollectiblesFound")]
         public int TotalCollectiblesFound { get; set; }
+
+        [JsonProperty("analyticsConsentGranted")]
+        public bool AnalyticsConsentGranted { get; set; } = true;
     }
 }

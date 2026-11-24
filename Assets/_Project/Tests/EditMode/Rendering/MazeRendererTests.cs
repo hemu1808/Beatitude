@@ -7,6 +7,7 @@ using Beatitude.Gameplay.Rendering;
 using Beatitude.Systems.Analytics;
 using NUnit.Framework;
 using UnityEngine;
+using RenderMode = Beatitude.Gameplay.Rendering.RenderMode;
 
 namespace Beatitude.Tests.EditMode.Rendering
 {

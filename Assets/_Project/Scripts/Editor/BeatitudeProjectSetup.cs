@@ -4,6 +4,7 @@ using Beatitude.Gameplay.Player;
 using Beatitude.Infrastructure.Bootstrapper;
 using Beatitude.Infrastructure.DI;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -114,13 +115,13 @@ namespace Beatitude.EditorTools
         private static bool ConfigurePlayerSettings()
         {
             PlayerSettings.productName = "Beatitude";
-            PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, ApplicationId);
-            PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.iOS, ApplicationId);
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, ApplicationId);
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, ApplicationId);
 
             // Google Play requires 64-bit; IL2CPP is required for ARM64.
-            PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
 
             // Gameplay uses UnityEngine.InputSystem sensors exclusively (0 = old, 1 = new, 2 = both).

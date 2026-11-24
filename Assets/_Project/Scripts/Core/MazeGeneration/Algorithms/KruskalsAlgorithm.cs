@@ -79,6 +79,9 @@ namespace Beatitude.Core.MazeGeneration.Algorithms
             // Clean up
             _parent = Array.Empty<int>();
             _rank = Array.Empty<int>();
+
+            if (grid.StartCell.IsNone) grid.SetStart(0, 0);
+            if (grid.EndCell.IsNone) grid.SetEnd(width - 1, height - 1);
         }
 
         private int Find(int id)

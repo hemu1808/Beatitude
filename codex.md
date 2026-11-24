@@ -210,3 +210,25 @@ Objective: make the repository an openable, buildable Unity project and give CI 
 | Old `D:/repos/Beatitude.zip` | Verified: snapshot of commit 953ec07 plus early drafts of input files that HEAD supersedes; deleted per user | - |
 
 Not verified: no Unity editor or .NET SDK on this machine, so nothing was compiled or run. Remaining debt: FMOD package (still compiled out via `FMOD_LIVE`), real art/audio, scene-flow (states do not load scenes; single Main scene boots straight into gameplay), iOS signing.
+
+## Implementation & validation ledger - 2026-11-24 Unity 6000.6.10f1 verification
+
+- Upgraded project target to installed **Unity 6000.6.10f1** (`ProjectVersion.txt`, `Packages/manifest.json` URP 17.6.0 / InputSystem 1.20.1 / Addressables 2.11.2 / UGUI 2.6.0 / TestFramework 1.8.0 / MessagePipe 1.8.2).
+- Fixed real compile errors uncovered by Unity's Roslyn build:
+  - Added missing `AnalyticsConsentGranted` property on `PlayerAnalyticsSaveData` (`SaveData.cs`).
+  - Added missing `using System;` in `StringExtensions.cs`.
+  - Disambiguated `Beatitude.Gameplay.Rendering.RenderMode` vs `UnityEngine.RenderMode` across `PlayerController`, `IsometricCameraController`, `GameplaySessionRunner`, and `MazeRendererTests`.
+  - Fixed `CellVisualState.Hidden` (was `Fogged`) in `TilemapMazeRenderer2D.cs`.
+  - Fixed lambda discard parameter collision (`_` -> `evt`) and removed duplicate `.As<...>()` calls chained with `.AsImplementedInterfaces()` (VContainer `Conflict implementation type`) in `ProjectLifetimeScope.cs`.
+  - Updated `BeatitudeProjectSetup.cs` to Unity 6 APIs (`NamedBuildTarget`, `AndroidApiLevel26`).
+- Fixed real runtime/test bugs uncovered by Unity Test Runner:
+  - Replaced 31-bit power-of-2 LCG in `SeededRandom.cs` with 64-bit Knuth LCG using upper 31 bits (eliminates period-4 `NextInt(4)` cycle that caused `WilsonsAlgorithm` to loop infinitely).
+  - Set default `StartCell (0, 0)` and `EndCell (width - 1, height - 1)` when unset in all 4 maze generation algorithms (`RecursiveBacktracker`, `Prims`, `Wilsons`, `Kruskals`).
+  - Fixed `GameplayHUDScreen_AutoHidesWhenMovingAndFadesInWhenStationary` to emit movement events while stepping during movement.
+- Generated full Unity project assets via `BeatitudeProjectSetup.RunFromCommandLine`: `Main.unity`, URP pipeline/renderer/volume assets, `CameraSettings.asset`, `PlaceholderOrb.png`, `Packages/packages-lock.json`, and `ProjectSettings/*.asset`.
+- Validation evidence (2026-11-24, branch `main`, Unity `6000.6.10f1`):
+  - `BeatitudeProjectSetup.RunFromCommandLine`: **exit 0** (0 errors)
+  - EditMode (`Beatitude.Tests.EditMode`): **195/195 passed** (0 failed, 0.59s)
+  - PlayMode (`Beatitude.Tests.PlayMode`): **6/6 passed** (0 failed, 0.31s)
+  - Core CI build (`dotnet build .github/build/Beatitude.Core.csproj -c Release -p:TreatWarningsAsErrors=true`): **0 warnings, 0 errors**
+  - `.meta` integrity: **276 assets/folders, 0 missing, 0 orphans, 0 duplicate GUIDs**

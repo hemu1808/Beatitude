@@ -160,7 +160,7 @@ namespace Beatitude.Gameplay.Rendering
                 _cellStates[cell] = state;
                 if (_cellObjects.TryGetValue(cell, out GameObject cellGo) && cellGo != null)
                 {
-                    cellGo.SetActive(state != CellVisualState.Fogged);
+                    cellGo.SetActive(state != CellVisualState.Hidden);
                 }
             }
         }
