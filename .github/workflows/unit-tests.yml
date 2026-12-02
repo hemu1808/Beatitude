@@ -62,6 +62,7 @@ jobs:
           projectPath: .
           # unityVersion defaults to 'auto' -> read from ProjectSettings/ProjectVersion.txt
           testMode: ${{ matrix.testMode }}
+          customParameters: -assemblyNames ${{ matrix.testMode == 'editmode' && 'Beatitude.Tests.EditMode' || 'Beatitude.Tests.PlayMode' }}
           artifactsPath: artifacts-${{ matrix.testMode }}
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           checkName: ${{ matrix.testMode }} Test Results

@@ -155,6 +155,7 @@ namespace Beatitude.Gameplay.Level
             _mazeGeneratedPublisher?.Publish(new MazeGeneratedEvent
             {
                 LevelIndex = _currentLevelData.LevelIndex,
+                CollectiblesTotal = _collectibleRegistry.TotalCount,
                 Width = _currentGrid.Width,
                 Height = _currentGrid.Height,
                 Algorithm = algo.Name,

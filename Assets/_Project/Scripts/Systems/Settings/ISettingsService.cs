@@ -27,6 +27,9 @@ namespace Beatitude.Systems.Settings
         /// </summary>
         bool HapticsEnabled { get; set; }
 
+        /// <summary>Suppress camera shake from impacts.</summary>
+        bool ReducedMotion { get; set; }
+
         /// <summary>
         /// Gets or sets the input mode.
         /// </summary>

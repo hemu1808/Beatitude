@@ -48,6 +48,7 @@ namespace Beatitude.Infrastructure.Bootstrapper
         {
             // BootState loads save data, settings, and progression in dependency order
             await _gameStateMachine.PushStateAsync<BootState>();
+            if (_gameStateMachine.CurrentState is BootState boot && boot.LoadError != null) return;
 
             if (_skipToGameplay)
             {

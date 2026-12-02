@@ -9,6 +9,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.UIElements;
 using VContainer.Unity;
 using CameraSettingsAsset = Beatitude.Gameplay.Camera.CameraSettings;
 using IsometricCamera = Beatitude.Gameplay.Camera.IsometricCameraController;
@@ -231,7 +232,7 @@ namespace Beatitude.EditorTools
             var bootstrapperGo = new GameObject("[GameBootstrapper]");
             var bootstrapper = bootstrapperGo.AddComponent<GameBootstrapper>();
             // No main-menu UI exists yet, so boot straight into gameplay for now.
-            SetSerialized(bootstrapper, "_skipToGameplay", p => p.boolValue = true);
+            SetSerialized(bootstrapper, "_skipToGameplay", p => p.boolValue = false);
 
             var projectScopeGo = new GameObject("[ProjectLifetimeScope]");
             var projectScope = projectScopeGo.AddComponent<ProjectLifetimeScope>();
@@ -252,6 +253,9 @@ namespace Beatitude.EditorTools
             var uiScopeGo = new GameObject("[UILifetimeScope]");
             var uiScope = uiScopeGo.AddComponent<UILifetimeScope>();
             uiScope.parentReference = ParentReference.Create<ProjectLifetimeScope>();
+            var document = uiScopeGo.GetComponent<UIDocument>();
+            document.panelSettings = Resources.Load<PanelSettings>("Sanctuary/Panel");
+            document.visualTreeAsset = Resources.Load<VisualTreeAsset>("Sanctuary/Sanctuary");
 
             // --- Player orb ---
             var playerGo = new GameObject("Player");

@@ -152,6 +152,9 @@ namespace Beatitude.Infrastructure.Events
     /// </summary>
     public readonly struct MazeGeneratedEvent
     {
+        /// <summary>Number of crystals placed in this maze.</summary>
+        public int CollectiblesTotal { get; init; }
+
         /// <summary>
         /// Gets the index of the level for which the maze was generated.
         /// </summary>

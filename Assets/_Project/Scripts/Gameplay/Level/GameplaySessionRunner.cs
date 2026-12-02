@@ -20,12 +20,10 @@ namespace Beatitude.Gameplay.Level
     /// <summary>
     /// Bridges the game state machine with active gameplay: generates and renders a maze when
     /// entering <see cref="GameplayState"/>, binds player physics and camera bounds, ticks
-    /// <see cref="LevelController"/> each frame, and advances to the next level on completion.
+    /// <see cref="LevelController"/> each frame, and enters the results state on completion.
     /// </summary>
     public sealed class GameplaySessionRunner : IStartable, ITickable, IDisposable
     {
-        private const float NextLevelDelaySeconds = 1.25f;
-
         private readonly LevelController _levelController;
         private readonly RendererFactory _rendererFactory;
         private readonly PlayerController _playerController;
@@ -34,6 +32,7 @@ namespace Beatitude.Gameplay.Level
         private readonly IProgressionService _progressionService;
         private readonly IDifficultyProvider _difficultyProvider;
         private readonly ISubscriber<GameStateChangedEvent> _stateChangedSubscriber;
+        private readonly ISubscriber<CollectiblePickedUpEvent> _pickupSubscriber;
         private readonly ISubscriber<LevelCompletedEvent> _levelCompletedSubscriber;
 
         private CancellationTokenSource _cts;
@@ -55,7 +54,8 @@ namespace Beatitude.Gameplay.Level
             IProgressionService progressionService,
             IDifficultyProvider difficultyProvider,
             ISubscriber<GameStateChangedEvent> stateChangedSubscriber,
-            ISubscriber<LevelCompletedEvent> levelCompletedSubscriber)
+            ISubscriber<LevelCompletedEvent> levelCompletedSubscriber,
+            ISubscriber<CollectiblePickedUpEvent> pickupSubscriber)
         {
             _levelController = levelController;
             _rendererFactory = rendererFactory;
@@ -66,16 +66,23 @@ namespace Beatitude.Gameplay.Level
             _difficultyProvider = difficultyProvider;
             _stateChangedSubscriber = stateChangedSubscriber;
             _levelCompletedSubscriber = levelCompletedSubscriber;
+            _pickupSubscriber = pickupSubscriber;
         }
 
         /// <inheritdoc />
         public void Start()
         {
             _cts = new CancellationTokenSource();
+            _playerController.enabled = false;
 
             var bag = DisposableBag.CreateBuilder();
             _stateChangedSubscriber?.Subscribe(OnGameStateChanged).AddTo(bag);
             _levelCompletedSubscriber?.Subscribe(OnLevelCompleted).AddTo(bag);
+            _pickupSubscriber.Subscribe(evt =>
+            {
+                if (_rendererFactory.ActiveRenderer is MeshMazeRenderer3D board)
+                    board.RemoveCrystal(new MazeCell(evt.CellX, evt.CellY));
+            }).AddTo(bag);
             _subscriptions = bag.Build();
 
             if (_gameStateMachine != null && _gameStateMachine.IsInState<GameplayState>() && !_levelStarted)
@@ -115,15 +122,16 @@ namespace Beatitude.Gameplay.Level
                 : DifficultySettings.CreateDefault();
 
             BiomeType biomeType = (BiomeType)((Math.Max(0, levelIndex) / 5) % 5);
+            bool introductoryMaze = levelIndex == 0;
             _activeLevelData = new LevelData
             {
                 LevelIndex = Math.Max(0, levelIndex),
-                Width = difficulty.MazeWidth,
-                Height = difficulty.MazeHeight,
+                Width = introductoryMaze ? 5 : difficulty.MazeWidth,
+                Height = introductoryMaze ? 5 : difficulty.MazeHeight,
                 Seed = 1001 + Math.Max(0, levelIndex) * 7919,
                 Biome = biomeType,
                 TargetTimeSeconds = difficulty.TimeLimitSeconds,
-                CollectibleCount = difficulty.CollectibleCount
+                CollectibleCount = introductoryMaze ? 2 : difficulty.CollectibleCount
             };
 
             _levelController.BindPlayer(_playerController);
@@ -132,7 +140,7 @@ namespace Beatitude.Gameplay.Level
             DestroyActiveBiome();
             _activeBiome = BiomeDefinition.CreatePreset(biomeType);
 
-            RenderMode mode = _playerController != null ? _playerController.ActiveRenderMode : RenderMode.Mode2D;
+            RenderMode mode = RenderMode.Mode3D;
             IMazeRenderer renderer = _rendererFactory.ActiveRenderer;
             if (renderer == null || renderer.Mode != mode)
             {
@@ -146,13 +154,21 @@ namespace Beatitude.Gameplay.Level
 
             await renderer.RenderAsync(grid, _activeBiome);
 
+            if (renderer is MeshMazeRenderer3D board)
+            {
+                board.PlaceCrystals(_levelController.Collectibles.GetAll());
+            }
+
             MazeCell startCell = grid.StartCell.GetOrElse(new MazeCell(0, 0));
             Vector3 startWorldPos = renderer.GetWorldPosition(startCell);
 
             if (_playerController != null)
             {
+                _playerController.ActiveRenderMode = mode;
+                _playerController.GetComponent<PlayerVisuals>()?.ShowMarble(_activeBiome.Palette);
                 _playerController.BindMazeGrid(grid);
                 _playerController.TeleportTo(startWorldPos, startCell);
+                _playerController.enabled = _gameStateMachine.IsInState<GameplayState>();
             }
 
             if (_cameraController != null)
@@ -173,13 +189,14 @@ namespace Beatitude.Gameplay.Level
 
         private void OnGameStateChanged(GameStateChangedEvent evt)
         {
-            if (_disposed || _levelStarted)
+            if (_disposed)
             {
                 return;
             }
 
-            if (string.Equals(evt.ToState, nameof(GameplayState), StringComparison.Ordinal) ||
-                string.Equals(evt.ToState, "Gameplay", StringComparison.Ordinal))
+            bool playing = _gameStateMachine.IsInState<GameplayState>();
+            _playerController.enabled = playing && _levelStarted;
+            if (playing && !_levelStarted)
             {
                 int startIndex = _progressionService != null ? Math.Max(0, _progressionService.CurrentLevel) : 0;
                 StartLevelAsync(startIndex, _cts != null ? _cts.Token : CancellationToken.None).Forget();
@@ -203,20 +220,9 @@ namespace Beatitude.Gameplay.Level
                     evt.CollectiblesTotal));
             }
 
-            AdvanceAfterDelayAsync(evt.LevelIndex + 1, _cts != null ? _cts.Token : CancellationToken.None).Forget();
-        }
-
-        private async UniTaskVoid AdvanceAfterDelayAsync(int nextLevelIndex, CancellationToken cancellationToken)
-        {
-            try
-            {
-                await UniTask.Delay(TimeSpan.FromSeconds(NextLevelDelaySeconds), cancellationToken: cancellationToken);
-                await StartLevelAsync(nextLevelIndex, cancellationToken);
-            }
-            catch (OperationCanceledException)
-            {
-                // Scope disposed during level transition
-            }
+            _levelStarted = false;
+            _playerController.enabled = false;
+            _gameStateMachine.ReplaceStateAsync<LevelCompleteState>(_cts.Token).AsUniTask().Forget();
         }
 
         private void DestroyActiveBiome()

@@ -44,6 +44,34 @@ namespace Beatitude.Tests.EditMode.GameState
         private FakeStateB _stateB;
         private FakeStateC _stateC;
 
+        [Test]
+        public async Task Boot_RetryClearsLoadErrorAfterStorageRecovers()
+        {
+            bool readable = false;
+            var boot = new Beatitude.Core.GameState.States.BootState(_ => readable
+                ? Task.CompletedTask : Task.FromException(new System.IO.IOException("Journey unavailable")));
+
+            await boot.OnEnterAsync();
+            Assert.AreEqual("Journey unavailable", boot.LoadError);
+            readable = true;
+            await boot.OnEnterAsync();
+            Assert.IsNull(boot.LoadError);
+        }
+
+        [Test]
+        public async Task LevelComplete_FailedSaveCanBeRetried()
+        {
+            int attempts = 0;
+            var state = new Beatitude.Core.GameState.States.LevelCompleteState(_ => ++attempts == 1
+                ? Task.FromException(new System.IO.IOException("Storage unavailable"))
+                : Task.CompletedTask);
+            await state.OnEnterAsync();
+            Assert.IsTrue(state.SaveFailed);
+            await state.OnEnterAsync();
+            Assert.IsFalse(state.SaveFailed);
+            Assert.AreEqual(2, attempts);
+        }
+
         [SetUp]
         public void SetUp()
         {

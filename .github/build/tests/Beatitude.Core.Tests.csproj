@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Fixtures>../../../Assets/_Project/Tests/EditMode</Fixtures>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Beatitude.Core.csproj" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="$(Fixtures)/GameState/*.cs" />
+    <Compile Include="$(Fixtures)/MazeGeneration/*.cs" />
+    <Compile Include="$(Fixtures)/Utilities/*.cs" />
+    <Compile Include="$(Fixtures)/Scoring/ScoreCalculatorTests.cs" />
+    <Compile Include="$(Fixtures)/Scoring/ComboMultiplierTests.cs" />
+  </ItemGroup>
+</Project>

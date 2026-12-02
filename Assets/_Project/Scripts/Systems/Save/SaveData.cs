@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json;
 
 namespace Beatitude.Systems.Save
@@ -13,7 +14,8 @@ namespace Beatitude.Systems.Save
         DeserializationFailed = 2,
         MigrationFailed = 3,
         IoError = 4,
-        InvalidData = 5
+        InvalidData = 5,
+        NewerVersion = 6
     }
 
     /// <summary>
@@ -33,6 +35,10 @@ namespace Beatitude.Systems.Save
     [JsonObject(MemberSerialization.OptIn)]
     public sealed class SaveData
     {
+        internal bool HasRequiredSections() => Progression?.UnlockedBiomes != null && Progression.LevelBestScores != null &&
+            Progression.LevelBestTimes != null && Settings != null && DailyChallenge != null && Analytics != null &&
+            Leaderboard != null && Leaderboard.All(entry => entry != null);
+
         [JsonProperty("version")]
         public int Version { get; set; } = SaveDataVersion.Current;
 
@@ -64,7 +70,7 @@ namespace Beatitude.Systems.Save
         [JsonProperty("highestUnlockedLevel")]
         public int HighestUnlockedLevel { get; set; }
 
-        [JsonProperty("unlockedBiomes")]
+        [JsonProperty("unlockedBiomes", ObjectCreationHandling = ObjectCreationHandling.Replace)]
         public List<int> UnlockedBiomes { get; set; } = new List<int> { 0 };
 
         [JsonProperty("levelBestScores")]
@@ -91,6 +97,9 @@ namespace Beatitude.Systems.Save
 
         [JsonProperty("hapticsEnabled")]
         public bool HapticsEnabled { get; set; } = true;
+
+        [JsonProperty("reducedMotion")]
+        public bool ReducedMotion { get; set; }
 
         [JsonProperty("inputMode")]
         public string InputMode { get; set; } = "Gyroscope";

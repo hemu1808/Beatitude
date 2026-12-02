@@ -10,7 +10,7 @@ namespace Beatitude.Gameplay.Input
 {
     /// <summary>
     /// Selects and manages the active <see cref="IMotionInputProvider"/>.
-    /// Priority: Gyroscope (100) &gt; Accelerometer (75) &gt; TouchJoystick (50) &gt; Keyboard (25).
+    /// Sensors take priority. In the Editor, keyboard takes precedence over the simulated touch joystick.
     /// Respects user's explicit preference in settings and implements <see cref="IMotionInputProvider"/>
     /// so consumers can inject the router transparently.
     /// </summary>
@@ -18,6 +18,7 @@ namespace Beatitude.Gameplay.Input
     {
         private readonly IReadOnlyList<IMotionInputProvider> _providers;
         private readonly ISettingsService _settings;
+        private readonly SensorSettings _sensorSettings;
         private readonly IDisposable _settingsSubscription;
         private IMotionInputProvider _active;
         private bool _disposed;
@@ -43,11 +44,13 @@ namespace Beatitude.Gameplay.Input
         public InputRouter(
             IEnumerable<IMotionInputProvider> providers,
             ISettingsService settings = null,
-            ISubscriber<SettingsChangedEvent> settingsChangedSubscriber = null)
+            ISubscriber<SettingsChangedEvent> settingsChangedSubscriber = null,
+            SensorSettings sensorSettings = null)
         {
             if (providers == null) throw new ArgumentNullException(nameof(providers));
 
             _settings = settings;
+            _sensorSettings = sensorSettings;
             // Store sorted by priority descending
             _providers = providers
                 .Where(p => p != null && !(p is InputRouter))
@@ -73,13 +76,7 @@ namespace Beatitude.Gameplay.Input
         /// </summary>
         public void Initialize()
         {
-            if (_settings != null && !string.IsNullOrEmpty(_settings.InputMode))
-            {
-                Initialize(_settings.InputMode);
-                return;
-            }
-
-            AutoSelectBest();
+            Initialize(_settings?.InputMode);
         }
 
         /// <summary>
@@ -88,6 +85,7 @@ namespace Beatitude.Gameplay.Input
         /// </summary>
         public void Initialize(string preferredProviderName)
         {
+            ApplySensitivity();
             if (!string.IsNullOrEmpty(preferredProviderName))
             {
                 var preferred = _providers.FirstOrDefault(
@@ -173,6 +171,7 @@ namespace Beatitude.Gameplay.Input
         private void OnSettingsChanged(SettingsChangedEvent evt)
         {
             if (_disposed) return;
+            if (evt.SettingKey == nameof(ISettingsService.GyroSensitivity)) ApplySensitivity();
             if (string.Equals(evt.SettingKey, "InputMode", StringComparison.OrdinalIgnoreCase) &&
                 !string.IsNullOrEmpty(evt.NewValue))
             {
@@ -181,6 +180,11 @@ namespace Beatitude.Gameplay.Input
                     AutoSelectBest();
                 }
             }
+        }
+
+        private void ApplySensitivity()
+        {
+            if (_settings != null && _sensorSettings != null) _sensorSettings.Sensitivity = _settings.GyroSensitivity;
         }
 
         private void AutoSelectBest()

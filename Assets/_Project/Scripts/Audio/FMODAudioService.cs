@@ -19,6 +19,7 @@ namespace Beatitude.Audio
         private readonly IPublisher<AudioVolumeChangedEvent> _volumePublisher;
         private readonly IDisposable _volumeSubscription;
 
+        private readonly SanctuaryChimes _chimes;
         private float _masterVolume = 1.0f;
         private float _musicVolume = 0.8f;
         private float _sfxVolume = 1.0f;
@@ -46,8 +47,10 @@ namespace Beatitude.Audio
         public FMODAudioService(
             IPublisher<MusicParameterChangedEvent> parameterPublisher = null,
             IPublisher<AudioVolumeChangedEvent> volumePublisher = null,
-            ISubscriber<AudioVolumeChangedEvent> volumeSubscriber = null)
+            ISubscriber<AudioVolumeChangedEvent> volumeSubscriber = null,
+            SanctuaryChimes chimes = null)
         {
+            _chimes = chimes;
             _parameterPublisher = parameterPublisher;
             _volumePublisher = volumePublisher;
 
@@ -80,6 +83,8 @@ namespace Beatitude.Audio
 
 #if FMOD_LIVE
             FMODUnity.RuntimeManager.PlayOneShot(eventPath, new Vector3(x, y, z));
+#else
+            if (_chimes != null) _chimes.PlayCue(eventPath, _masterVolume * _sfxVolume);
 #endif
         }
 
@@ -235,6 +240,8 @@ namespace Beatitude.Audio
             {
                 FMODUnity.RuntimeManager.GetBus("bus:/").stopAllEvents(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
             }
+#else
+            if (_chimes != null) _chimes.Stop();
 #endif
         }
 

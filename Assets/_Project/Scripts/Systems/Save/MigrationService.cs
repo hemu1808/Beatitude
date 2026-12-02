@@ -63,7 +63,11 @@ namespace Beatitude.Systems.Save
             try
             {
                 var jObject = JObject.Parse(rawJsonText);
-                int version = jObject["version"]?.Value<int>() ?? SaveDataVersion.V1;
+                int version = jObject.GetValue("version", StringComparison.OrdinalIgnoreCase)?.Value<int>() ?? SaveDataVersion.V1;
+                if (version > SaveDataVersion.Current)
+                {
+                    return Result<SaveData, SaveError>.Fail(SaveError.NewerVersion);
+                }
 
                 while (version < SaveDataVersion.Current)
                 {
@@ -79,13 +83,16 @@ namespace Beatitude.Systems.Save
                     }
 
                     jObject = stepResult.Value;
-                    version = jObject["version"]?.Value<int>() ?? step.ToVersion;
+                    int next = jObject["version"]?.Value<int>() ?? step.ToVersion;
+                    if (next <= version || next > SaveDataVersion.Current || next != step.ToVersion)
+                        return Result<SaveData, SaveError>.Fail(SaveError.MigrationFailed);
+                    version = next;
                 }
 
                 var saveData = jObject.ToObject<SaveData>();
-                if (saveData == null)
+                if (saveData == null || !saveData.HasRequiredSections())
                 {
-                    return Result<SaveData, SaveError>.Fail(SaveError.DeserializationFailed);
+                    return Result<SaveData, SaveError>.Fail(SaveError.InvalidData);
                 }
 
                 saveData.Version = SaveDataVersion.Current;

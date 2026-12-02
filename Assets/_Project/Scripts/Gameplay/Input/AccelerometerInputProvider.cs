@@ -13,10 +13,11 @@ namespace Beatitude.Gameplay.Input
         private readonly SensorSmoothingFilter _filter;
         private readonly SensorSettings _settings;
         private bool _isEnabled;
+        private Sensor _ownedSensor;
 
         // Reference gravity when calibrated (device held flat face-up: 0, 0, -1)
         private Vector3 _referenceGravity = new Vector3(0f, 0f, -1f);
-        private bool _isCalibrated;
+        public bool IsCalibrated { get; private set; }
 
         public AccelerometerInputProvider(
             SensorSmoothingFilter filter,
@@ -33,28 +34,35 @@ namespace Beatitude.Gameplay.Input
 
         public void Enable()
         {
-            if (GravitySensor.current != null)
-                InputSystem.EnableDevice(GravitySensor.current);
-            else if (Accelerometer.current != null)
-                InputSystem.EnableDevice(Accelerometer.current);
+            Sensor sensor = GravitySensor.current != null ? (Sensor)GravitySensor.current : Accelerometer.current;
+            if (sensor != null && !sensor.enabled)
+            {
+                InputSystem.EnableDevice(sensor);
+                _ownedSensor = sensor;
+            }
             _filter.Reset();
             _isEnabled = true;
         }
 
         public void Disable()
         {
+            if (_ownedSensor != null && _ownedSensor.added) InputSystem.DisableDevice(_ownedSensor);
+            _ownedSensor = null;
             _isEnabled = false;
         }
 
         /// <summary>Calibrates using current gravity reading as the neutral position.</summary>
-        public void Calibrate()
+        public bool Calibrate()
         {
             Vector3 gravity = ReadGravity();
             if (gravity.sqrMagnitude > 0.01f)
             {
                 _referenceGravity = gravity.normalized;
-                _isCalibrated = true;
+                IsCalibrated = true;
+                _filter.Reset();
+                return true;
             }
+            return false;
         }
 
         public Vector2 GetTiltVector()
@@ -93,7 +101,7 @@ namespace Beatitude.Gameplay.Input
                 return GravitySensor.current.gravity.ReadValue();
             if (Accelerometer.current != null && Accelerometer.current.enabled)
                 return Accelerometer.current.acceleration.ReadValue();
-            return new Vector3(0f, 0f, -1f);
+            return Vector3.zero;
         }
 
         private static Vector2 ApplyDeadZone(Vector2 input, float deadZone)

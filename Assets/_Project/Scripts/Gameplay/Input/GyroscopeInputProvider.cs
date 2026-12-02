@@ -16,6 +16,7 @@ namespace Beatitude.Gameplay.Input
         private readonly SensorSmoothingFilter _filter;
         private readonly SensorSettings _settings;
         private bool _isEnabled;
+        private AttitudeSensor _ownedSensor;
 
         public GyroscopeInputProvider(
             GyroCalibrator calibrator,
@@ -34,9 +35,11 @@ namespace Beatitude.Gameplay.Input
 
         public void Enable()
         {
-            if (AttitudeSensor.current != null)
+            var sensor = AttitudeSensor.current;
+            if (sensor != null && !sensor.enabled)
             {
-                InputSystem.EnableDevice(AttitudeSensor.current);
+                InputSystem.EnableDevice(sensor);
+                _ownedSensor = sensor;
             }
 
             _filter.Reset();
@@ -45,6 +48,8 @@ namespace Beatitude.Gameplay.Input
 
         public void Disable()
         {
+            if (_ownedSensor != null && _ownedSensor.added) InputSystem.DisableDevice(_ownedSensor);
+            _ownedSensor = null;
             _isEnabled = false;
         }
 

@@ -114,6 +114,11 @@ namespace Beatitude.Systems.Progression
         public async Task LoadAsync()
         {
             await _saveService.LoadAsync();
+            ApplyLoadedData();
+        }
+
+        public void ApplyLoadedData()
+        {
             var prog = _saveService.CurrentData.Progression;
             _currentLevel = prog.CurrentLevel;
             _highestUnlockedLevel = prog.HighestUnlockedLevel;

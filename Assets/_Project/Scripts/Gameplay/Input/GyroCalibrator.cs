@@ -49,7 +49,13 @@ namespace Beatitude.Gameplay.Input
         {
             _samples.Clear();
             _isCollecting = true;
-            IsCalibrated = false;
+        }
+
+        /// <summary>Discard a partial sample set and retain the last completed reference.</summary>
+        public void CancelSampling()
+        {
+            _samples.Clear();
+            _isCollecting = false;
         }
 
         /// <summary>
@@ -61,6 +67,9 @@ namespace Beatitude.Gameplay.Input
         {
             if (!_isCollecting) return false;
 
+            // A newly enabled sensor can report a zero quaternion before its first reading.
+            float lengthSquared = Quaternion.Dot(attitude, attitude);
+            if (!(lengthSquared > 0.5f && lengthSquared < 1.5f)) return false;
             _samples.Add(attitude);
             return _samples.Count >= _requiredSamples;
         }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Beatitude.Core.Collectibles;
 using Beatitude.Core.MazeGeneration;
 using Beatitude.Core.Utilities;
 using Beatitude.Gameplay.Level;
@@ -16,11 +17,13 @@ namespace Beatitude.Gameplay.Rendering
     public sealed class MeshMazeRenderer3D : MonoBehaviour, IMazeRenderer
     {
         [SerializeField] private float _cellSize = 1.0f;
-        [SerializeField] private float _wallHeight = 0.85f;
+        [SerializeField] private float _wallHeight = 0.33f;
         [SerializeField] private float _wallThickness = 0.14f;
 
         private readonly Dictionary<MazeCell, CellVisualState> _cellStates = new Dictionary<MazeCell, CellVisualState>();
 
+        private readonly Dictionary<MazeCell, GameObject> _crystals = new Dictionary<MazeCell, GameObject>();
+        private Mesh _crystalMesh;
         private MazeGrid _currentGrid;
         private BiomeDefinition _currentBiome;
         private Mesh _floorMesh;
@@ -126,21 +129,16 @@ namespace Beatitude.Gameplay.Rendering
                 _wallMesh = null;
             }
 
-            if (_sharedDefaultMaterial != null)
-            {
-                if (Application.isPlaying) Destroy(_sharedDefaultMaterial);
-                else DestroyImmediate(_sharedDefaultMaterial);
-                _sharedDefaultMaterial = null;
-            }
+            foreach (var crystal in _crystals.Values)
+                Release(crystal);
+            _crystals.Clear();
         }
 
         private void EnsureMeshContainers()
         {
             if (_sharedDefaultMaterial == null)
             {
-                Shader shader = Shader.Find("Universal Render Pipeline/Lit")
-                                ?? Shader.Find("Sprites/Default")
-                                ?? Shader.Find("Standard");
+                Shader shader = Resources.Load<Shader>("Sanctuary/Stone");
                 if (shader != null)
                 {
                     _sharedDefaultMaterial = new Material(shader) { name = "MazeProceduralMaterial3D" };
@@ -186,7 +184,12 @@ namespace Beatitude.Gameplay.Rendering
             var wallTris = new List<int>();
 
             float half = _cellSize * 0.5f;
-            float halfThick = _wallThickness * 0.5f;
+            Vector3 boardSize = new Vector3(grid.Width * _cellSize, 0.45f, grid.Height * _cellSize);
+            Vector3 midpoint = new Vector3((grid.Width - 1) * half, -0.24f, (grid.Height - 1) * half);
+            AddVolumetricWallBox(wallVerts, wallColors, wallUvs, wallTris, midpoint,
+                boardSize + new Vector3(0.28f, 0f, 0.28f), palette.WallColor, palette.WallShadow);
+            AddVolumetricWallBox(wallVerts, wallColors, wallUvs, wallTris, midpoint + Vector3.down * 0.32f,
+                new Vector3(boardSize.x + 0.08f, 0.22f, boardSize.z + 0.08f), palette.WallShadow, palette.WallShadow);
 
             var startCell = grid.StartCell.GetOrElse(new MazeCell(-1, -1));
             var endCell = grid.EndCell.GetOrElse(new MazeCell(-1, -1));
@@ -247,6 +250,36 @@ namespace Beatitude.Gameplay.Rendering
                         new Vector3(_wallThickness, _wallHeight, _cellSize + _wallThickness),
                         palette.WallColor, palette.WallShadow);
                 }
+            }
+
+            // A brass arch marks the exit even when start and finish colors appear similar.
+            var exit = new Vector3(endCell.X * _cellSize, 0f, endCell.Y * _cellSize);
+            var brass = new Color(0.94f, 0.67f, 0.25f);
+            const float radius = 0.32f;
+            const float sill = 0.54f;
+            for (int side = -1; side <= 1; side += 2)
+                AddVolumetricWallBox(wallVerts, wallColors, wallUvs, wallTris,
+                    exit + new Vector3(side * radius, sill * 0.5f, 0f),
+                    new Vector3(0.09f, sill, 0.13f), brass, palette.WallShadow);
+            for (int i = 0; i < 16; i++)
+            {
+                float start = i * Mathf.PI / 16;
+                float end = (i + 1) * Mathf.PI / 16;
+                Vector3 u = new Vector3(Mathf.Cos(start), Mathf.Sin(start), 0f);
+                Vector3 v = new Vector3(Mathf.Cos(end), Mathf.Sin(end), 0f);
+                Vector3 center = exit + Vector3.up * sill;
+                Vector3 front = center + Vector3.back * 0.065f;
+                Vector3 back = center + Vector3.forward * 0.065f;
+                const float inner = radius - 0.045f;
+                const float outer = radius + 0.045f;
+                AddQuad(wallVerts, wallColors, wallUvs, wallTris,
+                    front + u * inner, front + v * inner, front + v * outer, front + u * outer, brass);
+                AddQuad(wallVerts, wallColors, wallUvs, wallTris,
+                    front + u * outer, front + v * outer, back + v * outer, back + u * outer, brass);
+                AddQuad(wallVerts, wallColors, wallUvs, wallTris,
+                    back + u * inner, back + v * inner, front + v * inner, front + u * inner, brass);
+                AddQuad(wallVerts, wallColors, wallUvs, wallTris,
+                    back + u * outer, back + v * outer, back + v * inner, back + u * inner, brass);
             }
 
             _floorMesh = new Mesh { name = "MazeFloorMesh3D" };
@@ -342,12 +375,55 @@ namespace Beatitude.Gameplay.Rendering
             tris.Add(idx + 3);
         }
 
+        public void PlaceCrystals(IEnumerable<ICollectible> items)
+        {
+            if (_crystalMesh == null)
+            {
+                _crystalMesh = new Mesh { name = "Harmonic crystal" };
+                _crystalMesh.vertices = new[] { Vector3.up * 0.25f, Vector3.down * 0.25f,
+                    Vector3.left * 0.14f, Vector3.forward * 0.14f, Vector3.right * 0.14f, Vector3.back * 0.14f };
+                _crystalMesh.triangles = new[] { 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 2, 1, 3, 2, 1, 4, 3, 1, 5, 4, 1, 2, 5 };
+                _crystalMesh.colors = new[] { Color.white, new Color(0.76f,0.39f,0.09f), Color.yellow,
+                    new Color(1f,0.78f,0.27f), Color.white, new Color(1f,0.7f,0.16f) };
+                _crystalMesh.RecalculateNormals();
+            }
+            foreach (var item in items)
+            {
+                var crystal = new GameObject("Harmonic crystal");
+                crystal.transform.SetParent(transform, false);
+                crystal.transform.position = GetWorldPosition(item.Cell) + Vector3.up * 0.32f;
+                crystal.AddComponent<MeshFilter>().sharedMesh = _crystalMesh;
+                crystal.AddComponent<MeshRenderer>().sharedMaterial = _sharedDefaultMaterial;
+                _crystals.Add(item.Cell, crystal);
+            }
+        }
+
+        public void RemoveCrystal(MazeCell cell)
+        {
+            if (_crystals.TryGetValue(cell, out GameObject crystal))
+            {
+                _crystals.Remove(cell);
+                Release(crystal);
+            }
+        }
+
+        private static void Release(Object value)
+        {
+            if (value == null) return;
+            if (Application.isPlaying) Destroy(value);
+            else DestroyImmediate(value);
+        }
+
+        private void OnDestroy() => Dispose();
+
         /// <inheritdoc />
         public void Dispose()
         {
             if (_disposed) return;
             _disposed = true;
             Clear();
+            Release(_crystalMesh);
+            Release(_sharedDefaultMaterial);
         }
     }
 }

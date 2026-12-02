@@ -20,7 +20,7 @@ namespace Beatitude.Gameplay.Input
 
         public bool IsAvailable => Keyboard.current != null || Application.isEditor || SystemInfo.deviceType == DeviceType.Desktop;
         public string DisplayName => "Keyboard";
-        public int Priority => 25;
+        public int Priority => Application.isEditor ? 60 : 25;
         public bool IsEnabled => _isEnabled;
 
         public void Enable()

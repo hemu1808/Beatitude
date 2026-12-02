@@ -1,6 +1,7 @@
 using System;
 using Beatitude.Gameplay.Rendering;
 using Beatitude.Infrastructure.Events;
+using Beatitude.Systems.Settings;
 using MessagePipe;
 using UnityEngine;
 using VContainer;
@@ -19,10 +20,13 @@ namespace Beatitude.Gameplay.Camera
         [SerializeField] private CameraSettings _settings;
 
         private CameraShake _shake;
+        private ISettingsService _preferences;
+        private bool ReduceMotion => _settings.ReducedMotion || _preferences?.ReducedMotion == true;
         private Vector3 _targetPosition;
         private Vector3 _smoothVelocity;
         private Bounds _mazeBounds = new Bounds(Vector3.zero, new Vector3(100f, 100f, 100f));
         private bool _hasBounds;
+        private UnityEngine.Camera _lens;
 
         private ISubscriber<PlayerPositionChangedEvent> _positionSubscriber;
         private ISubscriber<WallCollisionEvent> _collisionSubscriber;
@@ -44,13 +48,15 @@ namespace Beatitude.Gameplay.Camera
         public void Construct(
             CameraSettings settings = null,
             ISubscriber<PlayerPositionChangedEvent> positionSubscriber = null,
-            ISubscriber<WallCollisionEvent> collisionSubscriber = null)
+            ISubscriber<WallCollisionEvent> collisionSubscriber = null,
+            ISettingsService preferences = null)
         {
             if (settings != null)
             {
                 _settings = settings;
             }
 
+            _preferences = preferences;
             _positionSubscriber = positionSubscriber;
             _collisionSubscriber = collisionSubscriber;
             InitializeState();
@@ -58,6 +64,7 @@ namespace Beatitude.Gameplay.Camera
 
         private void Awake()
         {
+            _lens = GetComponent<UnityEngine.Camera>();
             InitializeState();
         }
 
@@ -89,16 +96,24 @@ namespace Beatitude.Gameplay.Camera
         {
             if (deltaTime <= 0f) return;
 
+            if (ReduceMotion) _shake.Reset();
+            Vector3 shakeOffset = _shake.SampleOffset(deltaTime);
             Vector3 desired;
             if (ActiveRenderMode == RenderMode.Mode3D)
             {
-                float height = Mathf.Abs(_settings.CameraDistance);
-                desired = new Vector3(_targetPosition.x, height, _targetPosition.z + _settings.CameraDistance);
-                if (_hasBounds)
+                transform.rotation = Quaternion.Euler(52f, 35f, 0f);
+                Vector3 center = _hasBounds ? _mazeBounds.center : _targetPosition;
+                desired = center - transform.forward * Mathf.Max(16f, _mazeBounds.size.magnitude);
+                if (_hasBounds && _lens != null)
                 {
-                    desired.x = Mathf.Clamp(desired.x, _mazeBounds.min.x, _mazeBounds.max.x);
-                    desired.z = Mathf.Clamp(desired.z, _mazeBounds.min.z + _settings.CameraDistance, _mazeBounds.max.z + _settings.CameraDistance);
+                    Vector3 half = _mazeBounds.extents;
+                    float width = ProjectExtent(half, transform.right) + 0.55f;
+                    float height = ProjectExtent(half, transform.up) + 0.75f;
+                    _lens.orthographic = true;
+                    _lens.orthographicSize = Mathf.Max(width / Mathf.Max(0.1f, _lens.aspect), height / 0.71f);
                 }
+                transform.position = desired + shakeOffset;
+                return;
             }
             else
             {
@@ -118,9 +133,11 @@ namespace Beatitude.Gameplay.Camera
                 Mathf.Infinity,
                 deltaTime);
 
-            Vector3 shakeOffset = _shake.SampleOffset(deltaTime);
             transform.position = smoothed + shakeOffset;
         }
+
+        private static float ProjectExtent(Vector3 half, Vector3 axis) =>
+            half.x * Mathf.Abs(axis.x) + half.y * Mathf.Abs(axis.y) + half.z * Mathf.Abs(axis.z);
 
         /// <inheritdoc />
         public void SetTargetPosition(Vector3 targetPosition)
@@ -138,7 +155,7 @@ namespace Beatitude.Gameplay.Camera
         /// <inheritdoc />
         public void AddTrauma(float traumaAmount)
         {
-            _shake?.AddTrauma(traumaAmount, _settings != null && _settings.ReducedMotion);
+            _shake?.AddTrauma(traumaAmount, ReduceMotion);
         }
 
         private void OnPlayerPositionChanged(PlayerPositionChangedEvent evt)

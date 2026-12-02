@@ -54,9 +54,9 @@ namespace Beatitude.Gameplay.Level
             {
                 PrimaryBackground = ParseHex("#F5EFE6"), // Warm off-white parchment
                 PathColor = ParseHex("#E8D5C4"),         // Warm sand
-                WallColor = ParseHex("#C9A882"),         // Warm terracotta clay
-                WallShadow = ParseHex("#A07850"),        // Deep terracotta
-                PlayerOrb = ParseHex("#7EC8E3"),         // Soft cyan
+                WallColor = ParseHex("#C58A6A"),         // Warm terracotta clay
+                WallShadow = ParseHex("#925943"),        // Deep terracotta
+                PlayerOrb = ParseHex("#55B9BA"),         // Soft cyan
                 PlayerGlow = ParseHex("#A8DFEF"),        // Light cyan
                 Collectible = ParseHex("#FFD166"),       // Warm gold
                 StartTile = ParseHex("#B8E1C3"),         // Mint green

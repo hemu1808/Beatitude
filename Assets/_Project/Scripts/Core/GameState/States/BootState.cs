@@ -12,6 +12,8 @@ namespace Beatitude.Core.GameState.States
     {
         private readonly Func<CancellationToken, Task> _onEnterCallback;
 
+        public string LoadError { get; private set; }
+
         /// <summary>
         /// Gets the name of the state.
         /// </summary>
@@ -33,7 +35,15 @@ namespace Beatitude.Core.GameState.States
         {
             if (_onEnterCallback != null)
             {
-                await _onEnterCallback(ct);
+                try
+                {
+                    await _onEnterCallback(ct);
+                    LoadError = null;
+                }
+                catch (System.IO.IOException error)
+                {
+                    LoadError = error.Message;
+                }
             }
         }
 

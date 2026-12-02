@@ -109,6 +109,22 @@ namespace Beatitude.Tests.EditMode.Input
         }
 
         [Test]
+        public void CancelledRecalibrationRetainsTheLastReferenceAndRejectsEmptyReadings()
+        {
+            var calibrator = new GyroCalibrator(2);
+            var original = new Quaternion(0, 1, 0, 0);
+            calibrator.CalibrateImmediate(original);
+            calibrator.StartCalibration();
+            Assert.IsFalse(calibrator.AddCalibrationSample(default));
+            Assert.AreEqual(0f, calibrator.Progress);
+            calibrator.AddCalibrationSample(Quaternion.identity);
+            calibrator.CancelSampling();
+            Assert.IsFalse(calibrator.IsCollecting);
+            Assert.IsTrue(calibrator.IsCalibrated);
+            Assert.AreEqual(original, calibrator.ReferenceAttitude);
+        }
+
+        [Test]
         public void Progress_ReflectsCollectionState()
         {
             var calibrator = new GyroCalibrator(4);

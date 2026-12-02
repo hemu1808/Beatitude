@@ -1,0 +1,68 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="SanctuaryStyle.uss" />
+    <ui:VisualElement name="shell" class="shell" picking-mode="Ignore">
+        <ui:VisualElement name="menu" class="page menu">
+            <ui:VisualElement class="cover" picking-mode="Ignore" />
+            <ui:VisualElement class="intro">
+                <ui:Label name="chapter" text="STONE SANCTUARY" class="eyebrow" />
+                <ui:Label text="Beatitude" class="wordmark" />
+                <ui:Label text="Guide the pearl through the maze to the golden arch." class="body" />
+                <ui:Button name="play" text="Play" class="primary" />
+                <ui:Button name="menu-controls" text="Controls" class="secondary" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="load-error" class="page scrim hidden">
+            <ui:VisualElement class="card">
+                <ui:Label text="Journey unavailable" class="heading" />
+                <ui:Label name="load-message" class="body" />
+                <ui:Button name="retry-load" text="Retry" class="primary" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="hud" class="page hud hidden" picking-mode="Ignore">
+            <ui:VisualElement class="hud-row" picking-mode="Ignore">
+                <ui:VisualElement class="plaque" picking-mode="Ignore">
+                    <ui:Label name="maze-name" class="eyebrow" />
+                    <ui:Label name="crystals" class="stat" />
+                </ui:VisualElement>
+                <ui:Button name="pause" text="Pause" class="compact" />
+            </ui:VisualElement>
+            <ui:Label name="hint" class="hint" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="pause-page" class="page scrim hidden">
+            <ui:VisualElement class="card">
+                <ui:Label text="Paused" class="heading" />
+                <ui:Button name="resume" text="Resume" class="primary" />
+                <ui:Button name="pause-controls" text="Controls" class="secondary" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="controls" class="page scrim hidden">
+            <ui:VisualElement class="card controls-card">
+                <ui:Label text="Controls" class="heading" />
+                <ui:ScrollView name="preferences" mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
+                    <ui:Label name="input-guide" class="body" />
+                    <ui:Button name="input-mode" class="secondary" />
+                    <ui:Button name="calibrate" text="Calibrate tilt" class="secondary" />
+                    <ui:Slider name="sensitivity" label="Sensitivity" low-value="0.3" high-value="2" class="preference" />
+                    <ui:Slider name="volume" label="Sound" low-value="0" high-value="1" class="preference" />
+                    <ui:Toggle name="haptics" label="Haptics" class="preference" />
+                    <ui:Toggle name="reduce-motion" label="Reduce camera shake" class="preference" />
+                </ui:ScrollView>
+                <ui:Label name="controls-error" class="body hidden" />
+                <ui:VisualElement class="controls-actions">
+                    <ui:Button name="cancel-journey" text="Main menu" class="secondary hidden" />
+                    <ui:Button name="back" text="Done" class="primary" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="result" class="page scrim hidden">
+            <ui:VisualElement class="card">
+                <ui:Label name="finished-maze" class="eyebrow" />
+                <ui:Label text="Sanctuary reached" class="heading" />
+                <ui:Label name="result-stats" class="body" />
+                <ui:Label name="save-status" class="body hidden" />
+                <ui:Button name="continue" text="Next maze" class="primary" />
+                <ui:Button name="home" text="Main menu" class="secondary" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

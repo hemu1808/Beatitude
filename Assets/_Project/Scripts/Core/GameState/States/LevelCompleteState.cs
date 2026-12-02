@@ -10,6 +10,8 @@ namespace Beatitude.Core.GameState.States
     /// </summary>
     public class LevelCompleteState : IGameState
     {
+        public bool SaveFailed { get; private set; }
+
         private readonly Func<CancellationToken, Task> _onEnterCallback;
 
         /// <summary>
@@ -33,7 +35,15 @@ namespace Beatitude.Core.GameState.States
         {
             if (_onEnterCallback != null)
             {
-                await _onEnterCallback(ct);
+                try
+                {
+                    await _onEnterCallback(ct);
+                    SaveFailed = false;
+                }
+                catch (System.IO.IOException)
+                {
+                    SaveFailed = true;
+                }
             }
         }
 

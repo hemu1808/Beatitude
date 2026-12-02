@@ -63,7 +63,7 @@ namespace Beatitude.Infrastructure.DI
             builder.RegisterMessageBroker<AchievementUnlockedEvent>(options);
 
             // Register Save & Migration Services
-            builder.Register<MigrationService>(Lifetime.Singleton);
+            builder.Register(_ => new MigrationService(), Lifetime.Singleton);
             builder.Register(r => new LocalSaveService(r.Resolve<MigrationService>()), Lifetime.Singleton)
                 .As<ISaveService>()
                 .AsSelf();
@@ -74,7 +74,7 @@ namespace Beatitude.Infrastructure.DI
                 r.Resolve<ISaveService>(),
                 r.Resolve<IPublisher<SettingsChangedEvent>>(),
                 r.Resolve<IPublisher<AudioVolumeChangedEvent>>()), Lifetime.Singleton)
-                .As<ISettingsService>();
+                .As<ISettingsService>().AsSelf();
 
             builder.Register(r => new UnityAnalyticsService(
                 r.Resolve<ISubscriber<MazeGeneratedEvent>>(),
@@ -83,13 +83,13 @@ namespace Beatitude.Infrastructure.DI
                 r.Resolve<ISaveService>()), Lifetime.Singleton)
                 .AsImplementedInterfaces();
 
-            builder.Register<BiomeProgressionTree>(Lifetime.Singleton);
+            builder.Register(_ => new BiomeProgressionTree(), Lifetime.Singleton);
             builder.Register(r => new ProgressionService(
                 r.Resolve<ISaveService>(),
                 r.Resolve<BiomeProgressionTree>(),
                 r.Resolve<IPublisher<LevelUnlockedEvent>>(),
                 r.Resolve<IPublisher<BiomeUnlockedEvent>>()), Lifetime.Singleton)
-                .As<IProgressionService>();
+                .As<IProgressionService>().AsSelf();
 
             builder.Register(r => new LocalizationService(), Lifetime.Singleton)
                 .As<ILocalizationService>();
@@ -122,19 +122,21 @@ namespace Beatitude.Infrastructure.DI
                     r.Resolve<TouchJoystickInputProvider>(),
                     r.Resolve<KeyboardInputProvider>()
                 };
-                var router = new InputRouter(
+                return new InputRouter(
                     providers,
                     r.Resolve<ISettingsService>(),
-                    r.Resolve<ISubscriber<SettingsChangedEvent>>());
-                router.Initialize();
-                return router;
+                    r.Resolve<ISubscriber<SettingsChangedEvent>>(),
+                    r.Resolve<SensorSettings>());
             }, Lifetime.Singleton).AsSelf().As<IMotionInputProvider>();
 
             // Register Audio & Haptic Services
+            builder.RegisterComponentOnNewGameObject<SanctuaryChimes>(Lifetime.Singleton, "Sanctuary audio")
+                .UnderTransform(transform);
             builder.Register(r => new FMODAudioService(
                 r.Resolve<IPublisher<MusicParameterChangedEvent>>(),
                 r.Resolve<IPublisher<AudioVolumeChangedEvent>>(),
-                r.Resolve<ISubscriber<AudioVolumeChangedEvent>>()), Lifetime.Singleton)
+                r.Resolve<ISubscriber<AudioVolumeChangedEvent>>(),
+                r.Resolve<SanctuaryChimes>()), Lifetime.Singleton)
                 .AsImplementedInterfaces();
 
             builder.Register(r => new MusicParameterController(
@@ -143,7 +145,8 @@ namespace Beatitude.Infrastructure.DI
                 r.Resolve<ISubscriber<WallCollisionEvent>>(),
                 r.Resolve<ISubscriber<CollectiblePickedUpEvent>>(),
                 r.Resolve<ISubscriber<BiomeChangedEvent>>(),
-                r.Resolve<ISubscriber<LevelCompletedEvent>>()), Lifetime.Singleton)
+                r.Resolve<ISubscriber<LevelCompletedEvent>>(),
+                r.Resolve<ISubscriber<MazeGeneratedEvent>>()), Lifetime.Singleton)
                 .AsSelf()
                 .AsImplementedInterfaces();
 
@@ -168,14 +171,15 @@ namespace Beatitude.Infrastructure.DI
             builder.Register(r =>
             {
                 var save = r.Resolve<ISaveService>();
-                var settings = r.Resolve<ISettingsService>();
-                var progression = r.Resolve<IProgressionService>();
+                var settings = r.Resolve<SettingsService>();
+                var progression = r.Resolve<ProgressionService>();
                 var audio = r.Resolve<IAudioService>();
                 return new BootState(async _ =>
                 {
                     await save.LoadAsync();
-                    await settings.LoadAsync();
-                    await progression.LoadAsync();
+                    settings.ApplyLoadedData();
+                    progression.ApplyLoadedData();
+                    r.Resolve<InputRouter>().Initialize(settings.InputMode);
                     audio.SetMasterVolume(settings.MasterVolume);
                     audio.SetMusicVolume(settings.MusicVolume);
                     audio.SetSfxVolume(settings.SfxVolume);
@@ -187,12 +191,10 @@ namespace Beatitude.Infrastructure.DI
             builder.Register(r =>
             {
                 var analytics = r.Resolve<IAnalyticsService>();
-                var audio = r.Resolve<IAudioService>();
                 return new GameplayState(
                     onEnter: () =>
                     {
                         analytics.RecordEvent("gameplay_started");
-                        audio.PlayOneShot(AudioEvents.Level_Start);
                     },
                     onExit: () => analytics.RecordEvent("gameplay_ended"));
             }, Lifetime.Singleton).AsSelf().As<IGameState>();

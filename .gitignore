@@ -15,6 +15,9 @@
 /.github/build/obj/
 *.csproj
 !.github/build/*.csproj
+!.github/build/tests/*.csproj
+/.github/build/tests/bin/
+/.github/build/tests/obj/
 *.unityproj
 *.sln
 *.slnx

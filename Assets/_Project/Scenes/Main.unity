@@ -498,7 +498,7 @@ Transform:
   m_GameObject: {fileID: 1466877024}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0.46, y: 0.25, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -563,6 +563,8 @@ GameObject:
   m_Component:
   - component: {fileID: 1523824679}
   - component: {fileID: 1523824678}
+  - component: {fileID: 1523824680}
+  - component: {fileID: 1523824681}
   m_Layer: 0
   m_Name: '[UILifetimeScope]'
   m_TagString: Untagged
@@ -586,6 +588,34 @@ MonoBehaviour:
     TypeName: Beatitude.Infrastructure.DI.ProjectLifetimeScope
   autoRun: 1
   autoInjectGameObjects: []
+--- !u!114 &1523824680
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1523824677}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name:
+  m_EditorClassIdentifier:
+  m_PanelSettings: {fileID: 11400000, guid: 500c578a9bbe4e89829a0baf59cfd757, type: 2}
+  m_ParentUI: {fileID: 0}
+  sourceAsset: {fileID: 9197481963319205126, guid: 89262be10de94859842aae6cdd38751d, type: 3}
+  m_SortingOrder: 0
+--- !u!114 &1523824681
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1523824677}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92ba0dce274dd91902e0df91e09d47e3, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
 --- !u!4 &1523824679
 Transform:
   m_ObjectHideFlags: 0
@@ -679,7 +709,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e686998c39001350a0ff752c2da20836, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Beatitude.Infrastructure::Beatitude.Infrastructure.Bootstrapper.GameBootstrapper
-  _skipToGameplay: 1
+  _skipToGameplay: 0
 --- !u!4 &2067893790
 Transform:
   m_ObjectHideFlags: 0

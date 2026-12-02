@@ -9,6 +9,7 @@ namespace Beatitude.Systems.Settings
         public float MusicVolume { get; set; } = 0.8f;
         public float SfxVolume { get; set; } = 1.0f;
         public bool HapticsEnabled { get; set; } = true;
+        public bool ReducedMotion { get; set; }
         public string InputMode { get; set; } = "Gyroscope";
         public float GyroSensitivity { get; set; } = 1.0f;
         public float GyroSmoothing { get; set; } = 0.35f;

@@ -12,6 +12,7 @@
         "VContainer",
         "MessagePipe",
         "UniTask",
+        "Unity.InputSystem",
         "Unity.TextMeshPro"
     ],
     "includePlatforms": [],

@@ -1,0 +1,13 @@
+fileFormatVersion: 2
+guid: dcb0c839740343008160fe1d2b391707
+TrueTypeFontImporter:
+  externalObjects: {}
+  serializedVersion: 4
+  fontSize: 16
+  forceTextureCase: -2
+  characterSpacing: 0
+  characterPadding: 1
+  includeFontData: 1
+  fontName: Gloock
+  fontNames: [Gloock]
+  fallbackFontReferences: []

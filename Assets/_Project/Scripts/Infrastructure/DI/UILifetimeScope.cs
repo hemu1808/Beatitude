@@ -19,6 +19,7 @@ namespace Beatitude.Infrastructure.DI
     /// Registers all <see cref="IScreen"/> implementations and the stack-based <see cref="ScreenNavigator"/>
     /// without circular constructor dependencies.
     /// </summary>
+    [UnityEngine.RequireComponent(typeof(SanctuaryView))]
     public sealed class UILifetimeScope : LifetimeScope
     {
         /// <summary>
@@ -27,6 +28,8 @@ namespace Beatitude.Infrastructure.DI
         /// <param name="builder">The container builder.</param>
         protected override void Configure(IContainerBuilder builder)
         {
+            builder.RegisterComponent(GetComponent<SanctuaryView>());
+
             builder.Register(r => new MainMenuScreen(r.Resolve<IGameStateMachine>()), Lifetime.Scoped)
                 .AsSelf()
                 .As<IScreen>();

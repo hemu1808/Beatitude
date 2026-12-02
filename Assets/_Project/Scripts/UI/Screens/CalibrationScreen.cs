@@ -31,7 +31,10 @@ namespace Beatitude.UI.Screens
         /// <summary>Gets the current step of the 3-step calibration workflow.</summary>
         public CalibrationPhase CurrentPhase { get; private set; } = CalibrationPhase.HoldDeviceGuide;
 
-        /// <summary>Gets the sampling progress [0, 1] during Step 2.</summary>
+        /// <summary>Whether a completed reference orientation is available.</summary>
+        public bool IsCalibrated => _calibrator.IsCalibrated;
+
+        /// <summary>Fraction of the required valid samples collected.</summary>
         public float SamplingProgress => _calibrator?.Progress ?? 0f;
 
         /// <summary>Gets the live tilt vector for the confirmation preview reticle.</summary>
@@ -46,6 +49,7 @@ namespace Beatitude.UI.Screens
         /// <inheritdoc />
         public UniTask OnEnterAsync(object parameter = null)
         {
+            _calibrator.CancelSampling();
             IsVisible = true;
             CurrentPhase = CalibrationPhase.HoldDeviceGuide;
             return UniTask.CompletedTask;
@@ -54,6 +58,7 @@ namespace Beatitude.UI.Screens
         /// <inheritdoc />
         public UniTask OnExitAsync()
         {
+            _calibrator.CancelSampling();
             IsVisible = false;
             return UniTask.CompletedTask;
         }

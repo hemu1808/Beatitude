@@ -9,7 +9,7 @@
 - Initial audit: 2026-08-24
 - Status: Structured Unity codebase; Unity project scaffolding added 2026-11-23 (pending first editor open + commit of generated assets).
 - Safety: never delete, push, deploy or alter remotes without explicit authorization; preserve unrelated changes.
-- Change mode: **implementation authorized** (user instruction 2026-11-23: "fix the blocking problems"). Still no push/deploy without explicit request.
+- Change mode: **implementation authorized** (user instruction 2026-11-23). Master production roadmap & sprint TODO lives in [Documentation/ROADMAP.md](Documentation/ROADMAP.md). Still no push/deploy without explicit request.
 
 ## Executive verdict
 
@@ -232,3 +232,20 @@ Not verified: no Unity editor or .NET SDK on this machine, so nothing was compil
   - PlayMode (`Beatitude.Tests.PlayMode`): **6/6 passed** (0 failed, 0.31s)
   - Core CI build (`dotnet build .github/build/Beatitude.Core.csproj -c Release -p:TreatWarningsAsErrors=true`): **0 warnings, 0 errors**
   - `.meta` integrity: **276 assets/folders, 0 missing, 0 orphans, 0 duplicate GUIDs**
+
+## 2026-12-01 first playable journey
+
+Added an authored title, HUD, controls, pause and results to Main, along with a framed 3D board, pickup and goal geometry, and native chimes. Existing saved progress determines the next maze. Boot loads one snapshot for settings and progression. The production container now supplies the default migration and biome unlocks. Saves replace an existing primary file atomically and search rotating backups when the primary is absent.
+
+Validation ran on Windows using Unity 6000.6.10f1 tooling.
+
+- Recompiled all 12 Beatitude assemblies with Roslyn using the installed Unity references. Compiled the stone shader vertex and fragment stages with DXC against the project URP includes.
+- The portable .NET 8 test project passed 139 tests. An overlapping run using Unity’s bundled Mono and NUnit passed 149 managed tests, including migration, backup recovery and save retry. Both runs used the working-tree source.
+- Checked 291 assets and directories for metadata integrity and validated the main scene references, UXML control names, theme, font and image. Unity batch mode exited with code 198 before importing the final project copy because the installed Editor had no valid license. No device capture, runtime performance measurement or signed build was produced.
+- Added a PlayMode test covering the real menu, keyboard movement, pause, results, persistence and reopening. It places the player in the corridor adjacent to the exit before using keyboard input to finish. It uses a temporary save directory and loads a legacy save.
+
+### Title illustration
+
+The built-in image generator supplied `Assets/_Project/Resources/Sanctuary/StoneSanctuary.png`. Generation prompt
+
+> Square title illustration for Beatitude, a serene marble maze game. A miniature rose sandstone labyrinth suspended on a single stepped plinth, a turquoise pearl and a tall sunlit brass arch, seen from an elegant isometric angle. Warm ivory sky, low terracotta terraces, long soft shadows, small distant sun. Architectural print with subtly grained gouache surfaces. Centered solitary monument with ample negative space. No text, borders or interface.

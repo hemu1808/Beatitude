@@ -23,6 +23,9 @@ namespace Beatitude.Infrastructure.Stubs
         public bool HapticsEnabled { get; set; } = true;
 
         /// <inheritdoc />
+        public bool ReducedMotion { get; set; }
+
+        /// <inheritdoc />
         public string InputMode { get; set; } = "Gyroscope";
 
         /// <inheritdoc />

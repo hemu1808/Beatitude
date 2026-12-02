@@ -64,6 +64,63 @@ namespace Beatitude.Tests.EditMode.Systems
             Assert.IsNotNull(result.Value.Analytics);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task NewerSave_BlocksLoadAndWriteAndPreservesEveryGeneration(bool newerInBackup)
+        {
+            const string future = "{\"version\":999,\"newFeature\":{\"chapter\":24}}";
+            const string compatible = "{\"version\":2,\"progression\":{\"currentLevel\":4}}";
+            string primary = newerInBackup ? "{broken" : future;
+            string backup = newerInBackup ? future : compatible;
+            File.WriteAllText(_saveService.SaveFilePath, primary);
+            File.WriteAllText(_saveService.GetBackupPath(1), backup);
+            File.WriteAllText(_saveService.GetBackupPath(2), compatible);
+
+            Assert.AreEqual(SaveError.NewerVersion, (await _saveService.SaveResultAsync(new SaveData())).Error);
+            Assert.AreEqual(SaveError.NewerVersion, (await _saveService.LoadResultAsync()).Error);
+            var error = Assert.ThrowsAsync<IOException>(() => _saveService.LoadAsync());
+            StringAssert.Contains("newer version", error.Message);
+            Assert.AreEqual(primary, File.ReadAllText(_saveService.SaveFilePath));
+            Assert.AreEqual(backup, File.ReadAllText(_saveService.GetBackupPath(1)));
+            Assert.AreEqual(compatible, File.ReadAllText(_saveService.GetBackupPath(2)));
+            Assert.AreEqual(3, Directory.GetFiles(_tempDirectory).Length);
+        }
+
+        [Test]
+        public async Task InvalidSections_RecoverAndPreserveLastReadableBackup()
+        {
+            const string backup = "{\"version\":2,\"progression\":{\"currentLevel\":7,\"unlockedBiomes\":[0,1]}}";
+            File.WriteAllText(_saveService.SaveFilePath, "{\"version\":2,\"settings\":null}");
+            File.WriteAllText(_saveService.GetBackupPath(3), backup);
+            await _saveService.LoadAsync();
+            Assert.AreEqual(7, _saveService.CurrentData.Progression.CurrentLevel);
+            CollectionAssert.AreEqual(new[] { 0, 1 }, _saveService.CurrentData.Progression.UnlockedBiomes);
+            _saveService.CurrentData.Progression.CurrentLevel++;
+            await _saveService.SaveAsync();
+            Assert.AreEqual(backup, File.ReadAllText(_saveService.GetBackupPath(3)));
+            Assert.AreEqual(8, (await _saveService.LoadResultAsync()).Value.Progression.CurrentLevel);
+        }
+
+        [Test]
+        public async Task UnreadableBackupAlone_IsNotTreatedAsFirstLaunch()
+        {
+            File.WriteAllText(_saveService.GetBackupPath(2), "invalid");
+            Assert.ThrowsAsync<IOException>(() => _saveService.LoadAsync());
+            Assert.IsTrue((await _saveService.SaveResultAsync(new SaveData())).IsFailure);
+            Assert.IsFalse(File.Exists(_saveService.SaveFilePath));
+            Assert.AreEqual("invalid", File.ReadAllText(_saveService.GetBackupPath(2)));
+        }
+
+        [Test]
+        public async Task InvalidInMemorySave_CannotReplaceAReadableJourney()
+        {
+            await _saveService.SaveAsync();
+            var original = File.ReadAllBytes(_saveService.SaveFilePath);
+            var invalid = new SaveData { Settings = null };
+            Assert.AreEqual(SaveError.InvalidData, (await _saveService.SaveResultAsync(invalid)).Error);
+            CollectionAssert.AreEqual(original, File.ReadAllBytes(_saveService.SaveFilePath));
+        }
+
         [Test]
         public async Task LocalSaveService_SaveAndLoad_RoundTripsAndRotatesBackups()
         {

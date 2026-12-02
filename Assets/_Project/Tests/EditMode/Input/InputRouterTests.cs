@@ -1,5 +1,8 @@
 using System.Threading.Tasks;
 using Beatitude.Gameplay.Input;
+using Beatitude.Infrastructure.Events;
+using Beatitude.Infrastructure.Stubs;
+using MessagePipe;
 using Beatitude.Systems.Settings;
 using NUnit.Framework;
 using UnityEngine;
@@ -39,6 +42,7 @@ namespace Beatitude.Tests.EditMode.Input
             public float MusicVolume { get; set; } = 1f;
             public float SfxVolume { get; set; } = 1f;
             public bool HapticsEnabled { get; set; } = true;
+            public bool ReducedMotion { get; set; }
             public string InputMode { get; set; } = string.Empty;
             public float GyroSensitivity { get; set; } = 1f;
             public Task LoadAsync() => Task.CompletedTask;
@@ -59,6 +63,26 @@ namespace Beatitude.Tests.EditMode.Input
             Assert.IsTrue(accel.IsEnabled);
             Assert.IsFalse(touch.IsEnabled);
             Assert.AreEqual(new Vector2(0.5f, 0.5f), router.GetTiltVector());
+        }
+
+        [Test]
+        public void Sensitivity_AppliesAtInitializationAndOnLiveSettingsChanges()
+        {
+            var services = new BuiltinContainerBuilder().AddMessagePipe().AddMessageBroker<SettingsChangedEvent>().BuildServiceProvider();
+            var publisher = (IPublisher<SettingsChangedEvent>)services.GetService(typeof(IPublisher<SettingsChangedEvent>));
+            var subscriber = (ISubscriber<SettingsChangedEvent>)services.GetService(typeof(ISubscriber<SettingsChangedEvent>));
+            var settings = new SettingsService(new StubSaveService(), publisher);
+            settings.GyroSensitivity = 1.6f;
+            var sensor = new SensorSettings();
+            using var router = new InputRouter(new IMotionInputProvider[0], settings, subscriber, sensor);
+
+            router.Initialize();
+            Assert.AreEqual(1.6f, sensor.Sensitivity, 0.001f);
+            settings.GyroSensitivity = 0.1f;
+            Assert.AreEqual(0.3f, sensor.Sensitivity, 0.001f);
+            router.Dispose();
+            settings.GyroSensitivity = 1f;
+            Assert.AreEqual(0.3f, sensor.Sensitivity, 0.001f);
         }
 
         [Test]

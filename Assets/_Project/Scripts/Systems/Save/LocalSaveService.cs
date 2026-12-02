@@ -79,19 +79,28 @@ namespace Beatitude.Systems.Save
         /// <inheritdoc />
         public Task<bool> HasSaveDataAsync()
         {
-            return Task.FromResult(File.Exists(SaveFilePath));
+            return Task.FromResult(File.Exists(SaveFilePath) || File.Exists(GetBackupPath(1)) ||
+                File.Exists(GetBackupPath(2)) || File.Exists(GetBackupPath(3)));
         }
 
         /// <inheritdoc />
         public async Task LoadAsync()
         {
-            await LoadResultAsync();
+            var result = await LoadResultAsync();
+            if (result.IsSuccess || result.Error == SaveError.FileNotFound) return;
+            throw new IOException(result.Error == SaveError.NewerVersion
+                ? "This journey was saved by a newer version of Beatitude. Update the game to continue."
+                : "Your saved journey could not be opened. Check that your storage is available, then retry.");
         }
 
         /// <inheritdoc />
         public async Task SaveAsync()
         {
-            await SaveResultAsync(_currentData);
+            var result = await SaveResultAsync(_currentData);
+            if (result.IsFailure)
+            {
+                throw new IOException($"Could not save Beatitude progress ({result.Error}).");
+            }
         }
 
         /// <inheritdoc />
@@ -100,38 +109,10 @@ namespace Beatitude.Systems.Save
             await _ioLock.WaitAsync();
             try
             {
-                if (!File.Exists(SaveFilePath))
-                {
-                    _currentData = new SaveData();
-                    return Result<SaveData, SaveError>.Fail(SaveError.FileNotFound);
-                }
-
-                // 1. Try primary save file first
-                var primaryResult = TryLoadAndMigrateFromFile(SaveFilePath);
-                if (primaryResult.IsSuccess)
-                {
-                    _currentData = primaryResult.Value;
-                    return primaryResult;
-                }
-
-                // 2. Automatic Corrupt-Save Fallback Recovery across backup1..backup3
-                for (int i = 1; i <= MaxBackupCount; i++)
-                {
-                    string backupPath = GetBackupPath(i);
-                    if (!File.Exists(backupPath))
-                    {
-                        continue;
-                    }
-
-                    var backupResult = TryLoadAndMigrateFromFile(backupPath);
-                    if (backupResult.IsSuccess)
-                    {
-                        _currentData = backupResult.Value;
-                        return backupResult;
-                    }
-                }
-
-                return primaryResult;
+                var result = FindReadableSave(out _);
+                if (result.IsSuccess) _currentData = result.Value;
+                else if (result.Error == SaveError.FileNotFound) _currentData = new SaveData();
+                return result;
             }
             finally
             {
@@ -142,7 +123,7 @@ namespace Beatitude.Systems.Save
         /// <inheritdoc />
         public async UniTask<Result<SaveError>> SaveResultAsync(SaveData data)
         {
-            if (data == null)
+            if (data == null || !data.HasRequiredSections())
             {
                 return Result<SaveError>.Fail(SaveError.InvalidData);
             }
@@ -150,13 +131,18 @@ namespace Beatitude.Systems.Save
             await _ioLock.WaitAsync();
             try
             {
+                if (data.Version > SaveDataVersion.Current) return Result<SaveError>.Fail(SaveError.NewerVersion);
+                // Check the on-disk generation even when a caller writes before the first load.
+                var existing = FindReadableSave(out bool primaryReadable);
+                if (existing.IsFailure && existing.Error != SaveError.FileNotFound)
+                    return Result<SaveError>.Fail(existing.Error);
+
                 if (!Directory.Exists(_saveDirectory))
                 {
                     Directory.CreateDirectory(_saveDirectory);
                 }
 
                 data.Version = SaveDataVersion.Current;
-                _currentData = data;
 
                 string json = JsonConvert.SerializeObject(data, Formatting.Indented);
                 string payloadToWrite = _enableEncryption ? EncryptPayload(json) : json;
@@ -166,19 +152,16 @@ namespace Beatitude.Systems.Save
                 // 1. Write to temporary file and flush
                 File.WriteAllText(tempPath, payloadToWrite, Encoding.UTF8);
 
-                // 2. Rotate existing backups (backup2 -> backup3, backup1 -> backup2, save -> backup1)
                 if (File.Exists(SaveFilePath))
                 {
-                    RotateBackups();
+                    if (primaryReadable) RotateBackups();
+                    File.Replace(tempPath, SaveFilePath, null);
                 }
-
-                // 3. Atomic move temp -> final
-                if (File.Exists(SaveFilePath))
+                else
                 {
-                    File.Delete(SaveFilePath);
+                    File.Move(tempPath, SaveFilePath);
                 }
-
-                File.Move(tempPath, SaveFilePath);
+                _currentData = data;
                 return Result<SaveError>.Ok();
             }
             catch (Exception)
@@ -225,6 +208,20 @@ namespace Beatitude.Systems.Save
             return Path.Combine(_saveDirectory, $"save.backup{index}.json");
         }
 
+        private Result<SaveData, SaveError> FindReadableSave(out bool primaryReadable)
+        {
+            var first = TryLoadAndMigrateFromFile(SaveFilePath);
+            primaryReadable = first.IsSuccess;
+            if (primaryReadable || first.Error == SaveError.NewerVersion || first.Error == SaveError.IoError) return first;
+            for (int i = 1; i <= MaxBackupCount; i++)
+            {
+                var backup = TryLoadAndMigrateFromFile(GetBackupPath(i));
+                if (backup.IsSuccess || backup.Error == SaveError.NewerVersion || backup.Error == SaveError.IoError) return backup;
+                if (first.Error == SaveError.FileNotFound) first = backup;
+            }
+            return first;
+        }
+
         private Result<SaveData, SaveError> TryLoadAndMigrateFromFile(string path)
         {
             try
@@ -245,6 +242,18 @@ namespace Beatitude.Systems.Save
                 }
 
                 return _migrationService.MigrateAndDeserialize(json);
+            }
+            catch (FileNotFoundException)
+            {
+                return Result<SaveData, SaveError>.Fail(SaveError.FileNotFound);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return Result<SaveData, SaveError>.Fail(SaveError.FileNotFound);
+            }
+            catch (Exception ex) when (ex is CryptographicException || ex is FormatException || ex is InvalidDataException)
+            {
+                return Result<SaveData, SaveError>.Fail(SaveError.DeserializationFailed);
             }
             catch (Exception)
             {

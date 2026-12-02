@@ -14,6 +14,7 @@
         "VContainer",
         "MessagePipe",
         "UniTask",
+        "Unity.InputSystem",
         "UnityEngine.TestRunner"
     ],
     "includePlatforms": [],

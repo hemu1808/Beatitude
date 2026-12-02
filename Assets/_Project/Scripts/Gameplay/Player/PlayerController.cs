@@ -95,6 +95,11 @@ namespace Beatitude.Gameplay.Player
             }
 
             Vector2 tilt = _input.GetTiltVector();
+            if (ActiveRenderMode == RenderMode.Mode3D && UnityEngine.Camera.main is UnityEngine.Camera camera)
+            {
+                var aligned = Quaternion.Euler(0f, camera.transform.eulerAngles.y, 0f) * new Vector3(tilt.x, 0f, tilt.y);
+                tilt = new Vector2(aligned.x, aligned.z);
+            }
             Vector2 nextPos = _physics.Step(tilt, deltaTime, out bool hitWall, out Vector2 wallNormal, out float impactSpeed);
 
             Vector3 worldPos;

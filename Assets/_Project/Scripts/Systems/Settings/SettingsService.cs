@@ -87,6 +87,18 @@ namespace Beatitude.Systems.Settings
         }
 
         /// <inheritdoc />
+        public bool ReducedMotion
+        {
+            get => _settings.ReducedMotion;
+            set
+            {
+                _settings.ReducedMotion = value;
+                _saveService.CurrentData.Settings.ReducedMotion = value;
+                PublishSettingChanged(nameof(ReducedMotion), value.ToString());
+            }
+        }
+
+        /// <inheritdoc />
         public string InputMode
         {
             get => _settings.InputMode;
@@ -116,11 +128,17 @@ namespace Beatitude.Systems.Settings
         public async Task LoadAsync()
         {
             await _saveService.LoadAsync();
+            ApplyLoadedData();
+        }
+
+        public void ApplyLoadedData()
+        {
             var dto = _saveService.CurrentData.Settings;
             _settings.MasterVolume = Mathf.Clamp01(dto.MasterVolume);
             _settings.MusicVolume = Mathf.Clamp01(dto.MusicVolume);
             _settings.SfxVolume = Mathf.Clamp01(dto.SfxVolume);
             _settings.HapticsEnabled = dto.HapticsEnabled;
+            _settings.ReducedMotion = dto.ReducedMotion;
             _settings.InputMode = string.IsNullOrWhiteSpace(dto.InputMode) ? "Gyroscope" : dto.InputMode;
             _settings.GyroSensitivity = Mathf.Clamp(dto.GyroSensitivity, 0.3f, 2.0f);
             _settings.GyroSmoothing = Mathf.Clamp(dto.GyroSmoothing, 0.1f, 0.9f);
