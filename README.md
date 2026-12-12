@@ -1,5 +1,9 @@
 # Beatitude
 
+## Internal playtest
+
+See the [playtest guide](Documentation/PLAYTEST.md) for the five chapters, UTC daily maze, save compatibility, device checks and development builds. In PowerShell, run `./Tools/validate-beatitude.ps1 -PortableOnly` for the checks that work without an Editor license.
+
 Gyroscope tilt-to-roll maze game for iOS/Android (Unity 6000.6, URP, VContainer, MessagePipe, UniTask).
 
 ## First-time setup

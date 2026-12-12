@@ -21,7 +21,9 @@ namespace Beatitude.Gameplay.Player
         private float _dragMultiplier = 1.0f;
         private MazeGrid _mazeGrid;
         private float _cellSize = 1.0f;
-        private float _orbRadius = 0.25f;
+        public const float PearlRadius = 0.275f;
+        public const float WallThickness = 0.14f;
+        private float _orbRadius = PearlRadius;
 
         /// <summary>Gets or sets the current 2D position.</summary>
         public Vector2 Position
@@ -54,7 +56,7 @@ namespace Beatitude.Gameplay.Player
         /// Binds a <see cref="MazeGrid"/> so <see cref="Step(Vector2,float,out bool,out Vector2,out float)"/>
         /// enforces corridor wall collisions at missing cell connections.
         /// </summary>
-        public void BindMazeGrid(MazeGrid grid, float cellSize = 1.0f, float orbRadius = 0.25f)
+        public void BindMazeGrid(MazeGrid grid, float cellSize = 1.0f, float orbRadius = PearlRadius)
         {
             _mazeGrid = grid;
             _cellSize = Mathf.Max(0.1f, cellSize);
@@ -100,55 +102,60 @@ namespace Beatitude.Gameplay.Player
                 _velocity = _velocity.normalized * _maxSpeed;
             }
 
-            Vector2 candidatePos = _position + (_velocity * deltaTime);
-
-            if (_mazeGrid != null)
+            if (_mazeGrid == null)
             {
-                int cellX = Mathf.Clamp(Mathf.RoundToInt(_position.x / _cellSize), 0, _mazeGrid.Width - 1);
-                int cellY = Mathf.Clamp(Mathf.RoundToInt(_position.y / _cellSize), 0, _mazeGrid.Height - 1);
-                var currentCell = new MazeCell(cellX, cellY);
-
-                float centerX = cellX * _cellSize;
-                float centerY = cellY * _cellSize;
-                float maxOffset = (_cellSize * 0.5f) - _orbRadius;
-
-                if (candidatePos.x > centerX + maxOffset && !_mazeGrid.IsConnected(currentCell, Direction.East))
-                {
-                    impactSpeed = Mathf.Max(impactSpeed, Mathf.Abs(_velocity.x));
-                    candidatePos.x = centerX + maxOffset;
-                    _velocity.x = 0f;
-                    hitWall = true;
-                    wallNormal = Vector2.left;
-                }
-                else if (candidatePos.x < centerX - maxOffset && !_mazeGrid.IsConnected(currentCell, Direction.West))
-                {
-                    impactSpeed = Mathf.Max(impactSpeed, Mathf.Abs(_velocity.x));
-                    candidatePos.x = centerX - maxOffset;
-                    _velocity.x = 0f;
-                    hitWall = true;
-                    wallNormal = Vector2.right;
-                }
-
-                if (candidatePos.y > centerY + maxOffset && !_mazeGrid.IsConnected(currentCell, Direction.North))
-                {
-                    impactSpeed = Mathf.Max(impactSpeed, Mathf.Abs(_velocity.y));
-                    candidatePos.y = centerY + maxOffset;
-                    _velocity.y = 0f;
-                    hitWall = true;
-                    wallNormal = Vector2.down;
-                }
-                else if (candidatePos.y < centerY - maxOffset && !_mazeGrid.IsConnected(currentCell, Direction.South))
-                {
-                    impactSpeed = Mathf.Max(impactSpeed, Mathf.Abs(_velocity.y));
-                    candidatePos.y = centerY - maxOffset;
-                    _velocity.y = 0f;
-                    hitWall = true;
-                    wallNormal = Vector2.up;
-                }
+                _position += _velocity * deltaTime;
+                return _position;
             }
 
-            _position = candidatePos;
+            // Keep each sweep shorter than the radius, even during slow frames.
+            int steps = Mathf.Max(1, Mathf.CeilToInt(Speed * deltaTime / (_orbRadius * 0.4f)));
+            float dt = deltaTime / steps;
+            for (int i = 0; i < steps; i++)
+            {
+                var next = _position + _velocity * dt;
+                int cx = Mathf.RoundToInt(next.x / _cellSize);
+                int cy = Mathf.RoundToInt(next.y / _cellSize);
+                float half = _cellSize * 0.5f;
+                float edge = WallThickness * 0.5f;
+                var horizontal = new Vector2(half + edge, edge);
+                var vertical = new Vector2(edge, half + edge);
+                // Include adjacent wall ends at open intersections. Each segment is owned once.
+                for (int y = Mathf.Max(0, cy - 1); y <= Mathf.Min(cy + 1, _mazeGrid.Height - 1); y++)
+                for (int x = Mathf.Max(0, cx - 1); x <= Mathf.Min(cx + 1, _mazeGrid.Width - 1); x++)
+                {
+                    var cell = new MazeCell(x, y);
+                    var center = new Vector2(x * _cellSize, y * _cellSize);
+                    if (!_mazeGrid.IsConnected(cell, Direction.East))
+                        Resolve(center + Vector2.right * half, vertical, ref next, ref hitWall, ref wallNormal, ref impactSpeed);
+                    if (!_mazeGrid.IsConnected(cell, Direction.North))
+                        Resolve(center + Vector2.up * half, horizontal, ref next, ref hitWall, ref wallNormal, ref impactSpeed);
+                    if (x == 0) Resolve(center - Vector2.right * half, vertical, ref next, ref hitWall, ref wallNormal, ref impactSpeed);
+                    if (y == 0) Resolve(center - Vector2.up * half, horizontal, ref next, ref hitWall, ref wallNormal, ref impactSpeed);
+                }
+                _position = next;
+            }
             return _position;
+        }
+
+        private void Resolve(Vector2 center, Vector2 half, ref Vector2 point, ref bool hit,
+            ref Vector2 normal, ref float impact)
+        {
+            var delta = point - center;
+            var offset = delta - new Vector2(Mathf.Clamp(delta.x, -half.x, half.x),
+                Mathf.Clamp(delta.y, -half.y, half.y));
+            float squared = offset.sqrMagnitude;
+            if (squared >= _orbRadius * _orbRadius || squared <= 0f) return;
+            float distance = Mathf.Sqrt(squared);
+            var outward = offset / distance;
+            point += outward * (_orbRadius - distance);
+            float speed = -Vector2.Dot(_velocity, outward);
+            if (speed <= 0f) return;
+            _velocity += speed * outward;
+            hit = true;
+            if (speed <= impact) return;
+            impact = speed;
+            normal = outward;
         }
 
         /// <summary>Applies an instantaneous velocity impulse or conveyor push.</summary>

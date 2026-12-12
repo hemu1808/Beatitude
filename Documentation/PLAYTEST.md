@@ -1,0 +1,55 @@
+﻿# Beatitude internal playtest • 12 December 2026
+
+## What to play
+
+Start with Play. Roll the pearl through Stone Sanctuary and approach the arch. Crystals are optional. The first five boards have 10, 14, 18, 24 and 30 moves on their shortest routes. Use the chapter name to view progress. Restart maze resets the board and timer. Main menu leaves the attempt without completing it. The journey resumes at the start of the current maze.
+
+Daily maze uses a seven by seven Garden board shared by UTC date. A run keeps the date on which it began, including on restart. A second clear on the same day leaves the streak unchanged. Daily results return to the menu without advancing the campaign. Streaks are local to this device.
+
+| Chapter | Starting maze | What to look for |
+|---|---:|---|
+| Stone Sanctuary | 1 | Pearl and wall clearance, crystal detours, golden arch |
+| Hanging Garden | 6 | Gold plate opens a bonus passage. The original route stays valid |
+| Crystal Cavern | 11 | Blue inlay lowers drag |
+| Obsidian Void | 16 | Violet portal jumps forward once. The return path stays open |
+| Cloud Citadel | 21 | Teal inlay pushes toward the exit. Amber slows the pearl |
+
+The five chapters repeat. Adaptive boards are capped at 12 cells per side for readability. The current size cap, time targets and feedback effects are tuning choices pending observed play. These are initial biome mechanics with shared architecture and palette changes. Each biome still needs an art and game-feel review on a phone.
+
+## Data and compatibility
+
+The v2 JSON format adds optional difficulty and tilt dead zone fields. Missing optional fields use defaults. An existing level index remains valid, but the new opening seeds and size policy can change an unfinished board on upgrade. A level starts over on relaunch. The current adaptive score persists. The rolling performance samples, derivative and mastery streak start fresh after relaunch, so more distant future difficulty can diverge across sessions.
+
+Saves require numeric integer progression.currentLevel after migration. Missing progression, missing current level, invalid values or duplicate keys are rejected. This deliberately rejects settings-only files that used to look like a fresh journey. Recovery tries the rotating backups. If none are readable, keep all files and investigate before reset. A newer-version save is protected. Use disposable app data to simulate corruption. Do not overwrite a real journey to test recovery.
+
+The local play statistics setting defaults off for new saves. Previously stored consent is respected. Opting out stops new session events and play totals. It preserves prior totals and the gameplay data used for progression, scores and streaks. No new external service or distribution was configured.
+
+## Reproducible checks on Windows
+
+From the repository root with Unity closed, run one command according to the desired scope.
+
+~~~powershell
+./Tools/validate-beatitude.ps1 -PortableOnly
+./Tools/validate-beatitude.ps1
+./Tools/validate-beatitude.ps1 -Target Android
+./Tools/validate-beatitude.ps1 -Target iOS
+~~~
+
+The first command checks GUIDs, references and the portable tests. The second adds the project EditMode and PlayMode assemblies and checks NUnit XML. The mobile commands require both suites to pass and use the selected target for a development APK or unsigned Xcode export. Unity may change the active build target and reimport assets. The script uses the Editor version in ProjectSettings. Pass -Editor with the executable path if installed elsewhere. Reports go into artifacts and development builds into Builds. The Unity menu also offers Beatitude > Build > Development player for active mobile target.
+
+## Validation evidence
+
+- Windows managed run with .NET 8.0.318 passed all 140 portable tests. A separate managed harness passed 176 tests including those 140 and the save, progression, analytics and gameplay mechanism fixtures. This harness uses locally compiled assemblies and cached references. It does not run Unity's player loop.
+- All twelve project assemblies compiled using Roslyn and installed Unity references. Both Stone shader stages compiled with DXC against cached URP includes for D3D11. Metal and mobile Vulkan variants remain unverified.
+- Physics regressions cover four illegal diagonals at three step sizes. Five guided routes were traversed with feedback-controlled input and no teleport. At three difficulty settings the first 50 campaign levels generated reachable exits and identical connections on a second generation.
+- Static browser layout previews approximate UXML and USS with the actual font and illustration. They do not prove Unity layout, focus or shader behavior.
+- Editor startup returned 198 before import. No current Unity Test Runner report, signed package, phone capture or profiler result exists. Both mobile player modules were absent. The Android build check stopped at the Editor test prerequisite.
+
+## Device and release gates
+
+1. Activate Unity 6000.6.10f1 with a valid entitlement. Install Android support with SDK, NDK and OpenJDK and install iOS support. Use a Mac with Xcode and the intended team for the Apple archive. Review the existing identifiers and signing ownership before changing them.
+2. Run the validation script. Verify loading a legacy save, first clear without teleport, pause and restart, daily return, save retry after low storage, and upgrading over an installed earlier build. Inspect logs for unexpected errors.
+3. On a small and large phone, capture title, map, controls, play, pause, results and recovery. Test touch release over the pause button, gyro and accelerometer calibration, sensor loss, interruptions, reduced motion, mute, vibration and notch insets. Check visibility of crystals and the gold plate when they overlap.
+4. Profile a development build over 30 transitions and 20 minutes of play. Record device, OS, display refresh, frame-time percentiles, CPU/GPU, GC allocations, peak memory, transition duration and thermal state. Check sustained 60 fps where supported. Investigate a 30 fps option if necessary. Test shader variants and the new app icon on each platform.
+5. Observe five new players. Record time to first movement, wall stalls, first clear, voluntary second start and any assistance. Initial internal target is four unassisted clears and three second starts. Retune before widening testing.
+6. Before distribution review icon masking, font and artwork rights, localization and assistive navigation, store privacy disclosures, crash reporting, release signing, archived symbols, upgrade and rollback. Test store packages separately from development players. No upload or public release is included.

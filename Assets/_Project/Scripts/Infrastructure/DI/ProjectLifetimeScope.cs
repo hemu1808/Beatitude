@@ -6,6 +6,7 @@ using Beatitude.Core.GameState.States;
 using Beatitude.Core.Pathfinding;
 using Beatitude.Core.Scoring;
 using Beatitude.Gameplay.Input;
+using Beatitude.Gameplay.Level;
 using Beatitude.Infrastructure.AssetManagement;
 using Beatitude.Infrastructure.Events;
 using Beatitude.Systems.Analytics;
@@ -102,7 +103,8 @@ namespace Beatitude.Infrastructure.DI
             builder.Register(_ => new LeaderboardRepository(10), Lifetime.Singleton);
             builder.Register<AStarPathfinder>(Lifetime.Singleton).As<IPathfinder>();
             builder.Register(_ => new PlayerPerformanceTracker(5), Lifetime.Singleton);
-            builder.Register(r => new AdaptiveDifficultyEngine(r.Resolve<PlayerPerformanceTracker>(), 0.35f), Lifetime.Singleton)
+            builder.Register<JourneyPlan>(Lifetime.Singleton);
+            builder.Register(r => new AdaptiveDifficultyEngine(r.Resolve<PlayerPerformanceTracker>()), Lifetime.Singleton)
                 .As<IDifficultyProvider>();
 
             // Register Shared Sensor Calibration & Motion Input Pipeline
@@ -177,8 +179,11 @@ namespace Beatitude.Infrastructure.DI
                 return new BootState(async _ =>
                 {
                     await save.LoadAsync();
+                    if (r.Resolve<IDifficultyProvider>() is AdaptiveDifficultyEngine engine)
+                        engine.Restore(save.CurrentData.Progression.Difficulty);
                     settings.ApplyLoadedData();
                     progression.ApplyLoadedData();
+                    r.Resolve<SensorSettings>().DeadZone = save.CurrentData.Settings.DeadZone;
                     r.Resolve<InputRouter>().Initialize(settings.InputMode);
                     audio.SetMasterVolume(settings.MasterVolume);
                     audio.SetMusicVolume(settings.MusicVolume);

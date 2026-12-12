@@ -1,5 +1,7 @@
 # Beatitude — Living Engineering Dossier
 
+> 12 December 2026. [Internal playtest handoff](Documentation/PLAYTEST.md) supersedes the earlier readiness assessment. Unity import and mobile verification remain blocked.
+
 > Canonical project memory for analysis, implementation planning, walkthroughs, deployment and validation. Keep and update this file for the lifetime of the project.
 
 ## Document control
@@ -7,7 +9,7 @@
 - Root: `D:/repos/Beatitude`
 - Product: Unity maze game
 - Initial audit: 2026-08-24
-- Status: Structured Unity codebase; Unity project scaffolding added 2026-11-23 (pending first editor open + commit of generated assets).
+- Status: Internal playtest implementation. Managed checks pass. Unity 6000.6.10f1 requires activation and mobile modules.
 - Safety: never delete, push, deploy or alter remotes without explicit authorization; preserve unrelated changes.
 - Change mode: **implementation authorized** (user instruction 2026-11-23). Master production roadmap & sprint TODO lives in [Documentation/ROADMAP.md](Documentation/ROADMAP.md). Still no push/deploy without explicit request.
 

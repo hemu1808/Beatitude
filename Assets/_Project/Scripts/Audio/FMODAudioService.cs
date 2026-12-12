@@ -79,6 +79,7 @@ namespace Beatitude.Audio
                 return;
             }
 
+            if (_playedEventsHistory.Count == 128) _playedEventsHistory.RemoveAt(0);
             _playedEventsHistory.Add(eventPath);
 
 #if FMOD_LIVE
@@ -141,6 +142,7 @@ namespace Beatitude.Audio
         /// <inheritdoc />
         public void SetBiome(int biomeIndex)
         {
+            if (_chimes != null) _chimes.SetBiome(biomeIndex);
             SetGlobalParameter(AudioEvents.Param_Biome, Mathf.Clamp(biomeIndex, 0, 4));
         }
 

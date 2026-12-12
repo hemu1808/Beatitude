@@ -86,11 +86,17 @@ namespace Beatitude.Tests.EditMode.Systems
             Assert.AreEqual(3, Directory.GetFiles(_tempDirectory).Length);
         }
 
-        [Test]
-        public async Task InvalidSections_RecoverAndPreserveLastReadableBackup()
+        [TestCase("{'version':2}")]
+        [TestCase("{'version':2,'progression':{}}")]
+        [TestCase("{'version':2,'progression':{'currentLevel':-5}}")]
+        [TestCase("{'version':2,'progression':{'currentLevel':1.5}}")]
+        [TestCase("{'version':2,'progression':{'currentLevel':999999999999}}")]
+        [TestCase("{'version':2,'progression':{'currentLevel':2},'settings':{'masterVolume':5}}")]
+        [TestCase("{'version':2,'progression':{'currentLevel':1},'settings':null}")]
+        public async Task InvalidSections_RecoverAndPreserveLastReadableBackup(string invalid)
         {
             const string backup = "{\"version\":2,\"progression\":{\"currentLevel\":7,\"unlockedBiomes\":[0,1]}}";
-            File.WriteAllText(_saveService.SaveFilePath, "{\"version\":2,\"settings\":null}");
+            File.WriteAllText(_saveService.SaveFilePath, invalid);
             File.WriteAllText(_saveService.GetBackupPath(3), backup);
             await _saveService.LoadAsync();
             Assert.AreEqual(7, _saveService.CurrentData.Progression.CurrentLevel);
@@ -99,6 +105,20 @@ namespace Beatitude.Tests.EditMode.Systems
             await _saveService.SaveAsync();
             Assert.AreEqual(backup, File.ReadAllText(_saveService.GetBackupPath(3)));
             Assert.AreEqual(8, (await _saveService.LoadResultAsync()).Value.Progression.CurrentLevel);
+        }
+
+        [Test]
+        public async Task Difficulty_RoundTripPreservesNextBoard()
+        {
+            var engine = new Beatitude.Core.Difficulty.AdaptiveDifficultyEngine();
+            engine.RecordLevelResult(new Beatitude.Core.Difficulty.LevelResult(10f, 45f, 0, 2, 2));
+            _saveService.CurrentData.Progression.Difficulty = engine.CurrentDifficultyScore;
+            await _saveService.SaveAsync();
+            using var reopened = new LocalSaveService(_migrationService, _tempDirectory);
+            await reopened.LoadAsync();
+            var restored = new Beatitude.Core.Difficulty.AdaptiveDifficultyEngine(
+                initialDifficulty: reopened.CurrentData.Progression.Difficulty);
+            Assert.AreEqual(engine.GetNextMazeSettings(), restored.GetNextMazeSettings());
         }
 
         [Test]

@@ -1,5 +1,7 @@
 # Beatitude — Master Engineering Roadmap & Production TODO
 
+> 12 December 2026. The [playtest guide](PLAYTEST.md) records the current implementation, validation evidence and open device gates. Earlier milestones below are historical.
+
 > **Owner:** Project Lead & Engineering
 > **Last Updated:** 2026-12-02
 > **Engine Target:** Unity `6000.6.10f1` (URP 17.6, Input System 1.20, VContainer 1.19, MessagePipe 1.8.2, UniTask 2.5.11, UI Toolkit)

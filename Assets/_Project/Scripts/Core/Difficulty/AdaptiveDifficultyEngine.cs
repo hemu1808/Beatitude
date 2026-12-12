@@ -38,7 +38,15 @@ namespace Beatitude.Core.Difficulty
         public AdaptiveDifficultyEngine(PlayerPerformanceTracker tracker = null, float initialDifficulty = 0.35f)
         {
             _tracker = tracker ?? new PlayerPerformanceTracker();
-            _normalizedDifficulty = MathExtensions.Clamp(initialDifficulty, MinDifficulty, MaxDifficulty);
+            Restore(initialDifficulty);
+        }
+
+        public void Restore(float score)
+        {
+            _normalizedDifficulty = MathExtensions.Clamp(score, MinDifficulty, MaxDifficulty);
+            _tracker.Clear();
+            _previousDelta = 0f;
+            _masteryStreak = 0;
             _currentSettings = BuildSettingsFromScore(_normalizedDifficulty);
         }
 

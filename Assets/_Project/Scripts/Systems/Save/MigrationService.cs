@@ -62,7 +62,7 @@ namespace Beatitude.Systems.Save
 
             try
             {
-                var jObject = JObject.Parse(rawJsonText);
+                var jObject = JObject.Parse(rawJsonText, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
                 int version = jObject.GetValue("version", StringComparison.OrdinalIgnoreCase)?.Value<int>() ?? SaveDataVersion.V1;
                 if (version > SaveDataVersion.Current)
                 {
@@ -88,6 +88,11 @@ namespace Beatitude.Systems.Save
                         return Result<SaveData, SaveError>.Fail(SaveError.MigrationFailed);
                     version = next;
                 }
+
+                // Validate presence before DTO defaults can turn a truncated primary into a new game.
+                var progression = jObject.GetValue("progression", StringComparison.OrdinalIgnoreCase) as JObject;
+                if (progression?.GetValue("currentLevel", StringComparison.OrdinalIgnoreCase)?.Type != JTokenType.Integer)
+                    return Result<SaveData, SaveError>.Fail(SaveError.InvalidData);
 
                 var saveData = jObject.ToObject<SaveData>();
                 if (saveData == null || !saveData.HasRequiredSections())

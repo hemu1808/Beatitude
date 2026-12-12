@@ -30,6 +30,45 @@ namespace Beatitude.EditorTools
     [InitializeOnLoad]
     public static class BeatitudeProjectSetup
     {
+        [MenuItem("Beatitude/Build/Development player for active mobile target")]
+        public static void BuildDevelopmentPlayer()
+        {
+            var target = EditorUserBuildSettings.activeBuildTarget;
+            if (target != BuildTarget.Android && target != BuildTarget.iOS)
+                throw new BuildFailedException("Select Android or iOS before building a mobile player.");
+
+            string folder = Path.Combine("Builds", target.ToString(), DateTime.UtcNow.ToString("yyyyMMdd-HHmmss"));
+            Directory.CreateDirectory(folder);
+            bool previousBundle = EditorUserBuildSettings.buildAppBundle;
+            bool previousExport = EditorUserBuildSettings.exportAsGoogleAndroidProject;
+            try
+            {
+                if (target == BuildTarget.Android)
+                {
+                    EditorUserBuildSettings.buildAppBundle = false;
+                    EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
+                }
+                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = new[] { MainScenePath },
+                    target = target,
+                    locationPathName = Path.Combine(folder, target == BuildTarget.Android ? "Beatitude.apk" : "Xcode"),
+                    options = BuildOptions.Development
+                });
+                if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                    throw new BuildFailedException($"Beatitude development build failed. See {folder} and Editor.log.");
+                Debug.Log($"Beatitude development player created in {folder}");
+            }
+            finally
+            {
+                if (target == BuildTarget.Android)
+                {
+                    EditorUserBuildSettings.buildAppBundle = previousBundle;
+                    EditorUserBuildSettings.exportAsGoogleAndroidProject = previousExport;
+                }
+            }
+        }
+
         public const string MainScenePath = "Assets/_Project/Scenes/Main.unity";
 
         private const string ScenesFolder = "Assets/_Project/Scenes";
@@ -231,7 +270,7 @@ namespace Beatitude.EditorTools
             // --- Root scope: application-wide services, state machine, MessagePipe brokers ---
             var bootstrapperGo = new GameObject("[GameBootstrapper]");
             var bootstrapper = bootstrapperGo.AddComponent<GameBootstrapper>();
-            // No main-menu UI exists yet, so boot straight into gameplay for now.
+            // Start in the Sanctuary menu.
             SetSerialized(bootstrapper, "_skipToGameplay", p => p.boolValue = false);
 
             var projectScopeGo = new GameObject("[ProjectLifetimeScope]");

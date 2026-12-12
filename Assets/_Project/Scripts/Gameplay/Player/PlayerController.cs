@@ -26,6 +26,8 @@ namespace Beatitude.Gameplay.Player
         private IPublisher<PlayerPositionChangedEvent> _positionPublisher;
         private IPublisher<WallCollisionEvent> _collisionPublisher;
         private Rigidbody2D _rigidbody2D;
+        private PlayerVisuals _visuals;
+        private Beatitude.Systems.Settings.ISettingsService _preferences;
 
         private MazeCell _currentCell;
         private int _movesCount;
@@ -56,8 +58,10 @@ namespace Beatitude.Gameplay.Player
             IMotionInputProvider input,
             IAudioService audio = null,
             IPublisher<PlayerPositionChangedEvent> positionPublisher = null,
-            IPublisher<WallCollisionEvent> collisionPublisher = null)
+            IPublisher<WallCollisionEvent> collisionPublisher = null,
+            Beatitude.Systems.Settings.ISettingsService preferences = null)
         {
+            _preferences = preferences;
             _input = input;
             _audio = audio;
             _positionPublisher = positionPublisher;
@@ -66,6 +70,7 @@ namespace Beatitude.Gameplay.Player
 
         private void Awake()
         {
+            _visuals = GetComponent<PlayerVisuals>();
             _rigidbody2D = GetComponent<Rigidbody2D>();
             _physics.ResetAt(new Vector2(transform.position.x, transform.position.y));
         }
@@ -80,6 +85,7 @@ namespace Beatitude.Gameplay.Player
         /// </summary>
         public void BindMazeGrid(MazeGrid grid)
         {
+            _movesCount = 0;
             _physics.BindMazeGrid(grid, _cellSize);
         }
 
@@ -89,6 +95,14 @@ namespace Beatitude.Gameplay.Player
         /// </summary>
         public void StepPhysics(float deltaTime)
         {
+            // Keep cell entry events ordered even on a frame spanning several fixed steps.
+            if (float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return;
+            while (deltaTime > 0.025f)
+            {
+                StepPhysics(0.02f);
+                if (!enabled) return;
+                deltaTime -= 0.02f;
+            }
             if (_input == null || deltaTime <= 0f)
             {
                 return;
@@ -106,6 +120,7 @@ namespace Beatitude.Gameplay.Player
             if (ActiveRenderMode == RenderMode.Mode3D)
             {
                 worldPos = new Vector3(nextPos.x, transform.position.y, nextPos.y);
+                if (_preferences?.ReducedMotion != true) _visuals?.Roll(worldPos - transform.position);
                 transform.position = worldPos;
             }
             else

@@ -4,11 +4,31 @@
         <ui:VisualElement name="menu" class="page menu">
             <ui:VisualElement class="cover" picking-mode="Ignore" />
             <ui:VisualElement class="intro">
-                <ui:Label name="chapter" text="STONE SANCTUARY" class="eyebrow" />
+                <ui:Button name="chapter" text="STONE SANCTUARY    /    MAP" class="eyebrow map-link" />
                 <ui:Label text="Beatitude" class="wordmark" />
-                <ui:Label text="Guide the pearl through the maze to the golden arch." class="body" />
+                <ui:Label name="welcome" text="Guide the pearl to the golden arch." class="body" />
+                <ui:VisualElement name="journey" class="journey" picking-mode="Ignore">
+                    <ui:VisualElement class="step" /><ui:VisualElement class="step" /><ui:VisualElement class="step" /><ui:VisualElement class="step" /><ui:VisualElement class="step" />
+                </ui:VisualElement>
                 <ui:Button name="play" text="Play" class="primary" />
-                <ui:Button name="menu-controls" text="Controls" class="secondary" />
+                <ui:VisualElement class="menu-actions">
+                    <ui:Button name="daily" text="Daily maze" class="secondary" />
+                    <ui:Button name="menu-controls" text="Controls" class="secondary" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="map" class="page scrim hidden">
+            <ui:VisualElement class="card controls-card">
+                <ui:Label text="Your journey" class="heading" />
+                <ui:ScrollView mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
+                    <ui:Label name="map-stats" class="body" />
+                    <ui:Label name="region-0" class="region" />
+                    <ui:Label name="region-1" class="region" />
+                    <ui:Label name="region-2" class="region" />
+                    <ui:Label name="region-3" class="region" />
+                    <ui:Label name="region-4" class="region" />
+                </ui:ScrollView>
+                <ui:Button name="close-map" text="Back" class="primary" />
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="load-error" class="page scrim hidden">
@@ -31,8 +51,13 @@
         <ui:VisualElement name="pause-page" class="page scrim hidden">
             <ui:VisualElement class="card">
                 <ui:Label text="Paused" class="heading" />
+                <ui:Label name="connection" class="body hidden" />
                 <ui:Button name="resume" text="Resume" class="primary" />
                 <ui:Button name="pause-controls" text="Controls" class="secondary" />
+                <ui:VisualElement class="menu-actions">
+                    <ui:Button name="restart" text="Restart maze" class="secondary" />
+                    <ui:Button name="leave" text="Main menu" class="secondary" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="controls" class="page scrim hidden">
@@ -43,9 +68,11 @@
                     <ui:Button name="input-mode" class="secondary" />
                     <ui:Button name="calibrate" text="Calibrate tilt" class="secondary" />
                     <ui:Slider name="sensitivity" label="Sensitivity" low-value="0.3" high-value="2" class="preference" />
+                    <ui:Slider name="dead-zone" label="Tilt dead zone" low-value="0" high-value="0.3" class="preference" />
                     <ui:Slider name="volume" label="Sound" low-value="0" high-value="1" class="preference" />
                     <ui:Toggle name="haptics" label="Haptics" class="preference" />
-                    <ui:Toggle name="reduce-motion" label="Reduce camera shake" class="preference" />
+                    <ui:Toggle name="reduce-motion" label="Reduce motion" class="preference" />
+                    <ui:Toggle name="diagnostics" label="Local play statistics" class="preference" />
                 </ui:ScrollView>
                 <ui:Label name="controls-error" class="body hidden" />
                 <ui:VisualElement class="controls-actions">
@@ -58,6 +85,7 @@
             <ui:VisualElement class="card">
                 <ui:Label name="finished-maze" class="eyebrow" />
                 <ui:Label text="Sanctuary reached" class="heading" />
+                <ui:Label name="score" class="score" />
                 <ui:Label name="result-stats" class="body" />
                 <ui:Label name="save-status" class="body hidden" />
                 <ui:Button name="continue" text="Next maze" class="primary" />

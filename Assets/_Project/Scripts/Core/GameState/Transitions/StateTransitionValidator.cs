@@ -26,7 +26,8 @@ namespace Beatitude.Core.GameState
             // MainMenuState to GameplayState
             AllowTransition(typeof(Beatitude.Core.GameState.States.MainMenuState), typeof(Beatitude.Core.GameState.States.GameplayState));
 
-            // GameplayState transitions
+            // Return to the menu if level initialization fails.
+            AllowTransition(typeof(Beatitude.Core.GameState.States.GameplayState), typeof(Beatitude.Core.GameState.States.MainMenuState));
             AllowTransition(typeof(Beatitude.Core.GameState.States.GameplayState), typeof(Beatitude.Core.GameState.States.PausedState));
             AllowTransition(typeof(Beatitude.Core.GameState.States.GameplayState), typeof(Beatitude.Core.GameState.States.LevelCompleteState));
             AllowTransition(typeof(Beatitude.Core.GameState.States.GameplayState), typeof(Beatitude.Core.GameState.States.GameOverState));

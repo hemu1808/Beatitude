@@ -15,6 +15,14 @@ namespace Beatitude.Gameplay.Player
         [SerializeField] private Color _glowColor = new Color(0.659f, 0.875f, 0.937f, 1.0f); // #A8DFEF
 
         private Material _pearlMaterial;
+        private Transform _marble;
+
+        public void Roll(Vector3 motion)
+        {
+            if (_marble == null || motion.sqrMagnitude < 0.0000001f) return;
+            var axis = Vector3.Cross(Vector3.up, motion);
+            _marble.Rotate(axis.normalized, motion.magnitude * Mathf.Rad2Deg / PlayerPhysicsBody.PearlRadius, Space.World);
+        }
 
         public void ShowMarble(BiomeColorPalette palette)
         {
@@ -23,8 +31,9 @@ namespace Beatitude.Gameplay.Player
             {
                 var pearl = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 pearl.name = "Pearl";
+                _marble = pearl.transform;
                 pearl.transform.SetParent(transform, false);
-                pearl.transform.localScale = Vector3.one * 0.55f;
+                pearl.transform.localScale = Vector3.one * (2f * PlayerPhysicsBody.PearlRadius);
                 pearl.transform.localPosition = Vector3.up * 0.28f;
                 if (pearl.TryGetComponent<SphereCollider>(out var collider))
                 {

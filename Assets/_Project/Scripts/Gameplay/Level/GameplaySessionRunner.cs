@@ -6,6 +6,8 @@ using Beatitude.Core.GameState.States;
 using Beatitude.Core.MazeGeneration;
 using Beatitude.Gameplay.Camera;
 using Beatitude.Gameplay.Player;
+using Beatitude.Gameplay.Mechanisms;
+using Beatitude.Gameplay.Tiles.SpecialTiles;
 using Beatitude.Gameplay.Rendering;
 using Beatitude.Infrastructure.Events;
 using Beatitude.Systems.Progression;
@@ -39,6 +41,8 @@ namespace Beatitude.Gameplay.Level
         private IDisposable _subscriptions;
         private BiomeDefinition _activeBiome;
         private LevelData _activeLevelData;
+        private readonly JourneyPlan _plan;
+        private bool _loading;
         private bool _levelStarted;
         private bool _disposed;
 
@@ -46,6 +50,7 @@ namespace Beatitude.Gameplay.Level
         /// Initializes a new instance of the <see cref="GameplaySessionRunner"/> class.
         /// </summary>
         public GameplaySessionRunner(
+            JourneyPlan plan,
             LevelController levelController,
             RendererFactory rendererFactory,
             PlayerController playerController,
@@ -57,6 +62,7 @@ namespace Beatitude.Gameplay.Level
             ISubscriber<LevelCompletedEvent> levelCompletedSubscriber,
             ISubscriber<CollectiblePickedUpEvent> pickupSubscriber)
         {
+            _plan = plan;
             _levelController = levelController;
             _rendererFactory = rendererFactory;
             _playerController = playerController;
@@ -103,6 +109,11 @@ namespace Beatitude.Gameplay.Level
             if (_gameStateMachine == null || _gameStateMachine.IsInState<GameplayState>())
             {
                 _levelController.Tick(Time.deltaTime);
+                if (_rendererFactory.ActiveRenderer is MeshMazeRenderer3D board)
+                {
+                    board.TickGate();
+                    board.SetPearl(_playerController.WorldPosition);
+                }
             }
         }
 
@@ -116,24 +127,35 @@ namespace Beatitude.Gameplay.Level
                 return;
             }
 
-            _levelStarted = true;
-            DifficultySettings difficulty = _difficultyProvider != null
-                ? _difficultyProvider.GetNextMazeSettings()
-                : DifficultySettings.CreateDefault();
-
-            BiomeType biomeType = (BiomeType)((Math.Max(0, levelIndex) / 5) % 5);
-            bool introductoryMaze = levelIndex == 0;
-            _activeLevelData = new LevelData
+            if (_loading) return;
+            _loading = true;
+            _levelStarted = false;
+            _playerController.enabled = false;
+            try
             {
-                LevelIndex = Math.Max(0, levelIndex),
-                Width = introductoryMaze ? 5 : difficulty.MazeWidth,
-                Height = introductoryMaze ? 5 : difficulty.MazeHeight,
-                Seed = 1001 + Math.Max(0, levelIndex) * 7919,
-                Biome = biomeType,
-                TargetTimeSeconds = difficulty.TimeLimitSeconds,
-                CollectibleCount = introductoryMaze ? 2 : difficulty.CollectibleCount
-            };
+                await PrepareAsync(levelIndex, cancellationToken);
+                if (_disposed || cancellationToken.IsCancellationRequested) return;
+                _levelStarted = true;
+                _playerController.enabled = _gameStateMachine.IsInState<GameplayState>();
+            }
+            catch (OperationCanceledException) when (_disposed || cancellationToken.IsCancellationRequested) { }
+            catch (Exception error)
+            {
+                Debug.LogException(error);
+                _plan.StartError = "The maze could not open. Try again.";
+                _rendererFactory.ActiveRenderer?.Clear();
+                DestroyActiveBiome();
+                await UniTask.Yield();
+                if (!_disposed && _gameStateMachine.IsInState<GameplayState>())
+                    await _gameStateMachine.ReplaceStateAsync<MainMenuState>();
+            }
+            finally { _loading = false; }
+        }
 
+        private async UniTask PrepareAsync(int levelIndex, CancellationToken cancellationToken)
+        {
+            _activeLevelData = _plan.Create(levelIndex, _difficultyProvider.GetNextMazeSettings());
+            BiomeType biomeType = _activeLevelData.Biome;
             _levelController.BindPlayer(_playerController);
             MazeGrid grid = _levelController.StartLevel(_activeLevelData);
 
@@ -152,7 +174,10 @@ namespace Beatitude.Gameplay.Level
                 return;
             }
 
+            if (renderer is MeshMazeRenderer3D stage)
+                ConfigureStage(stage, grid, biomeType);
             await renderer.RenderAsync(grid, _activeBiome);
+            if (_disposed || cancellationToken.IsCancellationRequested) return;
 
             if (renderer is MeshMazeRenderer3D board)
             {
@@ -168,7 +193,6 @@ namespace Beatitude.Gameplay.Level
                 _playerController.GetComponent<PlayerVisuals>()?.ShowMarble(_activeBiome.Palette);
                 _playerController.BindMazeGrid(grid);
                 _playerController.TeleportTo(startWorldPos, startCell);
-                _playerController.enabled = _gameStateMachine.IsInState<GameplayState>();
             }
 
             if (_cameraController != null)
@@ -187,6 +211,52 @@ namespace Beatitude.Gameplay.Level
             }
         }
 
+        private void ConfigureStage(MeshMazeRenderer3D board, MazeGrid grid, BiomeType biome)
+        {
+            board.ResetFeatures();
+            if (biome == BiomeType.Stone) return;
+            var path = new MazeSolver().Solve(grid).GetOrElse(null);
+            if (path == null || path.Count < 6) return;
+            int middle = path.Count / 2;
+            var tile = path[middle];
+            switch (biome)
+            {
+                case BiomeType.Garden:
+                    // Only open a bonus passage. The generated route is always available.
+                    for (int i = 2; i < path.Count - 1; i++)
+                    foreach (var edge in grid.GetAllNeighbors(path[i]))
+                    {
+                        if (grid.IsConnected(path[i], edge.neighbor) || edge.neighbor == path[0] ||
+                            edge.neighbor == path[path.Count - 1]) continue;
+                        var gate = new MovingWallMechanism("vine", grid, path[i], edge.neighbor);
+                        var plate = new PressurePlateMechanism("sun", path[i], new IMechanism[] { gate });
+                        _levelController.RegisterMechanism(plate);
+                        _levelController.RegisterMechanism(gate);
+                        board.SetGate(path[i], edge.neighbor, gate);
+                        return;
+                    }
+                    break;
+                case BiomeType.Crystal:
+                    _levelController.RegisterIceCell(tile);
+                    board.Mark(tile, new Color(0.27f, 0.85f, 0.98f));
+                    break;
+                case BiomeType.Void:
+                    var destination = path[middle + 2];
+                    _levelController.RegisterPortal(new PortalTile(tile, destination, board.GetWorldPosition(destination)));
+                    board.Mark(tile, new Color(0.77f, 0.48f, 1f));
+                    board.Mark(destination, new Color(0.77f, 0.48f, 1f));
+                    break;
+                case BiomeType.Cloud:
+                    foreach (var edge in grid.GetConnectedNeighbors(tile))
+                        if (edge.neighbor == path[middle + 1])
+                            _levelController.RegisterConveyor(tile, new ConveyorTile(edge.dir));
+                    board.Mark(tile, new Color(0.26f, 0.69f, 0.68f));
+                    _levelController.RegisterSandCell(path[middle + 2]);
+                    board.Mark(path[middle + 2], new Color(0.91f, 0.64f, 0.32f));
+                    break;
+            }
+        }
+
         private void OnGameStateChanged(GameStateChangedEvent evt)
         {
             if (_disposed)
@@ -194,6 +264,12 @@ namespace Beatitude.Gameplay.Level
                 return;
             }
 
+            if (_gameStateMachine.IsInState<MainMenuState>())
+            {
+                _levelStarted = false;
+                _rendererFactory.ActiveRenderer?.Clear();
+                DestroyActiveBiome();
+            }
             bool playing = _gameStateMachine.IsInState<GameplayState>();
             _playerController.enabled = playing && _levelStarted;
             if (playing && !_levelStarted)
@@ -210,16 +286,17 @@ namespace Beatitude.Gameplay.Level
                 return;
             }
 
-            if (_difficultyProvider != null && _activeLevelData != null)
+            if (!_plan.Daily && _difficultyProvider != null && _activeLevelData != null)
             {
                 _difficultyProvider.RecordLevelResult(new LevelResult(
                     evt.CompletionTimeSeconds,
                     _activeLevelData.TargetTimeSeconds,
-                    retries: 0,
+                    retries: _plan.Retries,
                     evt.CollectiblesFound,
                     evt.CollectiblesTotal));
             }
 
+            _plan.Complete(_activeLevelData.Seed, _difficultyProvider.GetNextMazeSettings().TargetDifficultyScore);
             _levelStarted = false;
             _playerController.enabled = false;
             _gameStateMachine.ReplaceStateAsync<LevelCompleteState>(_cts.Token).AsUniTask().Forget();

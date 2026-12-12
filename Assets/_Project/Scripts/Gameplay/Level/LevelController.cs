@@ -123,8 +123,13 @@ namespace Beatitude.Gameplay.Level
         {
             _currentLevelData = levelData ?? new LevelData();
             _currentGrid = _loader.BuildMaze(_currentLevelData);
-            _optimalLength = _solver.GetOptimalLength(_currentGrid);
+            _optimalLength = Math.Max(0, _solver.GetOptimalLength(_currentGrid) - 1);
 
+            if (_currentLevelData.RouteTiming)
+            {
+                _currentLevelData.TargetTimeSeconds = 12f + _optimalLength * 1.45f + _currentLevelData.CollectibleCount * 2f;
+            }
+            _player?.SetSurfaceModifiers(1f, 1f);
             _collectibleRegistry.Clear();
             _portals.Clear();
             _conveyors.Clear();
@@ -202,7 +207,11 @@ namespace Beatitude.Gameplay.Level
             {
                 if (_mechanisms[i] is PressurePlateMechanism plate)
                 {
-                    plate.EvaluatePlayerCell(cell);
+                    if (plate.EvaluatePlayerCell(cell))
+                    {
+                        // The grid now includes the passage opened by this plate.
+                        _optimalLength = Math.Max(0, _solver.GetOptimalLength(_currentGrid) - 1);
+                    }
                 }
             }
 
@@ -224,23 +233,18 @@ namespace Beatitude.Gameplay.Level
                 if (_portals.TryGetValue(cell, out PortalTile portal) &&
                     portal.TryEnter(_player, _elapsedTimeSeconds, _audioService))
                 {
+                    // Consume the jump once so the return route and all crystals stay accessible.
+                    _portals.Remove(cell);
+                    CollectAt(cell);
+                    int skipped = _solver.SolveFrom(_currentGrid, cell, portal.DestinationCell)
+                        .Match(path => path.Count - 1, () => 0);
+                    _optimalLength = Math.Max(1, _optimalLength - skipped);
                     cell = portal.DestinationCell;
                     _lastPlayerCell = cell;
                 }
             }
 
-            var collected = _collectibleRegistry.TryCollectAt(cell);
-            if (collected.IsSome)
-            {
-                var item = collected.GetOrElse(default);
-                _combo.RegisterHit();
-                _collectiblePublisher?.Publish(new CollectiblePickedUpEvent
-                {
-                    CollectibleId = item.Id,
-                    CellX = cell.X,
-                    CellY = cell.Y
-                });
-            }
+            CollectAt(cell);
 
             if (_evaluator.HasReachedGoal(_currentGrid, cell))
             {
@@ -253,10 +257,11 @@ namespace Beatitude.Gameplay.Level
                     _collectibleRegistry,
                     _combo);
 
-                _progressionService?.RecordLevelCompletion(
-                    _currentLevelData.LevelIndex,
-                    record.TotalScore,
-                    _elapsedTimeSeconds);
+                if (!_currentLevelData.IsDaily)
+                {
+                    _progressionService?.RecordLevelCompletion(
+                        _currentLevelData.LevelIndex, record.TotalScore, _elapsedTimeSeconds);
+                }
 
                 _levelCompletedPublisher?.Publish(new LevelCompletedEvent
                 {
@@ -273,6 +278,19 @@ namespace Beatitude.Gameplay.Level
             }
 
             return Option<ScoreRecord>.None;
+        }
+
+        private void CollectAt(MazeCell cell)
+        {
+            var collected = _collectibleRegistry.TryCollectAt(cell);
+            if (collected.IsNone) return;
+            _combo.RegisterHit();
+            _collectiblePublisher?.Publish(new CollectiblePickedUpEvent
+            {
+                CollectibleId = collected.GetOrElse(default).Id,
+                CellX = cell.X,
+                CellY = cell.Y
+            });
         }
 
         private void OnPlayerPositionChanged(PlayerPositionChangedEvent evt)

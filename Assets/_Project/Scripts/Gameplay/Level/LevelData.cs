@@ -8,6 +8,8 @@ namespace Beatitude.Gameplay.Level
     [Serializable]
     public sealed class LevelData
     {
+        public bool IsDaily { get; set; }
+        public bool RouteTiming { get; set; }
         public int LevelIndex { get; set; }
         public int Width { get; set; } = 8;
         public int Height { get; set; } = 8;

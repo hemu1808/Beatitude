@@ -48,7 +48,7 @@ namespace Beatitude.Tests.PlayMode
             yield return LoadMain();
             var root = Object.FindAnyObjectByType<ProjectLifetimeScope>().Container;
             Assert.That(root.Resolve<BiomeProgressionTree>().Unlocks.Count, Is.EqualTo(5));
-            Assert.That(root.Resolve<MigrationService>().MigrateAndDeserialize("{\"version\":1}").IsSuccess);
+            Assert.That(root.Resolve<MigrationService>().MigrateAndDeserialize("{\"version\":1}").IsFailure);
             Assert.That(root.Resolve<IProgressionService>().CurrentLevel, Is.EqualTo(2));
             var machine = root.Resolve<IGameStateMachine>();
             var screens = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
@@ -103,7 +103,7 @@ namespace Beatitude.Tests.PlayMode
         public IEnumerator Controls_ApplyDuringPlayFitAShortPanelAndPersistAcrossLaunch()
         {
             _keyboard = InputSystem.AddDevice<Keyboard>();
-            File.WriteAllText(Path.Combine(_directory, "save.json"), "{\"version\":2,\"settings\":{\"inputMode\":\"Keyboard\"}}");
+            File.WriteAllText(Path.Combine(_directory, "save.json"), "{\"version\":2,\"progression\":{\"currentLevel\":0},\"settings\":{\"inputMode\":\"Keyboard\"}}");
             yield return LoadMain();
             var root = Object.FindAnyObjectByType<ProjectLifetimeScope>().Container;
             var screens = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
@@ -192,6 +192,66 @@ namespace Beatitude.Tests.PlayMode
             Submit(screens, "retry-load");
             Assert.That(root.Resolve<IGameStateMachine>().IsInState<MainMenuState>());
             Assert.AreEqual(6, root.Resolve<IProgressionService>().CurrentLevel);
+        }
+
+        [UnityTest]
+        public IEnumerator FirstMaze_FromSpawnThroughEveryPassage_SavesOnce()
+        {
+            _keyboard = InputSystem.AddDevice<Keyboard>();
+            File.WriteAllText(Path.Combine(_directory, "save.json"),
+                "{'version':2,'progression':{'currentLevel':0},'settings':{'inputMode':'Keyboard'}}");
+            yield return LoadMain();
+            var screens = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+            Submit(screens, "play");
+            yield return null;
+            var level = Object.FindAnyObjectByType<GameplayLifetimeScope>().Container.Resolve<LevelController>();
+            var route = new Beatitude.Core.MazeGeneration.MazeSolver().Solve(level.CurrentGrid).GetOrElse(null);
+            var player = Object.FindAnyObjectByType<PlayerController>();
+            for (int i = 1; i < route.Count && !level.IsCompleted; i++)
+            {
+                var goal = new Vector2(route[i].X, route[i].Y);
+                for (int tick = 0; tick < 120 && !level.IsCompleted; tick++)
+                {
+                    Vector2 remaining = goal - player.PhysicsBody.Position;
+                    if (remaining.magnitude < 0.025f) break;
+                    player.ApplyExternalForce(Vector2.ClampMagnitude(remaining * 3f - player.PhysicsBody.Velocity, 0.3f));
+                    player.StepPhysics(0.02f);
+                }
+                Assert.AreEqual(route[i], player.CurrentCell);
+            }
+            yield return null;
+            Assert.AreEqual(10, player.MovesCount);
+            Assert.IsTrue(level.IsCompleted);
+            StringAssert.Contains("Par 10", screens.Q<Label>("result-stats").text);
+            yield return LoadMain();
+            Assert.AreEqual(1, Object.FindAnyObjectByType<ProjectLifetimeScope>().Container.Resolve<IProgressionService>().CurrentLevel);
+        }
+
+        [UnityTest]
+        public IEnumerator Daily_RestartAndLeave_PreserveJourney()
+        {
+            _keyboard = InputSystem.AddDevice<Keyboard>();
+            File.WriteAllText(Path.Combine(_directory, "save.json"),
+                "{'version':2,'progression':{'currentLevel':8},'settings':{'inputMode':'Keyboard'}}");
+            yield return LoadMain();
+            var screens = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+            var root = Object.FindAnyObjectByType<ProjectLifetimeScope>().Container;
+            Submit(screens, "daily");
+            yield return null;
+            var level = Object.FindAnyObjectByType<GameplayLifetimeScope>().Container.Resolve<LevelController>();
+            Assert.AreEqual(7, level.CurrentGrid.Width);
+            Assert.AreEqual(2, level.Mechanisms.Count);
+            Submit(screens, "pause");
+            yield return null;
+            Submit(screens, "restart");
+            yield return null;
+            Assert.AreEqual(1, root.Resolve<JourneyPlan>().Retries);
+            Submit(screens, "pause");
+            yield return null;
+            Submit(screens, "leave");
+            yield return null;
+            Assert.IsTrue(root.Resolve<IGameStateMachine>().IsInState<MainMenuState>());
+            Assert.AreEqual(8, root.Resolve<IProgressionService>().CurrentLevel);
         }
 
         private IEnumerator LoadMain()

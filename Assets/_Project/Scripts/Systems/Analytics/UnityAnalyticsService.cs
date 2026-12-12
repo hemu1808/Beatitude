@@ -95,6 +95,7 @@ namespace Beatitude.Systems.Analytics
                 ? new Dictionary<string, object>(parameters)
                 : new Dictionary<string, object>();
 
+            if (_recordedEvents.Count == 256) _recordedEvents.RemoveAt(0);
             _recordedEvents.Add(new RecordedAnalyticsEvent
             {
                 EventName = eventName,
@@ -110,13 +111,14 @@ namespace Beatitude.Systems.Analytics
                 return;
             }
 
+            if (_recordedErrors.Count == 32) _recordedErrors.RemoveAt(0);
             _recordedErrors.Add((exception, context ?? string.Empty));
         }
 
         /// <inheritdoc />
         public void SetUserProperty(string key, string value)
         {
-            if (_disposed || string.IsNullOrEmpty(key))
+            if (_disposed || !IsConsentGranted || string.IsNullOrEmpty(key))
             {
                 return;
             }

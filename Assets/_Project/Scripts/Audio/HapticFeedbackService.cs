@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 using Beatitude.Infrastructure.Events;
 using Beatitude.Systems.Settings;
 using MessagePipe;
@@ -96,8 +97,12 @@ namespace Beatitude.Audio
 #endif
         }
 
+        private float _lastImpact = -1f;
+
         private void OnWallCollision(WallCollisionEvent evt)
         {
+            if (evt.ImpactForce < 0.75f || Time.unscaledTime - _lastImpact < 0.25f) return;
+            _lastImpact = Time.unscaledTime;
             if (evt.ImpactForce >= 4.0f)
             {
                 Trigger(HapticIntensity.Heavy);

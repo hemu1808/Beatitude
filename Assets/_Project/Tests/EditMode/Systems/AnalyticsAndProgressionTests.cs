@@ -34,6 +34,20 @@ namespace Beatitude.Tests.EditMode.Systems
         }
 
         [Test]
+        public void LocalStatistics_OptInDoesNotControlJourneyProgress()
+        {
+            var save = new StubSaveService();
+            var progression = new ProgressionService(save);
+            progression.RecordLevelCompletion(0, 200f, 20f);
+            Assert.AreEqual(0, save.CurrentData.Analytics.TotalMazesCompleted);
+            Assert.AreEqual(1, progression.CurrentLevel);
+            save.CurrentData.Analytics.AnalyticsConsentGranted = true;
+            progression.RecordLevelCompletion(1, 300f, 15f);
+            Assert.AreEqual(1, save.CurrentData.Analytics.TotalMazesCompleted);
+            Assert.AreEqual(15f, save.CurrentData.Analytics.TotalPlayTimeSeconds);
+        }
+
+        [Test]
         public void BiomeProgressionTree_UnlocksBiomesAtExpectedLevels()
         {
             var tree = new BiomeProgressionTree();

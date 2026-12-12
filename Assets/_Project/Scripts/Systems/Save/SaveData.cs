@@ -37,7 +37,21 @@ namespace Beatitude.Systems.Save
     {
         internal bool HasRequiredSections() => Progression?.UnlockedBiomes != null && Progression.LevelBestScores != null &&
             Progression.LevelBestTimes != null && Settings != null && DailyChallenge != null && Analytics != null &&
-            Leaderboard != null && Leaderboard.All(entry => entry != null);
+            Progression.Difficulty >= 0.1f && Progression.Difficulty <= 1f &&
+            ValidLevel(Progression.CurrentLevel) && ValidLevel(Progression.HighestUnlockedLevel) &&
+            Progression.UnlockedBiomes.All(id => id >= 0 && id < 5) &&
+            Progression.LevelBestScores.All(pair => ValidLevel(pair.Key) && ValidValue(pair.Value)) &&
+            Progression.LevelBestTimes.All(pair => ValidLevel(pair.Key) && ValidValue(pair.Value)) &&
+            Unit(Settings.MasterVolume) && Unit(Settings.MusicVolume) && Unit(Settings.SfxVolume) &&
+            Settings.DeadZone >= 0f && Settings.DeadZone <= 0.3f && Unit(Settings.GyroSmoothing) &&
+            Settings.GyroSensitivity >= 0.3f && Settings.GyroSensitivity <= 2f &&
+            DailyChallenge.CurrentStreak >= 0 && DailyChallenge.BestStreak >= 0 &&
+            Leaderboard != null && Leaderboard.All(entry => entry != null && ValidLevel(entry.LevelIndex) &&
+                ValidValue(entry.Score) && ValidValue(entry.CompletionTimeSeconds));
+
+        private static bool ValidLevel(int level) => level >= 0 && level <= 1000000;
+        private static bool ValidValue(float value) => value >= 0f && !float.IsInfinity(value);
+        private static bool Unit(float value) => value >= 0f && value <= 1f;
 
         [JsonProperty("version")]
         public int Version { get; set; } = SaveDataVersion.Current;
@@ -64,6 +78,9 @@ namespace Beatitude.Systems.Save
     [JsonObject(MemberSerialization.OptIn)]
     public sealed class ProgressionSaveData
     {
+        [JsonProperty("difficulty")]
+        public float Difficulty { get; set; } = 0.35f;
+
         [JsonProperty("currentLevel")]
         public int CurrentLevel { get; set; }
 
@@ -106,6 +123,9 @@ namespace Beatitude.Systems.Save
 
         [JsonProperty("gyroSensitivity")]
         public float GyroSensitivity { get; set; } = 1.0f;
+
+        [JsonProperty("deadZone")]
+        public float DeadZone { get; set; } = 0.05f;
 
         [JsonProperty("gyroSmoothing")]
         public float GyroSmoothing { get; set; } = 0.35f;
@@ -165,6 +185,6 @@ namespace Beatitude.Systems.Save
         public int TotalCollectiblesFound { get; set; }
 
         [JsonProperty("analyticsConsentGranted")]
-        public bool AnalyticsConsentGranted { get; set; } = true;
+        public bool AnalyticsConsentGranted { get; set; }
     }
 }

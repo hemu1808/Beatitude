@@ -12,7 +12,7 @@ namespace Beatitude.Core.MazeGeneration.Seed
         /// </summary>
         public int GetDailySeed(DateTime utcDate)
         {
-            string dateString = utcDate.ToString("yyyy-MM-dd");
+            string dateString = utcDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
             return MazeSeedGenerator.FromString(dateString);
         }
 

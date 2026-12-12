@@ -3,6 +3,7 @@ using Beatitude.Core.Collectibles;
 using Beatitude.Core.MazeGeneration;
 using Beatitude.Core.Utilities;
 using Beatitude.Gameplay.Level;
+using Beatitude.Gameplay.Mechanisms;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 
@@ -18,7 +19,7 @@ namespace Beatitude.Gameplay.Rendering
     {
         [SerializeField] private float _cellSize = 1.0f;
         [SerializeField] private float _wallHeight = 0.33f;
-        [SerializeField] private float _wallThickness = 0.14f;
+        private const float _wallThickness = Beatitude.Gameplay.Player.PlayerPhysicsBody.WallThickness;
 
         private readonly Dictionary<MazeCell, CellVisualState> _cellStates = new Dictionary<MazeCell, CellVisualState>();
 
@@ -30,7 +31,68 @@ namespace Beatitude.Gameplay.Rendering
         private Mesh _wallMesh;
         private MeshFilter _floorMeshFilter;
         private MeshFilter _wallMeshFilter;
-        private MeshCollider _wallMeshCollider;
+        private readonly Dictionary<MazeCell, Color> _marks = new Dictionary<MazeCell, Color>();
+        private MovingWallMechanism _gate;
+        private MazeCell _gateA, _gateB;
+        private GameObject _door;
+        private Material _doorMaterial;
+
+        public void ResetFeatures()
+        {
+            _marks.Clear();
+            _gate = null;
+            if (_door != null) _door.SetActive(false);
+        }
+
+        public void Mark(MazeCell cell, Color color) => _marks[cell] = color;
+
+        public void SetGate(MazeCell a, MazeCell b, MovingWallMechanism gate)
+        {
+            _gate = gate;
+            _gateA = a;
+            _gateB = b;
+            Mark(a, new Color(1f, 0.69f, 0.21f));
+        }
+
+        private bool GateEdge(MazeCell cell, int dx, int dy)
+        {
+            if (_gate == null) return false;
+            var other = new MazeCell(cell.X + dx, cell.Y + dy);
+            return (cell == _gateA && other == _gateB) || (cell == _gateB && other == _gateA);
+        }
+
+        public void SetPearl(Vector3 position)
+        {
+            if (_sharedDefaultMaterial != null) _sharedDefaultMaterial.SetVector("_PearlPosition", position);
+        }
+
+        public void TickGate()
+        {
+            if (_gate == null || _door == null || !_door.activeSelf) return;
+            _door.transform.position = (GetWorldPosition(_gateA) + GetWorldPosition(_gateB)) * 0.5f
+                + Vector3.up * (_wallHeight * (0.5f - _gate.OpenProgress));
+            if (_gate.OpenProgress >= 1f) _door.SetActive(false);
+        }
+
+        private void ShowGate()
+        {
+            if (_gate == null) return;
+            if (_door == null)
+            {
+                _door = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                _door.name = "Sun gate";
+                _door.transform.SetParent(transform, false);
+                _door.GetComponent<Collider>().enabled = false;
+                _doorMaterial = new Material(_sharedDefaultMaterial);
+                _doorMaterial.SetColor("_Tint", new Color(1f, 0.66f, 0.21f));
+                _door.GetComponent<MeshRenderer>().sharedMaterial = _doorMaterial;
+            }
+            _door.SetActive(true);
+            _door.transform.localScale = _gateA.X == _gateB.X
+                ? new Vector3(_cellSize, _wallHeight, _wallThickness)
+                : new Vector3(_wallThickness, _wallHeight, _cellSize);
+            TickGate();
+        }
         private Material _sharedDefaultMaterial;
         private bool _disposed;
 
@@ -65,6 +127,7 @@ namespace Beatitude.Gameplay.Rendering
 
             EnsureMeshContainers();
             BuildProceduralMeshes(grid, _currentBiome.Palette);
+            ShowGate();
 
             return UniTask.CompletedTask;
         }
@@ -112,6 +175,7 @@ namespace Beatitude.Gameplay.Rendering
         /// <inheritdoc />
         public void Clear()
         {
+            if (_door != null) _door.SetActive(false);
             _cellStates.Clear();
             _currentGrid = null;
 
@@ -167,7 +231,7 @@ namespace Beatitude.Gameplay.Rendering
                 {
                     wallRenderer.sharedMaterial = _sharedDefaultMaterial;
                 }
-                _wallMeshCollider = wallGo.AddComponent<MeshCollider>();
+                // The player uses grid collision. Avoid cooking an unused mesh collider.
             }
         }
 
@@ -214,8 +278,21 @@ namespace Beatitude.Gameplay.Rendering
                     center + new Vector3(half, 0f, -half),
                     cellColor);
 
+                if (_marks.TryGetValue(cell, out Color mark))
+                {
+                    // Concentric inlaid diamonds remain readable without relying on hue alone.
+                    for (int ring = 0; ring < 3; ring++)
+                    {
+                        float r = 0.37f - ring * 0.095f;
+                        var origin = center + Vector3.up * (0.005f + ring * 0.003f);
+                        AddQuad(floorVerts, floorColors, floorUvs, floorTris,
+                            origin + Vector3.left * r, origin + Vector3.forward * r,
+                            origin + Vector3.right * r, origin + Vector3.back * r, ring == 1 ? palette.WallShadow : mark);
+                    }
+                }
+
                 // Deduplicate interior edges: emit North & East for all cells, plus South (y==0) & West (x==0) borders
-                if (!grid.IsConnected(cell, Direction.North))
+                if (!grid.IsConnected(cell, Direction.North) && !GateEdge(cell, 0, 1))
                 {
                     AddVolumetricWallBox(
                         wallVerts, wallColors, wallUvs, wallTris,
@@ -224,7 +301,7 @@ namespace Beatitude.Gameplay.Rendering
                         palette.WallColor, palette.WallShadow);
                 }
 
-                if (!grid.IsConnected(cell, Direction.East))
+                if (!grid.IsConnected(cell, Direction.East) && !GateEdge(cell, 1, 0))
                 {
                     AddVolumetricWallBox(
                         wallVerts, wallColors, wallUvs, wallTris,
@@ -301,10 +378,7 @@ namespace Beatitude.Gameplay.Rendering
             _wallMesh.RecalculateNormals();
             _wallMesh.RecalculateBounds();
             _wallMeshFilter.sharedMesh = _wallMesh;
-            if (_wallMeshCollider != null && wallVerts.Count > 0)
-            {
-                _wallMeshCollider.sharedMesh = _wallMesh;
-            }
+
         }
 
         private static void AddVolumetricWallBox(
@@ -422,6 +496,7 @@ namespace Beatitude.Gameplay.Rendering
             if (_disposed) return;
             _disposed = true;
             Clear();
+            Release(_doorMaterial);
             Release(_crystalMesh);
             Release(_sharedDefaultMaterial);
         }

@@ -101,8 +101,12 @@ namespace Beatitude.Systems.Progression
                 prog.LevelBestTimes[levelIndex] = timeSeconds;
             }
 
-            _saveService.CurrentData.Analytics.TotalMazesCompleted++;
-            _saveService.CurrentData.Analytics.TotalPlayTimeSeconds += Math.Max(0f, timeSeconds);
+            var stats = _saveService.CurrentData.Analytics;
+            if (stats.AnalyticsConsentGranted)
+            {
+                stats.TotalMazesCompleted++;
+                stats.TotalPlayTimeSeconds += Math.Max(0f, timeSeconds);
+            }
 
             _currentLevel = levelIndex + 1;
             prog.CurrentLevel = _currentLevel;

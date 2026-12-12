@@ -41,6 +41,7 @@ namespace Beatitude.Infrastructure.Bootstrapper
 
         private async void Start()
         {
+            if (Application.isMobilePlatform) Application.targetFrameRate = 60;
             await BootstrapAsync();
         }
 

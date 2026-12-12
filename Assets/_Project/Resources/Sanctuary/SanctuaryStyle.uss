@@ -1,18 +1,18 @@
 .shell { flex-grow: 1; color: #322c28; }
 .page { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
-.menu { background-color: #fcf1e0; }
+.menu { background-color: #fff7ea; }
 .cover { flex-grow: 1; flex-basis: 0; background-image: url("StoneSanctuary.png"); -unity-background-scale-mode: scale-and-crop; }
-.intro { padding: 22px 30px 24px 30px; width: 100%; align-self: center; max-width: 520px; }
+.intro { padding: 22px 28px 25px 28px; border-top-width: 3px; border-top-color: #c98e53; width: 100%; align-self: center; max-width: 520px; }
 .wide .menu { flex-direction: row; }
 .wide .intro { width: 44%; padding: 22px 34px; }
 .eyebrow { color: #835336; font-size: 13px; -unity-font-style: bold; letter-spacing: 2px; white-space: normal; }
-.wordmark, .heading { -unity-font-definition: url("Gloock-Regular.ttf"); color: #332d29; white-space: normal; }
-.wordmark { font-size: 61px; margin: 0 0 2px 0; }
+.wordmark, .heading { -unity-font-definition: url("Gloock-Regular.ttf"); color: #143e3e; white-space: normal; }
+.wordmark { font-size: 59px; margin: 0 0 2px 0; }
 .heading { font-size: 38px; margin-bottom: 9px; }
 .body, .stat { color: #4d4941; font-size: 18px; white-space: normal; }
-.primary, .secondary, .compact { min-height: 47px; margin: 8px 0 0 0; padding: 8px 18px; border-radius: 8px;
+.primary, .secondary, .compact { min-height: 51px; margin: 8px 0 0 0; padding: 8px 18px; border-radius: 25px;
     border-width: 1px; -unity-font-style: bold; font-size: 17px; -unity-text-align: middle-center; background-image: none; }
-.primary { margin-top: 18px; background-color: #235652; color: #fff9ea; border-color: #235652; }
+.primary { margin-top: 10px; background-color: #075551; color: #fff9ea; border-color: #235652; }
 .secondary, .compact { color: #334b46; background-color: #fcf1e0; border-color: #b6a68e; }
 .primary:hover, .primary:focus { background-color: #306c64; border-color: #c99247; }
 .secondary:hover, .secondary:focus, .compact:hover, .compact:focus { background-color: #eee0c8; border-color: #73502e; }
@@ -23,8 +23,8 @@
 .compact { margin: 0; }
 .stat { font-size: 16px; }
 .hint { align-self: center; -unity-text-align: middle-center; color: #38524b; font-size: 15px; white-space: normal; }
-.scrim { align-items: center; justify-content: center; background-color: rgba(40,38,32,0.58); padding: 14px; }
-.card { width: 100%; max-width: 375px; background-color: #fcf1e0; border-radius: 16px; padding: 26px; }
+.scrim { align-items: center; justify-content: center; background-color: rgba(12,36,40,0.67); padding: 14px; }
+.card { width: 100%; max-width: 375px; background-color: #fff7ea; border-radius: 22px; padding: 24px; border-width: 2px; border-color: #d6ad75; }
 .controls-card { max-height: 100%; }
 .controls-card .heading, .controls-actions { flex-shrink: 0; }
 .settings-scroll { min-height: 0; flex-shrink: 1; }
@@ -36,4 +36,22 @@
 .preference:focus { background-color: #eee0c8; }
 .wide .card { padding: 15px 24px; }
 .wide .controls-card .heading { font-size: 30px; margin-bottom: 5px; }
+.menu-actions, .journey { flex-direction: row; }
+.menu-actions .secondary { flex-grow: 1; flex-basis: 0; padding: 6px; font-size: 15px; }
+#daily, #restart { margin-right: 8px; }
+.journey { margin: 16px 0 5px 0; height: 4px; }
+.step { flex-grow: 1; margin: 0 3px; background-color: #e4d4ba; border-radius: 2px; }
+.step.passed { background-color: #286663; }
+.step.current { background-color: #b86a26; }
+.score { font-size: 25px; color: #17605c; -unity-font-style: bold; margin-bottom: 6px; }
+.plaque, .hint { border-width: 1px; border-color: #cca572; border-radius: 14px; }
+.preference .unity-base-slider__dragger { background-color: #17605c; border-radius: 9px; }
+.wide .intro { border-top-width: 0; padding: 12px 22px; justify-content: center; }
+.wide .wordmark { font-size: 49px; }
+.wide .card .heading { font-size: 30px; }
+.map-link { margin: -10px 0 -5px 0; padding: 0; min-height: 44px; background-image: none; background-color: transparent; border-width: 0; -unity-text-align: middle-left; }
+.map-link:hover, .map-link:focus { color: #075551; }
+.region { color: #534435; font-size: 16px; padding: 12px 6px; white-space: normal; border-bottom-width: 1px; border-bottom-color: #e3d1b5; }
+.region.here { color: #075551; background-color: #d9ede2; -unity-font-style: bold; }
+#close-map { flex-shrink: 0; }
 .hidden { display: none; }

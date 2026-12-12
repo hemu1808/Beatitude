@@ -18,14 +18,19 @@ Shader "Beatitude/Stone"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint;
                 half _Pearl;
+                float4 _PearlPosition;
             CBUFFER_END
-            struct Attributes { float4 pos : POSITION; half4 color : COLOR; float3 normal : NORMAL; };
-            struct Varyings { float4 pos : SV_POSITION; half3 color : TEXCOORD0; };
+            struct Attributes { float4 pos : POSITION; half4 color : COLOR; float3 normal : NORMAL; float2 uv : TEXCOORD0; };
+            struct Varyings { float4 pos : SV_POSITION; half3 color : TEXCOORD0; float3 world : TEXCOORD1; float2 uv : TEXCOORD2; half3 normal : TEXCOORD3; half3 local : TEXCOORD4; };
             Varyings Vert(Attributes input)
             {
                 Varyings output;
                 output.pos = TransformObjectToHClip(input.pos.xyz);
                 float3 normal = TransformObjectToWorldNormal(input.normal);
+                output.world = TransformObjectToWorld(input.pos.xyz);
+                output.uv = input.uv;
+                output.normal = normal;
+                output.local = input.normal;
                 float3 sun = normalize(float3(-0.5,0.9,-0.4));
                 half light = saturate(dot(normal, sun));
                 half3 color = lerp(input.color.rgb, half3(1,1,1), _Pearl);
@@ -33,12 +38,35 @@ Shader "Beatitude/Stone"
                     color = SRGBToLinear(color);
                 #endif
                 output.color = color * _Tint.rgb * lerp(0.68h, 1.07h, light);
-                float3 view = GetWorldSpaceNormalizeViewDir(TransformObjectToWorld(input.pos.xyz));
-                half sheen = pow(saturate(dot(normal, normalize(sun + view))), 16);
-                output.color += _Pearl * sheen * half3(0.7,0.8,0.85);
                 return output;
             }
-            half4 Frag(Varyings input) : SV_Target { return half4(input.color,1); }
+            half4 Frag(Varyings input) : SV_Target
+            {
+                if (_Pearl > 0.5h)
+                {
+                    half3 n = normalize(input.normal);
+                    float3 view = GetWorldSpaceNormalizeViewDir(input.world);
+                    half fresnel = pow(1.0h - saturate(dot(n, view)), 3.0h);
+                    half3 sun = normalize(half3(-0.5h, 0.9h, -0.4h));
+                    half highlight = pow(saturate(dot(n, normalize(sun + view))), 48.0h);
+                    half vein = 1.0h - smoothstep(0.01h, 0.055h, abs(input.local.y + 0.24h * sin(input.local.x * 4.0h)));
+                    half3 glass = lerp(input.color * 0.82h, half3(0.97h,0.8h,0.39h), vein * 0.65h);
+                    glass += half3(0.34h,0.58h,0.61h) * fresnel + highlight * 0.95h;
+                    return half4(glass, 1);
+                }
+
+                float2 edge = min(input.uv, 1.0 - input.uv);
+                half bevel = 1.0h - smoothstep(0.0, 0.035, min(edge.x,edge.y));
+                float3 p = input.world * 67.0;
+                float3 grain = frac(p * float3(0.1031,0.1030,0.0973));
+                grain += dot(grain, grain.yzx + 33.33);
+                half noise = frac((grain.x + grain.y) * grain.z) - 0.5h;
+                half3 stone = input.color * (1.0h + noise * 0.042h + bevel * 0.09h);
+                float2 offset = input.world.xz - _PearlPosition.xz - float2(0.06,0.04);
+                half shade = 1.0h - smoothstep(0.015, 0.15, dot(offset,offset));
+                stone *= 1.0h - 0.32h * shade * (1.0h - smoothstep(0.01,0.08,abs(input.world.y)));
+                return half4(stone,1);
+            }
             ENDHLSL
         }
     }
