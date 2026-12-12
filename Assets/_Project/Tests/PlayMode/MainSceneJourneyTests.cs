@@ -254,6 +254,111 @@ namespace Beatitude.Tests.PlayMode
             Assert.AreEqual(8, root.Resolve<IProgressionService>().CurrentLevel);
         }
 
+        [UnityTest]
+        public IEnumerator ChallengeCode_RejectsTyposThenReplaysWithoutAdvancingStory()
+        {
+            _keyboard = InputSystem.AddDevice<Keyboard>();
+            File.WriteAllText(Path.Combine(_directory, "save.json"),
+                "{'version':2,'progression':{'currentLevel':8},'settings':{'inputMode':'Keyboard'}}");
+            yield return LoadMain();
+            var screens = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+            var root = Object.FindAnyObjectByType<ProjectLifetimeScope>().Container;
+            Submit(screens, "challenges");
+            yield return null;
+            Assert.AreEqual(5, screens.Q("sample-mazes").childCount);
+            var code = screens.Q<TextField>("challenge-code");
+            code.value = "B1-0000-7T80-5H";
+            Assert.IsFalse(screens.Q<Button>("play-challenge").enabledSelf);
+            code.value = "B1-0000-7T80-5K";
+            Assert.AreEqual("Stone Sanctuary", screens.Q<Label>("preview-title").text);
+            Submit(screens, "play-challenge");
+            yield return null;
+            var level = Object.FindAnyObjectByType<GameplayLifetimeScope>().Container.Resolve<LevelController>();
+            Assert.AreEqual(5, level.CurrentGrid.Width);
+            Assert.AreEqual(2, level.Collectibles.TotalCount);
+            // Leave a measurable trace even on a fast headless player.
+            yield return new WaitForSeconds(0.4f);
+            level.OnPlayerEnteredCell(level.CurrentGrid.EndCell.GetOrElse(default));
+            yield return null;
+            Assert.IsTrue(root.Resolve<IGameStateMachine>().IsInState<LevelCompleteState>());
+            Assert.AreEqual(8, root.Resolve<IProgressionService>().CurrentLevel);
+            Submit(screens, "review-result");
+            yield return null;
+            Assert.IsFalse(screens.Q("review").ClassListContains("hidden"));
+            Submit(screens, "review-back");
+            Assert.IsTrue(root.Resolve<IGameStateMachine>().IsInState<LevelCompleteState>());
+            Submit(screens, "race-again");
+            yield return null;
+            var race = root.Resolve<JourneyPlan>().Race;
+            Assert.AreEqual("B1-0000-7T80-5K", race.Board.Code);
+            Assert.IsNotNull(race.Previous);
+            Assert.IsNotEmpty(race.Previous.Ghost);
+            yield return LoadMain();
+            screens = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+            Submit(screens, "challenges");
+            yield return null;
+            Assert.AreEqual(1, screens.Q("recent-mazes").childCount);
+            Submit(screens, "watch-run");
+            yield return null;
+            Assert.IsFalse(screens.Q("review").ClassListContains("hidden"));
+            screens.Q<Slider>("review-seek").value = .5f;
+            Assert.AreEqual("Play", screens.Q<Button>("review-toggle").text);
+            Submit(screens, "review-speed");
+            Assert.AreEqual("2×", screens.Q<Button>("review-speed").text);
+            Submit(screens, "review-back");
+            Assert.AreEqual("B1-0000-7T80-5K", screens.Q<TextField>("challenge-code").value);
+        }
+
+        [UnityTest]
+        public IEnumerator AtlasAndWeekly_OpenOfflineAndHintsExcludeRankedRuns()
+        {
+            _keyboard = InputSystem.AddDevice<Keyboard>();
+            File.WriteAllText(Path.Combine(_directory, "save.json"),
+                "{'version':2,'progression':{'currentLevel':0},'settings':{'inputMode':'Keyboard'}}");
+            yield return LoadMain();
+            var root = Object.FindAnyObjectByType<ProjectLifetimeScope>().Container;
+            var screens = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+            Submit(screens, "menu-controls");
+            screens.Q<Slider>("music").value = .45f;
+            screens.Q<Slider>("effects").value = .28f;
+            Submit(screens, "back");
+            yield return null;
+            Assert.AreEqual(.45f, root.Resolve<ISettingsService>().MusicVolume, .001f);
+            Assert.AreEqual(.28f, root.Resolve<ISettingsService>().SfxVolume, .001f);
+            Submit(screens, "chapter");
+            Submit(screens, "next-island");
+            Assert.AreEqual("Hanging Garden", screens.Q<Label>("island-title").text);
+            Assert.AreEqual(6, screens.Q("medals").childCount);
+#if !FMOD_LIVE
+            Submit(screens, "open-music");
+            Submit(screens, "beat-0");
+            Submit(screens, "beat-3");
+            Assert.AreEqual("10010000", root.Resolve<JourneyPlan>().Mastery.Melody(1));
+            Submit(screens, "undo-music");
+            Assert.IsNull(root.Resolve<JourneyPlan>().Mastery.Melody(1));
+            Submit(screens, "beat-1");
+#endif
+            Submit(screens, "close-map");
+            yield return null;
+            Submit(screens, "challenges");
+            Submit(screens, "open-online");
+            Assert.IsFalse(screens.Q<Button>("post-week").enabledSelf);
+            Submit(screens, "weekly-play");
+            yield return null;
+            var race = root.Resolve<JourneyPlan>().Race;
+            Assert.AreEqual(Beatitude.Core.MazeGeneration.WeeklyMaze.For(DateTime.UtcNow).Code, race.Board.Code);
+            Submit(screens, "path");
+            yield return null;
+            yield return null;
+            Assert.IsTrue(race.Assisted);
+            var level = Object.FindAnyObjectByType<GameplayLifetimeScope>().Container.Resolve<LevelController>();
+            level.OnPlayerEnteredCell(level.CurrentGrid.EndCell.GetOrElse(default));
+            yield return null;
+            Assert.IsNull(race.Finished);
+            Assert.AreEqual(0, root.Resolve<IProgressionService>().CurrentLevel);
+            StringAssert.Contains("Unranked", screens.Q<Label>("personal-best").text);
+        }
+
         private IEnumerator LoadMain()
         {
             using (LifetimeScope.Enqueue(builder =>

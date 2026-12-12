@@ -1,4 +1,5 @@
 using System;
+using Beatitude.Core.MazeGeneration;
 
 namespace Beatitude.Gameplay.Level
 {
@@ -9,6 +10,15 @@ namespace Beatitude.Gameplay.Level
     public sealed class LevelData
     {
         public bool IsDaily { get; set; }
+        public bool IsChallenge { get; set; }
+        public bool AdvancesJourney => !IsDaily && !IsChallenge;
+
+        public static LevelData FromChallenge(MazeChallenge maze) => new LevelData
+        {
+            IsChallenge = true, Seed = maze.Seed, Biome = (BiomeType)maze.Biome,
+            Width = maze.Size, Height = maze.Size, CollectibleCount = maze.Crystals, RouteTiming = true
+        };
+
         public bool RouteTiming { get; set; }
         public int LevelIndex { get; set; }
         public int Width { get; set; } = 8;

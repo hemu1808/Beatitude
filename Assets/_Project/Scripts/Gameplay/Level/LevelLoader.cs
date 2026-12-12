@@ -26,6 +26,21 @@ namespace Beatitude.Gameplay.Level
             };
         }
 
+        /// <summary>Shared by the live Garden and replay view. Keep B1 placement deterministic.</summary>
+        public static (MazeCell plate, MazeCell wall)? GardenGate(MazeGrid grid,
+            System.Collections.Generic.IReadOnlyList<MazeCell> path)
+        {
+            if (path == null || path.Count < 6) return null;
+            for (int i = 2; i < path.Count - 1; i++)
+            foreach (var edge in grid.GetAllNeighbors(path[i]))
+            {
+                if (grid.IsConnected(path[i], edge.neighbor) || edge.neighbor == path[0] ||
+                    edge.neighbor == path[path.Count - 1]) continue;
+                return (path[i], edge.neighbor);
+            }
+            return null;
+        }
+
         /// <summary>
         /// Generates a validated <see cref="MazeGrid"/> from <paramref name="levelData"/>.
         /// </summary>

@@ -6,6 +6,26 @@ See the [playtest guide](Documentation/PLAYTEST.md) for the five chapters, UTC d
 
 Gyroscope tilt-to-roll maze game for iOS/Android (Unity 6000.6, URP, VContainer, MessagePipe, UniTask).
 
+## Offline challenges
+
+Open **Challenges** to generate a board or paste a code. Try **B1-1GH1-Y9BD-3Z** for an 8×8 Obsidian Void maze. Choose **Copy** on the challenge card, pause screen or results screen to share the layout. The clipboard contains only the code.
+
+Use **Race your time** after a clear to replay the same board with a white and violet ring following your fastest run. Use **Controls → Show best run** to hide it. **Reduce motion** also hides the ring. Playing by code or racing again leaves campaign progress, adaptive difficulty and daily streaks unchanged.
+
+Choose **Watch replay** on results or on a recorded challenge. Drag the timeline to seek or switch between 0.5×, 1× and 2×. When two recordings are available, the teal pearl shows your last run and the plum ring shows the rival or previous best. The most recent ten boards keep their best runs across launches. Comparisons use the current session.
+
+## Journey and sound
+
+Open the chapter name to turn the island map. Choose a recorded board to replay, check six mastery goals, or cycle through unlocked pearls and trails. In play, **Hint** shows the next four steps for five seconds. It marks the attempt as assisted, which keeps it out of ghost records and online standings.
+
+Choose **Compose a melody** on any island and tap the eight pads to cycle through five pentatonic notes and rests. Your melody alternates with the island's original theme in play. **Undo edits** restores the pattern you opened, **Original score** clears it, and **Back** saves changes.
+
+Open **Controls** to adjust the master, music and effects mix. To hear a one-minute [preview of all five soundscapes](Documentation/AudioDesign.md), run `dotnet run --project Tools/ScorePreview/ScorePreview.csproj -c Release` with .NET 8. The generated file is `artifacts/Beatitude.wav`.
+
+## Weekly race and optional online play
+
+Choose **Challenges → Weekly race & online** for the weekly maze. It changes at midnight UTC on Monday and can be played offline. The optional [Node service](Server/README.md) adds shared top-50 boards, rival ghost races and manual cross-device backup and restore. To test on the same machine with Node 22 or later, run `node Server/server.mjs`. Nothing is uploaded automatically.
+
 ## First-time setup
 
 1. Install **Unity 6000.6.10f1** via Unity Hub with the **Android Build Support** and **iOS Build Support** modules.

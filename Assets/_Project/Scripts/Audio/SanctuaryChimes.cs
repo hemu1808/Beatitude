@@ -1,4 +1,5 @@
-using System.Collections.Generic;
+using Beatitude.Core.Sound;
+using Beatitude.Systems.Save;
 using UnityEngine;
 
 namespace Beatitude.Audio
@@ -6,66 +7,122 @@ namespace Beatitude.Audio
     [RequireComponent(typeof(AudioSource))]
     public sealed class SanctuaryChimes : MonoBehaviour
     {
-        private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
+        private volatile SanctuaryScore _score;
         private AudioSource _source;
-        private static readonly float[] RootNotes = { 1f, 1.12246f, 1.33484f, 0.74915f, 1.49831f };
-        public void SetBiome(int biome) => _source.pitch = RootNotes[Mathf.Clamp(biome, 0, RootNotes.Length - 1)];
-        private float _lastImpact = -1f;
+        private AudioClip _carrier;
+        private Mastery _music;
+        private int _biome, _preview = -1;
+        public int CurrentStep => _score?.CurrentStep ?? -1;
+
+        public void LoadMusic(Mastery music)
+        {
+            _music = music;
+            Listen(-1);
+        }
+
+        public void Listen(int world, int audition = 0)
+        {
+            _preview = world;
+            if (_score == null) return;
+            int active = _preview < 0 ? _biome : _preview;
+            _score.Biome = active;
+            _score.SetMelody(_music?.Melody(active), _preview >= 0);
+            _score.Audition(audition);
+        }
 
         private void Awake()
         {
+#if !FMOD_LIVE
             _source = GetComponent<AudioSource>();
             _source.playOnAwake = false;
-            _clips[AudioEvents.World_PortalEnter] = Bell("Passage", 659.25f, 0.85f);
-            _clips[AudioEvents.World_WallHit] = Bell("Stone", 196f, 0.12f);
-            _clips[AudioEvents.Collect_Orb] = Bell("Crystal", 784f, 0.5f);
-            _clips[AudioEvents.Level_Start] = Bell("Arrival", 392f, 0.6f);
-            _clips[AudioEvents.Level_Complete] = Bell("Sanctuary", 523.25f, 1.25f);
+            _source.spatialBlend = 0;
+            _source.loop = true;
+            _source.priority = 0;
+            AudioSettings.OnAudioConfigurationChanged += Configure;
+            Configure(false);
+#endif
         }
 
-        public void PlayCue(string cue, float volume)
+        private void Configure(bool deviceChanged)
         {
-            if (volume <= 0f || !_clips.TryGetValue(cue, out AudioClip clip)) return;
-            if (cue == AudioEvents.World_WallHit)
+            int rate = AudioSettings.outputSampleRate;
+            if (rate < 8000) return;
+            var old = _score;
+            var next = new SanctuaryScore(rate);
+            if (old != null)
             {
-                if (Time.unscaledTime - _lastImpact < 0.15f) return;
-                _lastImpact = Time.unscaledTime;
+                next.Biome = old.Biome;
+                next.Master = old.Master;
+                next.Music = old.Music;
+                next.Effects = old.Effects;
+                next.Presence = old.Presence;
+                next.Speed = old.Speed;
+                next.Progress = old.Progress;
+                next.Tension = old.Tension;
             }
-            _source.PlayOneShot(clip, 0.36f * volume);
+            _source.Stop();
+            if (_carrier != null) Destroy(_carrier);
+            _score = next;
+            Listen(_preview);
+            _carrier = AudioClip.Create("Sanctuary stream", rate, 2, rate, false);
+            _source.clip = _carrier;
+            _source.Play();
         }
 
-        public void Stop() => _source.Stop();
+        private void OnAudioFilterRead(float[] data, int channels) => _score?.Render(data, channels);
 
-        private static AudioClip Bell(string name, float pitch, float seconds)
+        public void Mix(float master, float music, float effects)
         {
-            const int rate = 22050;
-            var samples = new float[Mathf.CeilToInt(seconds * rate)];
-            for (int i = 0; i < samples.Length; i++)
+            if (_score == null) return;
+            _score.Master = master;
+            _score.Music = music;
+            _score.Effects = effects;
+        }
+
+        public void Parameter(string name, float value)
+        {
+            if (_score == null) return;
+            switch (name)
             {
-                float t = (float)i / rate;
-                float phase = 2f * Mathf.PI * pitch * t;
-                float envelope = Mathf.Min(t / 0.009f, 1f) * Mathf.Exp(-7f * t / seconds);
-                samples[i] = envelope * (0.72f * Mathf.Sin(phase) + 0.24f * Mathf.Sin(phase * 2.01f));
+                case AudioEvents.Param_Biome:
+                    _biome = (int)value;
+                    Listen(-1);
+                    break;
+                case AudioEvents.Param_Tension: _score.Tension = value; break;
+                case AudioEvents.Param_Speed: _score.Speed = value; break;
+                case AudioEvents.Param_Progress: _score.Progress = value; break;
+                case "AmbienceIntensity": _score.Presence = value; break;
             }
-            if (name == "Sanctuary")
+        }
+
+        public void PlayCue(string cue, float pan, float strength)
+        {
+            if (_score == null) return;
+            switch (cue)
             {
-                // A rising major triad, struck in sequence and allowed to overlap.
-                for (int voice = 1; voice <= 2; voice++)
-                for (int i = rate * voice / 8; i < samples.Length; i++)
-                {
-                    float t = (float)i / rate - voice * 0.125f;
-                    float hz = pitch * (voice == 1 ? 1.25f : 1.5f);
-                    samples[i] += 0.29f * Mathf.Min(t * 100f, 1f) * Mathf.Exp(-6f * t) * Mathf.Sin(2f * Mathf.PI * hz * t);
-                }
+                case AudioEvents.UI_MenuOpen:
+                case AudioEvents.UI_ButtonTap: _score.Play(Strike.Touch); break;
+                case AudioEvents.UI_Transition:
+                case AudioEvents.World_PortalEnter: _score.Play(Strike.Passage); break;
+                case AudioEvents.World_WallHit: _score.Play(Strike.Stone, pan, strength); break;
+                case AudioEvents.Collect_Key:
+                case AudioEvents.World_ConveyorHum: _score.Play(Strike.Turn); break;
+                case AudioEvents.Collect_Orb: _score.Play(Strike.Gem, pan); break;
+                case AudioEvents.Level_Start: _score.Play(Strike.Arrive); break;
+                case AudioEvents.Level_Complete: _score.Play(Strike.Resolve); break;
             }
-            var clip = AudioClip.Create(name, samples.Length, 1, rate, false);
-            clip.SetData(samples, 0);
-            return clip;
+        }
+
+        public void Stop()
+        {
+            AudioSettings.OnAudioConfigurationChanged -= Configure;
+            if (_source != null) _source.Stop();
         }
 
         private void OnDestroy()
         {
-            foreach (var clip in _clips.Values) Destroy(clip);
+            Stop();
+            if (_carrier != null) Destroy(_carrier);
         }
     }
 }

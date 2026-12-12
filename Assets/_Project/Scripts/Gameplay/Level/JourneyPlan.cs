@@ -1,11 +1,12 @@
 using System;
 using Beatitude.Core.Difficulty;
+using Beatitude.Core.MazeGeneration;
 using Beatitude.Core.MazeGeneration.Seed;
 using Beatitude.Systems.Save;
 
 namespace Beatitude.Gameplay.Level
 {
-    /// <summary>One selection shared by menu and gameplay. Daily runs never advance the journey.</summary>
+    /// <summary>Only campaign runs update adaptive difficulty and journey progress.</summary>
     public sealed class JourneyPlan
     {
         private static readonly int[] Sizes = { 5, 5, 6, 7, 8 };
@@ -14,7 +15,20 @@ namespace Beatitude.Gameplay.Level
         private readonly DailySeedProvider _daily = new DailySeedProvider();
         private DateTime _date;
 
-        public JourneyPlan(ISaveService save) => _save = save;
+        public JourneyPlan(ISaveService save)
+        {
+            _save = save;
+            Race = new MazeRace(save);
+        }
+
+        public Mastery Mastery => _save.CurrentData.Mastery;
+        public bool ReducedMotion => _save.CurrentData.Settings.ReducedMotion;
+        public int Awards { get; set; }
+        public bool HintRequested { get; set; }
+        public void RequestHint() => HintRequested = true;
+        public MazeRace Race { get; }
+        public MazeChallenge Challenge { get; private set; }
+        public bool Campaign => !Daily && Challenge == null;
         public bool Daily { get; private set; }
         public int Retries { get; private set; }
         public void Restart() => Retries++;
@@ -24,14 +38,26 @@ namespace Beatitude.Gameplay.Level
 
         public void Select(bool daily, DateTime utc)
         {
+            Race.Rival = null;
+            Challenge = null;
             Daily = daily;
             Retries = 0;
             _date = utc.Date;
             StartError = null;
         }
 
+        public void SelectChallenge(MazeChallenge maze, MazeBest rival = null)
+        {
+            Select(false, default);
+            Race.Rival = rival;
+            Challenge = maze ?? throw new ArgumentNullException(nameof(maze));
+        }
+
         public LevelData Create(int index, DifficultySettings settings)
         {
+            HintRequested = false;
+            Awards = 0;
+            if (Challenge != null) return LevelData.FromChallenge(Challenge);
             if (Daily)
                 return new LevelData { IsDaily = true, Width = 7, Height = 7, Seed = _daily.GetDailySeed(_date),
                     Biome = BiomeType.Garden, CollectibleCount = 3, RouteTiming = true };
@@ -53,7 +79,8 @@ namespace Beatitude.Gameplay.Level
         public void Complete(int seed, float difficulty)
         {
             Retries = 0;
-            if (!Daily)
+            if (Challenge != null) return;
+            if (Campaign)
             {
                 _save.CurrentData.Progression.Difficulty = difficulty;
                 return;

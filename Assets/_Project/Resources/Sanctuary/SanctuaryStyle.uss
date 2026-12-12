@@ -54,4 +54,80 @@
 .region { color: #534435; font-size: 16px; padding: 12px 6px; white-space: normal; border-bottom-width: 1px; border-bottom-color: #e3d1b5; }
 .region.here { color: #075551; background-color: #d9ede2; -unity-font-style: bold; }
 #close-map { flex-shrink: 0; }
+#challenges-page { background-color: #103f3e; }
+#challenges-page .card { max-width: 415px; }
+.wide #challenges-page .card { max-width: 530px; padding-top: 12px; padding-bottom: 12px; }
+.wide #maze-preview { width: 69px; height: 69px; }
+.wide .maze-ticket { padding: 6px 12px; margin-top: 2px; }
+.wide .code-row { margin-top: 4px; }
+.wide #challenges-page .secondary { min-height: 44px; }
+#challenges, #cycle-size, #cycle-biome, #race-again { margin-right: 7px; }
+#challenges, #daily, #menu-controls { font-size: 14px; padding: 4px; }
+#challenges { flex-grow: 1.35; }
+#restart, #leave, #race-again, #home { padding: 4px; }
+.code-row, .maze-ticket { flex-direction: row; margin-top: 10px; align-items: center; }
+#challenge-code { flex-grow: 1; flex-shrink: 1; min-width: 0; margin: 0 8px 0 0; font-size: 17px; }
+#challenge-code .unity-text-field__input { min-height: 48px; border-radius: 10px; padding: 6px 9px; background-color: #ffffff; color: #123c39; border-color: #c5ac8b; -unity-text-align: middle-left; }
+#challenge-code:focus .unity-text-field__input { border-color: #237064; }
+#copy-challenge { min-height: 48px; padding: 6px 13px; font-size: 15px; }
+.small-note { font-size: 14px; color: #526159; white-space: normal; margin: 4px 0; }
+#code-message.invalid { color: #9c3519; }
+.maze-ticket { background-color: #e6eee3; padding: 12px; border-radius: 12px; }
+#maze-preview { width: 108px; height: 108px; flex-shrink: 0; }
+.ticket-details { flex-grow: 1; flex-shrink: 1; margin-left: 14px; }
+.ticket-title { color: #143e3e; -unity-font-definition: url("Gloock-Regular.ttf"); font-size: 20px; white-space: normal; }
+#recent-title, #sample-title { margin: 22px 0 5px 0; }
+.recent-run, .code-button { background-image: none; background-color: transparent; min-height: 45px; border-width: 0; border-bottom-width: 1px; border-bottom-color: #dac6a9; font-size: 15px; color: #12534f; -unity-text-align: middle-left; padding: 6px 3px; white-space: normal; }
+.code-button { -unity-text-align: middle-center; -unity-font-style: bold; }
+.recent-run:focus, .recent-run:hover, .code-button:focus, .code-button:hover { background-color: #e6eee3; }
+.record { color: #16625a; -unity-font-style: bold; white-space: normal; font-size: 16px; margin-top: 9px; }
+#continue, #result .menu-actions, #save-status { flex-shrink: 0; }
+#pace { margin-bottom: 0; }
+.wide #result .heading { margin-bottom: 3px; }
+#map .card { max-width: 430px; }
+#islands { height: 194px; margin-top: 4px; border-radius: 18px; background-color: #103f45; overflow: hidden; flex-shrink: 0; }
+.centered { -unity-text-align: middle-center; }
+#island-title { flex-grow: 1; flex-shrink: 1; }
+#island-mazes .secondary { margin: 2px; padding: 3px; min-height: 44px; }
+#skin { margin-right: 5px; }
+#trail, #skin { font-size: 14px; white-space: normal; }
+#medals { margin: 12px 0; }
+.wide #islands { height: 150px; }
+.wide #map .card { max-width: 510px; }
+#online .primary, #online .secondary { white-space: normal; }
+#open-online { margin-bottom: 12px; }
+.hud-buttons { flex-direction: row; }
+.hud-buttons .compact { padding: 5px 12px; margin-left: 5px; min-height: 46px; font-size: 15px; }
+.hud-row .plaque { flex-shrink: 1; }
+#online .card { max-width: 440px; }
+#online-back, #online-status { flex-shrink: 0; }
+#weekly-list, #new-key { margin-right: 6px; }
+.server-field { margin: 4px 1px; }
+.server-field .unity-text-field__input { min-height: 46px; font-size: 15px; color: #143e3e; background-color: #ffffff; border-color: #c5ac8b; padding: 8px; border-radius: 9px; }
+.section-title { margin-top: 19px; margin-bottom: 5px; }
+#online-status { color: #075551; -unity-font-style: bold; }
+#music-box { padding: 12px 10px; background-color: #e9eee0; border-radius: 14px; margin: 7px 0; }
+#beats { flex-direction: row; flex-wrap: wrap; }
+.note-pad { min-height: 48px; flex-basis: 22%; flex-grow: 1; background-image: none; border-radius: 10px;
+    margin: 3px; padding: 2px; border-width: 2px; border-color: #c4cdbd; color: #45665f; background-color: #fcf7e8;
+    -unity-font-style: bold; font-size: 14px; -unity-text-align: middle-center; }
+.note-pad.sounding { background-color: #165754; color: #fffae7; border-color: #12534f; }
+.note-pad.now { background-color: #fac776; color: #143e3e; border-color: #dfac61; }
+.note-pad:hover, .note-pad:focus { border-color: #b15d25; }
+#undo-music { margin-right: 6px; }
+#music-box .secondary { font-size: 14px; white-space: normal; }
+#review { background-color: #103f3e; }
+#review .card { width: 100%; height: 100%; max-height: 735px; max-width: 438px; padding: 18px; }
+#review-canvas { flex-grow: 1; flex-basis: 0; min-height: 0; background-color: #e5eee3; border-radius: 13px; margin-bottom: 16px; }
+#review-tools { flex-shrink: 0; }
+#review-main, #review-other { padding: 4px 9px; border-left-width: 5px; -unity-font-style: bold; }
+#review-main { border-left-color: #04766b; color: #075551; }
+#review-other { border-left-color: #9e3d7d; color: #87366b; }
+#review-time { margin-top: 6px; }
+#review-seek { min-height: 44px; margin: 0 6px; }
+#review-seek .unity-base-slider__dragger { background-color: #17605c; border-radius: 9px; }
+#review-toggle { margin-right: 7px; }
+.wide #review .card { flex-direction: row; max-width: 795px; max-height: 440px; }
+.wide #review-canvas { margin: 0 18px 0 0; }
+.wide #review-tools { width: 43%; justify-content: center; }
 .hidden { display: none; }

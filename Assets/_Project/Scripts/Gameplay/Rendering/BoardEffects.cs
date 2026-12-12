@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+using Beatitude.Core.MazeGeneration;
+using Beatitude.Gameplay.Mechanisms;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace Beatitude.Gameplay.Rendering
+{
+    // A single dynamic mesh for the moving inlays, pearl wake and weather.
+    internal sealed class BoardEffects : IDisposable
+    {
+        private readonly Mesh _mesh;
+        private readonly GameObject _root;
+        private readonly Material _material;
+        private readonly List<Vector3> _points = new List<Vector3>(320);
+        private readonly List<Color> _colors = new List<Color>(320);
+        private readonly List<int> _indices = new List<int>(480);
+        private readonly Vector3[] _tail = new Vector3[12];
+        private readonly float[] _times = new float[12];
+        private int _head, _size, _world;
+        private float _offset;
+        private Color _sky, _previous;
+        private UnityEngine.Camera _lens;
+        private IReadOnlyList<MazeCell> _route;
+
+        public BoardEffects(Transform parent, Material material)
+        {
+            _material = material;
+            _root = new GameObject("Wind and light");
+            _root.transform.SetParent(parent, false);
+            _mesh = new Mesh { name = "Sanctuary inlays" };
+            _mesh.MarkDynamic();
+            _root.AddComponent<MeshFilter>().sharedMesh = _mesh;
+            _root.AddComponent<MeshRenderer>().sharedMaterial = _material;
+        }
+
+        public void Begin(int size, int world, Color sky, int seed, UnityEngine.Camera lens)
+        {
+            _lens = lens;
+            _previous = lens != null ? lens.backgroundColor : sky;
+            _sky = sky;
+            _size = size;
+            _world = world;
+            _offset = (seed & 255) / 256f;
+            for (int i = 0; i < _tail.Length; i++) _times[i] = -10;
+            _head = 0;
+            _route = null;
+        }
+
+        public void Hint(IReadOnlyList<MazeCell> path) => _route = path;
+
+        public void Step(float time, Vector3 pearl, RotatingPlatformMechanism wind, bool still,
+            int trail, bool hint)
+        {
+            _points.Clear();
+            _colors.Clear();
+            _indices.Clear();
+            Atmosphere(still ? 0 : time, still);
+            if (!still && trail > 0) Wake(time, _root.transform.InverseTransformPoint(pearl), trail);
+            else for (int i = 0; i < _times.Length; i++) _times[i] = -10;
+            if (wind != null)
+            {
+                var pivot = Center(wind.Pivot);
+                float angle = still ? (int)wind.CurrentOrientation * 90 : wind.CurrentAngleDegrees;
+                var dir = Quaternion.Euler(0, angle, 0) * Vector3.forward;
+                var side = Vector3.Cross(Vector3.up, dir);
+                Diamond(pivot, dir * .42f, side * .36f, new Color(.045f,.42f,.48f));
+                pivot.y += .006f;
+                Diamond(pivot + dir * .045f, dir * .24f, side * .074f, Color.white);
+                Diamond(pivot + dir * .135f + Vector3.up * .004f, dir * .137f, side * .153f, new Color(1,.8f,.29f));
+            }
+            if (hint && _route != null)
+            {
+                for (int i = 1; i < Math.Min(5, _route.Count); i++)
+                {
+                    var p = Center(_route[i]);
+                    var d = (p - Center(_route[i - 1])) * .5f;
+                    Jewel(p - d, .096f);
+                    Jewel(p, .13f - .012f * i);
+                }
+            }
+
+            _mesh.Clear();
+            if (_points.Count == 0) return;
+            _mesh.SetVertices(_points);
+            _mesh.SetColors(_colors);
+            _mesh.SetTriangles(_indices, 0);
+            _mesh.RecalculateNormals();
+        }
+
+        private static Vector3 Center(MazeCell cell) => new Vector3(cell.X, .042f, cell.Y);
+
+        private void Jewel(Vector3 p, float size)
+        {
+            p.y = .064f;
+            Diamond(p, Vector3.forward * size, Vector3.right * size, new Color(.15f,.12f,.21f));
+            Diamond(p + Vector3.up * .007f, Vector3.forward * (size * .72f), Vector3.right * (size * .72f),
+                new Color(1,.78f,.17f));
+        }
+
+        private void Wake(float time, Vector3 position, int trail)
+        {
+            if ((position - _tail[_head]).sqrMagnitude > 1)
+                for (int i = 0; i < _times.Length; i++) _times[i] = -10;
+            if (time - _times[_head] > .039f && (position - _tail[_head]).sqrMagnitude > .003f)
+            {
+                _head = (_head + 1) % _tail.Length;
+                _tail[_head] = position;
+                _times[_head] = time;
+            }
+            for (int i = 0; i < _tail.Length; i++)
+            {
+                float life = 1 - (time - _times[i]) * 2;
+                if (life <= 0) continue;
+                var p = _tail[i];
+                p.y = .06f + (1 - life) * (trail == 2 ? .24f : .04f);
+                var color = trail == 1 ? new Color(.69f,.91f,1) : trail == 2 ? new Color(1,.74f,.25f)
+                    : Color.Lerp(new Color(.81f,.46f,1), new Color(.15f,.98f,.8f), life);
+                Diamond(p, Vector3.forward * (.09f * life), Vector3.right * (.09f * life), color);
+            }
+        }
+
+        private void Atmosphere(float t, bool still)
+        {
+            float night = .5f - .5f * Mathf.Cos(6.283185f * (t / 120 + _offset));
+            float weather = .5f + .5f * Mathf.Sin(.17f * t + _world);
+            var day = Color.Lerp(_sky, new Color(.97f,.69f,.5f), .18f * weather);
+            var sky = Color.Lerp(day, new Color(.073f,.105f,.212f), .76f * night);
+            if (_lens != null) _lens.backgroundColor = still ? sky : Color.Lerp(_previous, sky, Mathf.SmoothStep(0,1,t / 1.6f));
+            _material.SetColor("_Tint", Color.Lerp(Color.white, new Color(.69f,.76f,.98f), night));
+            if (still) return;
+            bool rain = _world == 1 && weather > .46f;
+            float span = _size * 1.85f;
+            int count = Mathf.RoundToInt(18 + weather * 26);
+            for (int i = 0; i < count; i++)
+            {
+                float x = Mathf.Repeat(.618034f * i + .014f * t + _offset, 1);
+                float z = Mathf.Repeat(.414214f * i + .009f * t, 1);
+                float y = Mathf.Repeat(.27639f * i - t * (rain ? .84f : .085f), 1);
+                var pos = new Vector3((x - .5f) * span, .12f + y * 2.6f, (z - .5f) * span);
+                pos += new Vector3(_size - 1,0,_size - 1) * .5f;
+                // Leave the playable surface clear.
+                if (pos.x >= -.6f && pos.z >= -.6f && pos.x < _size - .4f && pos.z < _size - .4f) continue;
+                var color = Color.Lerp(new Color(.98f,.75f,.46f), new Color(.79f,.94f,1), rain ? 1 : night);
+                float radius = (.018f + .024f * weather) * Mathf.Sin(y * Mathf.PI);
+                Diamond(pos, rain ? Vector3.up * .13f + Vector3.forward * .045f : Vector3.forward * radius,
+                    Vector3.right * (rain ? .01f : radius), color);
+            }
+        }
+
+        private void Diamond(Vector3 p, Vector3 north, Vector3 east, Color color)
+        {
+            int n = _points.Count;
+            _points.Add(p + north);
+            _points.Add(p + east);
+            _points.Add(p - north);
+            _points.Add(p - east);
+            for (int i = 0; i < 4; i++) _colors.Add(color);
+            _indices.Add(n); _indices.Add(n + 1); _indices.Add(n + 2);
+            _indices.Add(n); _indices.Add(n + 2); _indices.Add(n + 3);
+        }
+
+        public void Clear()
+        {
+            if (_mesh != null) _mesh.Clear();
+            if (_material != null) _material.SetColor("_Tint", Color.white);
+            _route = null;
+        }
+
+        public void Dispose()
+        {
+            if (Application.isPlaying) { Object.Destroy(_mesh); Object.Destroy(_root); }
+            else { Object.DestroyImmediate(_mesh); Object.DestroyImmediate(_root); }
+        }
+    }
+}

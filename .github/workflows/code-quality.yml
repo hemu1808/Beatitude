@@ -64,3 +64,14 @@ jobs:
 
       - name: Build core and run engine-independent tests
         run: dotnet test .github/build/tests/Beatitude.Core.Tests.csproj -c Release -p:TreatWarningsAsErrors=true
+
+      - name: Render the five-biome score
+        run: dotnet run --project Tools/ScorePreview/ScorePreview.csproj -c Release
+
+      - name: Set up Node for race service checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Test rankings, weekly rollover and cloud saves on loopback
+        run: node --test Server/server.test.mjs

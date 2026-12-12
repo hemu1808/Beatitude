@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Beatitude.Core.Utilities;
+using Beatitude.Core.MazeGeneration;
 using Newtonsoft.Json.Linq;
 
 namespace Beatitude.Systems.Save
@@ -94,12 +95,35 @@ namespace Beatitude.Systems.Save
                 if (progression?.GetValue("currentLevel", StringComparison.OrdinalIgnoreCase)?.Type != JTokenType.Integer)
                     return Result<SaveData, SaveError>.Fail(SaveError.InvalidData);
 
+                // Optional replay data must never prevent recovery of the player's journey.
+                var mastery = jObject.Property("mastery", StringComparison.OrdinalIgnoreCase);
+                var awards = Mastery.Read(mastery?.Value as JObject);
+                mastery?.Remove();
+                var records = jObject.Property("personalBests", StringComparison.OrdinalIgnoreCase);
+                var entries = records?.Value as JArray;
+                records?.Remove();
                 var saveData = jObject.ToObject<SaveData>();
                 if (saveData == null || !saveData.HasRequiredSections())
                 {
                     return Result<SaveData, SaveError>.Fail(SaveError.InvalidData);
                 }
 
+                saveData.Mastery = awards;
+                if (entries != null)
+                {
+                    var seen = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var entry in entries.OfType<JObject>().Take(MazeBest.Capacity))
+                    {
+                        if (!MazeChallenge.TryParse((entry["code"] as JValue)?.Value as string, out var maze)) continue;
+                        if (!float.TryParse(entry["seconds"]?.ToString(Newtonsoft.Json.Formatting.None),
+                                System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float seconds)
+                            || !(seconds > 0f && seconds < float.PositiveInfinity)
+                            || !int.TryParse(entry["moves"]?.ToString(), out int moves) || moves < 0 || !seen.Add(maze.Code)) continue;
+                        string ghost = (entry["ghost"] as JValue)?.Value as string;
+                        saveData.PersonalBests.Add(new MazeBest { Code = maze.Code, Seconds = seconds, Moves = moves,
+                            Ghost = GhostTrack.Decode(ghost, seconds, maze.Size) != null ? ghost : null });
+                    }
+                }
                 saveData.Version = SaveDataVersion.Current;
                 return Result<SaveData, SaveError>.Ok(saveData);
             }

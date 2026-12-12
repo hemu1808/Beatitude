@@ -28,7 +28,8 @@ try {
     $folder = 'Assets/_Project/Resources/Sanctuary'
     [xml]$tree = Get-Content "$folder/Sanctuary.uxml" -Raw -Encoding UTF8
     $names = @($tree.SelectNodes('//*[@name]') | ForEach-Object { $_.GetAttribute('name') })
-    $view = Get-Content Assets/_Project/Scripts/UI/SanctuaryView.cs -Raw
+    $views = 'SanctuaryView', 'ChallengePanel', 'JourneyAtlas', 'OnlinePanel', 'IslandMusicBox', 'RunReview'
+    $view = ($views | ForEach-Object { Get-Content -LiteralPath "Assets/_Project/Scripts/UI/$_.cs" -Raw }) -join [Environment]::NewLine
     $bindings = [regex]::Matches($view, '\.Q(?:<\w+>)?\("([^"]+)"\)')
     foreach ($binding in $bindings) {
         $key = $binding.Groups[1].Value

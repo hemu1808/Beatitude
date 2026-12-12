@@ -65,11 +65,28 @@ namespace Beatitude.Systems.Save
         [JsonProperty("daily")]
         public DailyChallengeSaveData DailyChallenge { get; set; } = new DailyChallengeSaveData();
 
+        [JsonProperty("mastery")]
+        public Mastery Mastery { get; set; } = new Mastery();
+
+        [JsonProperty("personalBests")]
+        public List<MazeBest> PersonalBests { get; set; } = new List<MazeBest>();
+
         [JsonProperty("leaderboard")]
         public List<LeaderboardEntrySaveData> Leaderboard { get; set; } = new List<LeaderboardEntrySaveData>();
 
         [JsonProperty("analytics")]
         public PlayerAnalyticsSaveData Analytics { get; set; } = new PlayerAnalyticsSaveData();
+    }
+
+    [JsonObject(MemberSerialization.OptIn)]
+    public sealed class MazeBest
+    {
+        public const int Capacity = 10;
+
+        [JsonProperty("code")] public string Code { get; set; }
+        [JsonProperty("seconds")] public float Seconds { get; set; }
+        [JsonProperty("moves")] public int Moves { get; set; }
+        [JsonProperty("ghost")] public string Ghost { get; set; }
     }
 
     /// <summary>
@@ -114,6 +131,9 @@ namespace Beatitude.Systems.Save
 
         [JsonProperty("hapticsEnabled")]
         public bool HapticsEnabled { get; set; } = true;
+
+        [JsonProperty("showGhost")]
+        public bool ShowGhost { get; set; } = true;
 
         [JsonProperty("reducedMotion")]
         public bool ReducedMotion { get; set; }

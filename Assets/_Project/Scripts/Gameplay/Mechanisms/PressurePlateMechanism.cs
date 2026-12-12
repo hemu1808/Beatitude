@@ -11,6 +11,7 @@ namespace Beatitude.Gameplay.Mechanisms
     public sealed class PressurePlateMechanism : IMechanism
     {
         private readonly IReadOnlyList<IMechanism> _linkedMechanisms;
+        private readonly bool _tickLinked;
         private bool _isActive;
 
         /// <inheritdoc />
@@ -25,8 +26,9 @@ namespace Beatitude.Gameplay.Mechanisms
         public PressurePlateMechanism(
             string id,
             MazeCell triggerCell,
-            IReadOnlyList<IMechanism> linkedMechanisms)
+            IReadOnlyList<IMechanism> linkedMechanisms, bool tickLinked = true)
         {
+            _tickLinked = tickLinked;
             Id = id ?? "PressurePlate";
             TriggerCell = triggerCell;
             _linkedMechanisms = linkedMechanisms ?? Array.Empty<IMechanism>();
@@ -71,6 +73,7 @@ namespace Beatitude.Gameplay.Mechanisms
         /// <inheritdoc />
         public void Tick(float deltaTime)
         {
+            if (!_tickLinked) return;
             for (int i = 0; i < _linkedMechanisms.Count; i++)
             {
                 _linkedMechanisms[i]?.Tick(deltaTime);

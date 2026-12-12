@@ -149,7 +149,8 @@ namespace Beatitude.Audio
         {
             float forceFactor = Mathf.Clamp01(evt.ImpactForce / 5.0f);
             _targetTension = Mathf.Clamp01(_targetTension + CollisionTensionSpike * Mathf.Max(0.25f, forceFactor));
-            _audioService.PlayOneShot(AudioEvents.World_WallHit, evt.CellX, evt.CellY, 0f);
+            _audioService.PlayOneShot(AudioEvents.World_WallHit, evt.CellX, 0f, evt.CellY,
+                Pan(evt.CellX, evt.CellY), forceFactor);
         }
 
         /// <summary>
@@ -158,8 +159,13 @@ namespace Beatitude.Audio
         public void OnCollectiblePickedUp(CollectiblePickedUpEvent evt)
         {
             _targetTension = Mathf.Clamp01(_targetTension - CollectibleTensionRelief);
-            _audioService.PlayOneShot(AudioEvents.Collect_Orb, evt.CellX, evt.CellY, 0f);
+            _audioService.PlayOneShot(AudioEvents.Collect_Orb, evt.CellX, 0f, evt.CellY, Pan(evt.CellX, evt.CellY));
         }
+
+        // Horizontal projection of the board axes for the isometric camera.
+        private float Pan(int x, int y) =>
+            Mathf.Clamp(.82f * (x / Mathf.Max(1f, _mazeWidth - 1) - .5f)
+                      - .57f * (y / Mathf.Max(1f, _mazeHeight - 1) - .5f), -.6f, .6f);
 
         /// <summary>
         /// Handles biome changes by immediately updating the FMOD Biome parameter.

@@ -42,6 +42,9 @@ namespace Beatitude.Gameplay.Level
         private BiomeDefinition _activeBiome;
         private LevelData _activeLevelData;
         private readonly JourneyPlan _plan;
+        private RotatingPlatformMechanism _wind;
+        private float _hintUntil;
+        private MazeCell _hintOrigin;
         private bool _loading;
         private bool _levelStarted;
         private bool _disposed;
@@ -109,10 +112,29 @@ namespace Beatitude.Gameplay.Level
             if (_gameStateMachine == null || _gameStateMachine.IsInState<GameplayState>())
             {
                 _levelController.Tick(Time.deltaTime);
+                var position = _playerController.PhysicsBody.Position;
+                var race = _plan.Race;
+                race.Sample(_levelController.ElapsedTimeSeconds, position.x, position.y);
                 if (_rendererFactory.ActiveRenderer is MeshMazeRenderer3D board)
                 {
                     board.TickGate();
+                    if (_plan.HintRequested || (_hintUntil > race.Elapsed && _hintOrigin != _playerController.CurrentCell))
+                    {
+                        if (_plan.HintRequested) _hintUntil = race.Elapsed + 5f;
+                        _plan.HintRequested = false;
+                        race.Assisted = true;
+                        _hintOrigin = _playerController.CurrentCell;
+                        board.Decor.Hint(_levelController.HintPath());
+                    }
+                    board.Decor.Step(race.Elapsed, _playerController.WorldPosition, _wind,
+                        _plan.ReducedMotion, _plan.Mastery.Trail, race.Elapsed < _hintUntil);
                     board.SetPearl(_playerController.WorldPosition);
+                    if (race.ShowingGhost)
+                    {
+                        var ghost = race.GhostPosition;
+                        board.ShowGhost(ghost.x, ghost.y);
+                    }
+                    else board.HideGhost();
                 }
             }
         }
@@ -155,6 +177,7 @@ namespace Beatitude.Gameplay.Level
         private async UniTask PrepareAsync(int levelIndex, CancellationToken cancellationToken)
         {
             _activeLevelData = _plan.Create(levelIndex, _difficultyProvider.GetNextMazeSettings());
+            _plan.Race.Begin(_activeLevelData);
             BiomeType biomeType = _activeLevelData.Biome;
             _levelController.BindPlayer(_playerController);
             MazeGrid grid = _levelController.StartLevel(_activeLevelData);
@@ -181,6 +204,8 @@ namespace Beatitude.Gameplay.Level
 
             if (renderer is MeshMazeRenderer3D board)
             {
+                board.Decor.Begin(grid.Width, (int)biomeType, _activeBiome.Palette.PrimaryBackground,
+                    _activeLevelData.Seed, UnityEngine.Camera.main);
                 board.PlaceCrystals(_levelController.Collectibles.GetAll());
             }
 
@@ -190,7 +215,7 @@ namespace Beatitude.Gameplay.Level
             if (_playerController != null)
             {
                 _playerController.ActiveRenderMode = mode;
-                _playerController.GetComponent<PlayerVisuals>()?.ShowMarble(_activeBiome.Palette);
+                _playerController.GetComponent<PlayerVisuals>()?.ShowMarble(_activeBiome.Palette, _plan.Mastery.Pearl);
                 _playerController.BindMazeGrid(grid);
                 _playerController.TeleportTo(startWorldPos, startCell);
             }
@@ -201,11 +226,12 @@ namespace Beatitude.Gameplay.Level
                 Vector3 minWorld = renderer.GetWorldPosition(new MazeCell(0, 0));
                 Vector3 maxWorld = renderer.GetWorldPosition(new MazeCell(grid.Width - 1, grid.Height - 1));
                 var bounds = new Bounds((minWorld + maxWorld) * 0.5f, (maxWorld - minWorld) + Vector3.one * renderer.CellSize);
+                _cameraController.Arrive((int)biomeType);
                 _cameraController.SetMazeBounds(bounds);
                 _cameraController.SetTargetPosition(startWorldPos);
             }
 
-            if (UnityEngine.Camera.main != null)
+            if (!(renderer is MeshMazeRenderer3D) && UnityEngine.Camera.main != null)
             {
                 UnityEngine.Camera.main.backgroundColor = _activeBiome.Palette.PrimaryBackground;
             }
@@ -214,6 +240,8 @@ namespace Beatitude.Gameplay.Level
         private void ConfigureStage(MeshMazeRenderer3D board, MazeGrid grid, BiomeType biome)
         {
             board.ResetFeatures();
+            _hintUntil = 0;
+            _wind = null;
             if (biome == BiomeType.Stone) return;
             var path = new MazeSolver().Solve(grid).GetOrElse(null);
             if (path == null || path.Count < 6) return;
@@ -222,18 +250,15 @@ namespace Beatitude.Gameplay.Level
             switch (biome)
             {
                 case BiomeType.Garden:
-                    // Only open a bonus passage. The generated route is always available.
-                    for (int i = 2; i < path.Count - 1; i++)
-                    foreach (var edge in grid.GetAllNeighbors(path[i]))
+                    var opening = LevelLoader.GardenGate(grid, path);
+                    if (opening.HasValue)
                     {
-                        if (grid.IsConnected(path[i], edge.neighbor) || edge.neighbor == path[0] ||
-                            edge.neighbor == path[path.Count - 1]) continue;
-                        var gate = new MovingWallMechanism("vine", grid, path[i], edge.neighbor);
-                        var plate = new PressurePlateMechanism("sun", path[i], new IMechanism[] { gate });
+                        var (trigger, wall) = opening.Value;
+                        var gate = new MovingWallMechanism("vine", grid, trigger, wall);
+                        var plate = new PressurePlateMechanism("sun", trigger, new IMechanism[] { gate }, tickLinked: false);
                         _levelController.RegisterMechanism(plate);
                         _levelController.RegisterMechanism(gate);
-                        board.SetGate(path[i], edge.neighbor, gate);
-                        return;
+                        board.SetGate(trigger, wall, gate);
                     }
                     break;
                 case BiomeType.Crystal:
@@ -249,7 +274,11 @@ namespace Beatitude.Gameplay.Level
                 case BiomeType.Cloud:
                     foreach (var edge in grid.GetConnectedNeighbors(tile))
                         if (edge.neighbor == path[middle + 1])
-                            _levelController.RegisterConveyor(tile, new ConveyorTile(edge.dir));
+                        {
+                            _wind = RotatingPlatformMechanism.Wind(grid, tile, edge.dir);
+                            _levelController.RegisterMechanism(_wind);
+                            break;
+                        }
                     board.Mark(tile, new Color(0.26f, 0.69f, 0.68f));
                     _levelController.RegisterSandCell(path[middle + 2]);
                     board.Mark(path[middle + 2], new Color(0.91f, 0.64f, 0.32f));
@@ -286,7 +315,7 @@ namespace Beatitude.Gameplay.Level
                 return;
             }
 
-            if (!_plan.Daily && _difficultyProvider != null && _activeLevelData != null)
+            if (_plan.Campaign && _difficultyProvider != null && _activeLevelData != null)
             {
                 _difficultyProvider.RecordLevelResult(new LevelResult(
                     evt.CompletionTimeSeconds,
@@ -296,6 +325,13 @@ namespace Beatitude.Gameplay.Level
                     evt.CollectiblesTotal));
             }
 
+            var position = _playerController.PhysicsBody.Position;
+            _plan.Race.Finish(evt.CompletionTimeSeconds, evt.MovesUsed, position.x, position.y);
+            if (_rendererFactory.ActiveRenderer is MeshMazeRenderer3D board) board.HideGhost();
+            var race = _plan.Race;
+            _plan.Awards = _plan.Mastery.Award(race.Board, _plan.Campaign ? evt.LevelIndex : -1,
+                evt.CollectiblesTotal > 0 && evt.CollectiblesFound == evt.CollectiblesTotal,
+                !race.Assisted && evt.MovesUsed <= evt.OptimalLength, _plan.Daily, race.Improved && race.Previous != null);
             _plan.Complete(_activeLevelData.Seed, _difficultyProvider.GetNextMazeSettings().TargetDifficultyScore);
             _levelStarted = false;
             _playerController.enabled = false;

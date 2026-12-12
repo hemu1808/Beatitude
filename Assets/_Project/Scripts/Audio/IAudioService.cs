@@ -28,7 +28,9 @@ namespace Beatitude.Audio
         /// <param name="x">World X coordinate.</param>
         /// <param name="y">World Y coordinate.</param>
         /// <param name="z">World Z coordinate.</param>
-        void PlayOneShot(string eventPath, float x, float y, float z);
+        /// <param name="pan">Horizontal screen position, from -1 to 1.</param>
+        /// <param name="strength">Normalized impact strength.</param>
+        void PlayOneShot(string eventPath, float x, float y, float z, float pan = 0f, float strength = 1f);
 
         /// <summary>
         /// Sets a global FMOD parameter by name.

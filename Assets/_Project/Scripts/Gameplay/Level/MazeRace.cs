@@ -1,0 +1,88 @@
+using System.Collections.Generic;
+using System.Linq;
+using Beatitude.Core.MazeGeneration;
+using Beatitude.Systems.Save;
+
+namespace Beatitude.Gameplay.Level
+{
+    /// <summary>Records a finished attempt in the same save transaction as the results screen.</summary>
+    public sealed class MazeRace
+    {
+        private readonly ISaveService _save;
+        private GhostTrack _recording;
+        private GhostTrack _playback;
+
+        public MazeChallenge Board { get; private set; }
+        public MazeBest Previous { get; private set; }
+        public MazeBest Rival { get; set; }
+        public MazeBest Target => Rival ?? Previous;
+        public MazeBest Finished { get; private set; }
+        public bool Assisted { get; set; }
+        public bool Improved { get; private set; }
+        public float Elapsed { get; private set; }
+        public IReadOnlyList<MazeBest> Recent => _save.CurrentData.PersonalBests;
+        public bool ShowingGhost => _playback != null && Elapsed < Target.Seconds &&
+            _save.CurrentData.Settings.ShowGhost && !_save.CurrentData.Settings.ReducedMotion;
+
+        public MazeRace(ISaveService save) => _save = save;
+
+        public (MazeBest main, MazeBest comparison) Review(string code)
+        {
+            if (Finished?.Code == code && Finished?.Ghost != null)
+            {
+                var other = Rival?.Ghost != null && Rival.Code == code ? Rival : Previous;
+                return (Finished, other?.Ghost != null && other.Code == code ? other : null);
+            }
+            var saved = Recent.FirstOrDefault(item => item.Code == code && item.Ghost != null);
+            return (saved, null);
+        }
+
+        public void Begin(LevelData level)
+        {
+            Board = new MazeChallenge(level.Seed, (int)level.Biome, level.Width, level.CollectibleCount);
+            Previous = Recent.FirstOrDefault(item => item.Code == Board.Code);
+            if (Rival?.Code != Board.Code) Rival = null;
+            Finished = null;
+            Assisted = false;
+            Improved = false;
+            Elapsed = 0f;
+            _playback = Target == null ? null : GhostTrack.Decode(Target.Ghost, Target.Seconds, Board.Size);
+            _recording = new GhostTrack();
+            _recording.Record(0f, 0f, 0f);
+        }
+
+        public void Sample(float seconds, float x, float y)
+        {
+            Elapsed = seconds;
+            _recording?.Record(seconds, x, y);
+        }
+
+        public (float x, float y) GhostPosition => _playback.At(Elapsed);
+
+        public void Finish(float seconds, int moves, float x, float y)
+        {
+            if (_recording == null || !(seconds > 0f && seconds < float.PositiveInfinity)) return;
+            Sample(seconds, x, y);
+            if (Assisted)
+            {
+                _recording = _playback = null;
+                return;
+            }
+            var entries = _save.CurrentData.PersonalBests;
+            if (Previous != null) entries.Remove(Previous);
+            Improved = Previous == null || seconds < Previous.Seconds;
+            Finished = new MazeBest
+            {
+                Code = Board.Code,
+                Seconds = seconds,
+                Moves = moves,
+                Ghost = seconds <= GhostTrack.MaxSeconds ? _recording.Finish(x, y) : null
+            };
+            entries.Insert(0, Improved ? Finished : Previous);
+            if (entries.Count > MazeBest.Capacity)
+                entries.RemoveRange(MazeBest.Capacity, entries.Count - MazeBest.Capacity);
+            _recording = null;
+            _playback = null;
+        }
+    }
+}

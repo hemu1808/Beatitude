@@ -27,6 +27,55 @@ namespace Beatitude.Tests.EditMode.Systems
             _saveService = new LocalSaveService(_migrationService, _tempDirectory);
         }
 
+        [Test]
+        public async Task MasteryRoundTripsWithReplaysAndEquippedRewards()
+        {
+            var mastery = _saveService.CurrentData.Mastery;
+            for (int i = 0; i < 5; i++)
+                mastery.Award(new Beatitude.Core.MazeGeneration.MazeChallenge(i, i, 7, 3), i * 5, true, true, true, true);
+            mastery.NextPearl();
+            mastery.NextTrail();
+            mastery.SetMelody(3, "12540301");
+            mastery.SetMelody(4, "00120005");
+            await _saveService.SaveAsync();
+            var read = (await _saveService.LoadResultAsync()).Value.Mastery;
+            Assert.AreEqual(6, read.Count);
+            Assert.AreEqual(1, read.Pearl);
+            Assert.AreEqual(1, read.Trail);
+            Assert.AreEqual(5, read.Atlas.Count);
+            Assert.AreEqual("12540301", read.Melody(3));
+            Assert.AreEqual("00120005", read.Melody(4));
+            Assert.IsNull(read.Melody(0));
+            read.SetMelody(3, "00000000");
+            Assert.IsNull(read.Melody(3));
+            Assert.AreEqual(4, read.PearlCount);
+            Assert.AreEqual(4, read.TrailCount);
+        }
+
+        [Test]
+        public void BrokenMasteryCannotBlockExistingProgress()
+        {
+            var result = _migrationService.MigrateAndDeserialize(
+                @"{""version"":2,""progression"":{""currentLevel"":9},""mastery"":{""pearl"":88,""trail"":1,""badges"":-1,""melodies"":{""0"":""99999999"",""1"":null},""atlas"":{""0"":[]}}}");
+            Assert.IsTrue(result.IsSuccess);
+            Assert.AreEqual(9, result.Value.Progression.CurrentLevel);
+            Assert.AreEqual(0, result.Value.Mastery.Count);
+            Assert.IsNull(result.Value.Mastery.Melody(0));
+            Assert.IsNull(result.Value.Mastery.Melody(1));
+            Assert.AreEqual(0, result.Value.Mastery.Trail);
+            Assert.AreEqual(0, result.Value.Mastery.Pearl);
+        }
+
+        [Test]
+        public void ClientRejectsUnsafeOrAmbiguousAddresses()
+        {
+            Assert.Throws<ArgumentException>(() => new JourneyClient("http://example.com", null));
+            Assert.Throws<ArgumentException>(() => new JourneyClient("https://name@example.com", null));
+            Assert.Throws<ArgumentException>(() => new JourneyClient("https://example.com/other", null));
+            Assert.IsTrue(JourneyClient.ValidKey(JourneyClient.NewKey()));
+            Assert.IsFalse(JourneyClient.ValidKey("short"));
+        }
+
         [TearDown]
         public void TearDown()
         {
@@ -119,6 +168,28 @@ namespace Beatitude.Tests.EditMode.Systems
             var restored = new Beatitude.Core.Difficulty.AdaptiveDifficultyEngine(
                 initialDifficulty: reopened.CurrentData.Progression.Difficulty);
             Assert.AreEqual(engine.GetNextMazeSettings(), restored.GetNextMazeSettings());
+        }
+
+        [Test]
+        public async Task PersonalBests_RoundTripAndSurviveInvalidGhost()
+        {
+            var race = new Beatitude.Gameplay.Level.MazeRace(_saveService);
+            race.Begin(new Beatitude.Gameplay.Level.LevelData { Width = 5, Height = 5, Seed = 1001, CollectibleCount = 2 });
+            race.Sample(0.5f, 0.5f, 0.5f);
+            race.Finish(1.2f, 10, 1f, 1f);
+            _saveService.CurrentData.Progression.CurrentLevel = 12;
+            await _saveService.SaveAsync();
+            using var reopened = new LocalSaveService(_migrationService, _tempDirectory);
+            await reopened.LoadAsync();
+            var record = reopened.CurrentData.PersonalBests[0];
+            Assert.AreEqual("B1-0000-7T80-5K", record.Code);
+            Assert.IsNotEmpty(record.Ghost);
+            Assert.AreEqual(1.2f, record.Seconds);
+            File.WriteAllText(reopened.SaveFilePath, File.ReadAllText(reopened.SaveFilePath).Replace(record.Ghost, "bad"));
+            await reopened.LoadAsync();
+            Assert.AreEqual(12, reopened.CurrentData.Progression.CurrentLevel);
+            Assert.IsNull(reopened.CurrentData.PersonalBests[0].Ghost);
+            Assert.AreEqual(1.2f, reopened.CurrentData.PersonalBests[0].Seconds);
         }
 
         [Test]

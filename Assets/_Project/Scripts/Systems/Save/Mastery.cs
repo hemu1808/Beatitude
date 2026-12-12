@@ -1,0 +1,78 @@
+using System;
+using System.Collections.Generic;
+using Beatitude.Core.MazeGeneration;
+using Beatitude.Core.Sound;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace Beatitude.Systems.Save
+{
+    [JsonObject(MemberSerialization.OptIn)]
+    public sealed class Mastery
+    {
+        public static readonly string[] Titles = { "Arrival", "Full bloom", "Compass", "Sunrise", "Echo", "Traveller" };
+        public static readonly string[] Goals = { "Clear a maze", "Find every crystal", "Meet par without hints",
+            "Complete a daily maze", "Beat your own time", "Clear all five biomes" };
+        public static readonly string[] Pearls = { "Opal", "Jade", "Rose quartz", "Solar" };
+        public static readonly string[] Trails = { "Off", "Mist", "Fireflies", "Aurora" };
+
+        [JsonProperty("badges")] public int Badges { get; private set; }
+        [JsonProperty("biomes")] public int Biomes { get; private set; }
+        [JsonProperty("pearl")] public int Pearl { get; private set; }
+        [JsonProperty("trail")] public int Trail { get; private set; }
+        [JsonProperty("atlas")] public Dictionary<int, string> Atlas { get; } = new Dictionary<int, string>();
+        [JsonProperty("melodies")] private readonly Dictionary<int, string> _melodies = new Dictionary<int, string>();
+
+        public string Melody(int world) => _melodies.TryGetValue(world, out var notes) ? notes : null;
+
+        public void SetMelody(int world, string notes)
+        {
+            if (world < 0 || world >= 5) return;
+            if (SanctuaryScore.IsMelody(notes) && notes != "00000000") _melodies[world] = notes;
+            else _melodies.Remove(world);
+        }
+
+        public bool Earned(int index) => (Badges & (1 << index)) != 0;
+        public int Count
+        {
+            get
+            {
+                int total = 0;
+                for (int i = 0; i < Titles.Length; i++) if (Earned(i)) total++;
+                return total;
+            }
+        }
+
+        public int PearlCount => 1 + (Count + 1) / 2;
+        public int TrailCount => 1 + Count / 2;
+        public void NextPearl() => Pearl = (Pearl + 1) % PearlCount;
+        public void NextTrail() => Trail = (Trail + 1) % TrailCount;
+
+        public int Award(MazeChallenge board, int campaignLevel, bool allCrystals, bool par, bool daily, bool faster)
+        {
+            if (campaignLevel >= 0 && campaignLevel < 25) Atlas[campaignLevel] = board.Code;
+            Biomes |= 1 << board.Biome;
+            int before = Badges;
+            Badges |= 1 | (allCrystals ? 2 : 0) | (par ? 4 : 0) | (daily ? 8 : 0) |
+                (faster ? 16 : 0) | (Biomes == 31 ? 32 : 0);
+            return Badges ^ before;
+        }
+
+        internal static Mastery Read(JObject data)
+        {
+            int Value(string key, int maximum) => int.TryParse(data?[key]?.ToString(), out int value) &&
+                value >= 0 && value <= maximum ? value : 0;
+            var result = new Mastery { Badges = Value("badges", 63), Biomes = Value("biomes", 31) };
+            result.Pearl = Value("pearl", result.PearlCount - 1);
+            result.Trail = Value("trail", result.TrailCount - 1);
+            if (data?["melodies"] is JObject melodies)
+                for (int i = 0; i < 5; i++)
+                    result.SetMelody(i, (melodies[i.ToString()] as JValue)?.Value as string);
+            if (data?["atlas"] is JObject atlas)
+                for (int i = 0; i < 25; i++)
+                    if (MazeChallenge.TryParse((atlas[i.ToString()] as JValue)?.Value as string, out var maze) && maze.Biome == i / 5)
+                        result.Atlas[i] = maze.Code;
+            return result;
+        }
+    }
+}

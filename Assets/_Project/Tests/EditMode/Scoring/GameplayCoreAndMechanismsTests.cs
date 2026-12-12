@@ -1,6 +1,8 @@
 using Beatitude.Core.Collectibles;
 using Beatitude.Core.Difficulty;
 using Beatitude.Systems.Save;
+using Beatitude.Systems.Progression;
+using Beatitude.Infrastructure.Stubs;
 using Beatitude.Core.MazeGeneration;
 using Beatitude.Core.MazeGeneration.Algorithms;
 using Beatitude.Core.Pathfinding;
@@ -19,6 +21,78 @@ namespace Beatitude.Tests.EditMode.Scoring
     [TestFixture]
     public sealed class GameplayCoreAndMechanismsTests
     {
+        [Test]
+        public void Review_UsesSameBoardAndRetainsBothAttemptsEvenAfterSettingANewBest()
+        {
+            var race = new MazeRace(new StubSaveService());
+            var level = new LevelData();
+            race.Begin(level);
+            race.Finish(10, 20, 7, 7);
+            string code = race.Board.Code;
+            race.Begin(level);
+            race.Finish(9, 21, 7, 7);
+            var (main, prior) = race.Review(code);
+            Assert.AreEqual(9, main.Seconds);
+            Assert.AreEqual(10, prior.Seconds);
+            Assert.IsNull(race.Review("other").main);
+            race.Begin(new LevelData { Seed = 12345 });
+            Assert.AreSame(main, race.Review(code).main);
+            Assert.IsNull(race.Review(code).comparison);
+        }
+
+        [Test]
+        public void RivalAndHint_DoNotReplaceLocalPersonalBest()
+        {
+            var race = new MazeRace(new StubSaveService());
+            var level = new LevelData();
+            race.Begin(level);
+            race.Finish(8, 10, 1, 0);
+            var rival = new MazeBest { Code = race.Board.Code, Seconds = 8, Ghost = race.Finished.Ghost };
+            race.Rival = rival;
+            race.Begin(level);
+            Assert.AreSame(rival, race.Target);
+            Assert.AreNotSame(rival, race.Previous);
+            race.Assisted = true;
+            race.Finish(5, 7, 1, 0);
+            Assert.IsNull(race.Finished);
+            Assert.AreEqual(8, race.Recent[0].Seconds);
+            race.Begin(new LevelData { Seed = level.Seed + 1 });
+            Assert.IsNull(race.Rival);
+            Assert.IsFalse(race.Assisted);
+        }
+
+        [Test]
+        public void WindOnlyTurnsTowardsExistingPassages()
+        {
+            var grid = new MazeGrid(3, 3);
+            var center = new MazeCell(1,1);
+            grid.Connect(center, Direction.North);
+            grid.Connect(center, Direction.West);
+            var wind = RotatingPlatformMechanism.Wind(grid, center, Direction.North);
+            wind.Tick(1.7f);
+            wind.Tick(.9f);
+            Assert.AreEqual(Direction.West, wind.CurrentOrientation);
+            Assert.AreEqual(270, wind.CurrentAngleDegrees);
+            Assert.IsFalse(grid.IsConnected(center, Direction.East));
+            Assert.IsFalse(grid.IsConnected(center, Direction.South));
+            wind.Tick(1.7f);
+            wind.Tick(.5f);
+            Assert.AreEqual(Direction.North, wind.CurrentOrientation);
+        }
+
+        [Test]
+        public void HintsRespectLiveWallsAndStopAtUnspentPortals()
+        {
+            using var level = new LevelController();
+            var grid = level.StartLevel(new JourneyPlan(null).Create(0, DifficultySettings.CreateDefault()));
+            var route = level.HintPath();
+            for (int i = 1; i < route.Count; i++) Assert.IsTrue(grid.IsConnected(route[i-1], route[i]));
+            level.RegisterPortal(new Beatitude.Gameplay.Tiles.SpecialTiles.PortalTile(route[2], route[6], Vector3.zero));
+            Assert.AreEqual(3, level.HintPath().Count);
+            level.OnPlayerEnteredCell(grid.EndCell.GetOrElse(default));
+            Assert.IsEmpty(level.HintPath());
+        }
+
         [TestCase(3, 0, -1, 1)]
         [TestCase(0, 1, 1, -1)]
         [TestCase(2, 1, -1, 1)]
@@ -92,6 +166,86 @@ namespace Beatitude.Tests.EditMode.Scoring
                 foreach (var cell in first.GetAllCells())
                     CollectionAssert.AreEqual(first.GetConnectedNeighbors(cell), reopened.GetConnectedNeighbors(cell));
             }
+        }
+
+        [Test]
+        public void Challenge_CanRecreateEachBiomeWithoutChangingJourneyOrStreak()
+        {
+            var save = new StubSaveService();
+            save.CurrentData.Progression.CurrentLevel = 17;
+            save.CurrentData.DailyChallenge.CurrentStreak = 4;
+            var plan = new JourneyPlan(save);
+            var progression = new ProgressionService(save);
+            using var level = new LevelController(progression);
+            for (int biome = 0; biome < 5; ++biome)
+            {
+                plan.Select(false, default);
+                var settings = DifficultySettings.CreateDefault();
+                var original = plan.Create(biome * 5 + 1, settings);
+                plan.Race.Begin(original);
+                var first = level.StartLevel(original);
+                var crystals = new System.Collections.Generic.List<MazeCell>();
+                foreach (var item in level.Collectibles.GetAll()) crystals.Add(item.Cell);
+                Assert.IsTrue(MazeChallenge.TryParse(plan.Race.Board.Code, out var shared));
+                plan.SelectChallenge(shared);
+                var copy = plan.Create(99, new AdaptiveDifficultyEngine(initialDifficulty: 1f).GetNextMazeSettings());
+                Assert.IsFalse(copy.AdvancesJourney);
+                var second = level.StartLevel(copy);
+                foreach (var cell in first.GetAllCells())
+                    CollectionAssert.AreEqual(first.GetConnectedNeighbors(cell), second.GetConnectedNeighbors(cell));
+                foreach (var item in level.Collectibles.GetAll()) Assert.IsTrue(crystals.Remove(item.Cell));
+                Assert.IsEmpty(crystals);
+                Assert.IsTrue(level.OnPlayerEnteredCell(second.EndCell.GetOrElse(default)).IsSome);
+                plan.Complete(copy.Seed, 0.95f);
+                Assert.AreEqual(17, save.CurrentData.Progression.CurrentLevel);
+                Assert.AreEqual(4, save.CurrentData.DailyChallenge.CurrentStreak);
+                Assert.AreEqual(0.35f, save.CurrentData.Progression.Difficulty);
+            }
+        }
+
+        [Test]
+        public void Race_KeepsOnlyFastestAndRespectsMotionPreferences()
+        {
+            var save = new StubSaveService();
+            var race = new MazeRace(save);
+            var level = new LevelData();
+            race.Begin(level);
+            race.Sample(0.5f, 0.5f, 0f);
+            race.Finish(1f, 4, 1f, 0f);
+            Assert.IsTrue(race.Improved);
+            race.Begin(level);
+            race.Sample(0.5f, 0f, 0f);
+            Assert.IsTrue(race.ShowingGhost);
+            Assert.AreEqual(0.5f, race.GhostPosition.x, 0.04f);
+            save.CurrentData.Settings.ReducedMotion = true;
+            Assert.IsFalse(race.ShowingGhost);
+            save.CurrentData.Settings.ReducedMotion = false;
+            save.CurrentData.Settings.ShowGhost = false;
+            Assert.IsFalse(race.ShowingGhost);
+            race.Finish(1.5f, 7, 1f, 0f);
+            Assert.IsFalse(race.Improved);
+            Assert.AreEqual(1, race.Recent.Count);
+            Assert.AreEqual(4, race.Recent[0].Moves);
+            race.Begin(level);
+            race.Finish(0.85f, 5, 1f, 0f);
+            race.Finish(0.55f, 3, 1f, 0f);
+            Assert.AreEqual(0.85f, race.Recent[0].Seconds);
+        }
+
+        [Test]
+        public void Race_AbandonedAttemptsDoNotEvictBestTimes()
+        {
+            var race = new MazeRace(new StubSaveService());
+            for (int i = 0; i <= MazeBest.Capacity; i++)
+            {
+                race.Begin(new LevelData { Seed = i });
+                race.Finish(240f, 6, 5f, 5f);
+            }
+            var mostRecent = race.Board.Code;
+            race.Begin(new LevelData { Seed = 42 });
+            Assert.AreEqual(MazeBest.Capacity, race.Recent.Count);
+            Assert.AreEqual(mostRecent, race.Recent[0].Code);
+            Assert.IsNull(race.Recent[0].Ghost);
         }
 
         [Test]

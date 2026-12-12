@@ -24,7 +24,7 @@ namespace Beatitude.Gameplay.Player
             _marble.Rotate(axis.normalized, motion.magnitude * Mathf.Rad2Deg / PlayerPhysicsBody.PearlRadius, Space.World);
         }
 
-        public void ShowMarble(BiomeColorPalette palette)
+        public void ShowMarble(BiomeColorPalette palette, int skin = 0)
         {
             if (_orbRenderer != null) _orbRenderer.enabled = false;
             if (_pearlMaterial == null)
@@ -44,7 +44,13 @@ namespace Beatitude.Gameplay.Player
                 _pearlMaterial.SetFloat("_Pearl", 1f);
                 pearl.GetComponent<MeshRenderer>().sharedMaterial = _pearlMaterial;
             }
-            _pearlMaterial.SetColor("_Tint", palette.PlayerOrb);
+            _pearlMaterial.SetColor("_Tint", skin switch
+            {
+                1 => new Color(.15f, .95f, .63f),
+                2 => new Color(1f, .46f, .63f),
+                3 => new Color(1f, .72f, .18f),
+                _ => palette.PlayerOrb
+            });
         }
 
         private void OnDestroy()

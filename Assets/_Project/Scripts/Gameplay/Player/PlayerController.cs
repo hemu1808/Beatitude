@@ -22,6 +22,7 @@ namespace Beatitude.Gameplay.Player
 
         private readonly PlayerPhysicsBody _physics = new PlayerPhysicsBody();
         private IMotionInputProvider _input;
+        private bool _wasRolling;
         private IAudioService _audio;
         private IPublisher<PlayerPositionChangedEvent> _positionPublisher;
         private IPublisher<WallCollisionEvent> _collisionPublisher;
@@ -159,7 +160,9 @@ namespace Beatitude.Gameplay.Player
                 });
             }
 
-            if (cellChanged || _physics.Speed > 0.001f)
+            // One final sample tells the music engine the pearl has stopped.
+            bool rolling = _physics.Speed > .001f;
+            if (cellChanged || rolling || _wasRolling)
             {
                 _positionPublisher?.Publish(new PlayerPositionChangedEvent
                 {
@@ -172,7 +175,8 @@ namespace Beatitude.Gameplay.Player
                 });
             }
 
-            _audio?.SetMusicSpeed(_physics.Speed / _physics.MaxSpeed);
+            _wasRolling = rolling;
+            if (_positionPublisher == null) _audio?.SetMusicSpeed(_physics.Speed / _physics.MaxSpeed);
         }
 
         /// <inheritdoc />

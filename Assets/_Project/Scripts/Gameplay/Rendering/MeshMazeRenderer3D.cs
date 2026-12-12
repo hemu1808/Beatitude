@@ -25,6 +25,10 @@ namespace Beatitude.Gameplay.Rendering
 
         private readonly Dictionary<MazeCell, GameObject> _crystals = new Dictionary<MazeCell, GameObject>();
         private Mesh _crystalMesh;
+        private BoardEffects _decor;
+        internal BoardEffects Decor => _decor ??= new BoardEffects(transform, _sharedDefaultMaterial);
+        private Mesh _ghostMesh;
+        private GameObject _ghost;
         private MazeGrid _currentGrid;
         private BiomeDefinition _currentBiome;
         private Mesh _floorMesh;
@@ -59,6 +63,50 @@ namespace Beatitude.Gameplay.Rendering
             if (_gate == null) return false;
             var other = new MazeCell(cell.X + dx, cell.Y + dy);
             return (cell == _gateA && other == _gateB) || (cell == _gateB && other == _gateA);
+        }
+
+        // A hollow ring stays distinct from the solid player, even where paths overlap.
+        public void ShowGhost(float x, float z)
+        {
+            if (_ghost == null)
+            {
+                _ghost = new GameObject("Personal best");
+                _ghost.transform.SetParent(transform, false);
+                _ghostMesh = CreateGhostMesh();
+                _ghost.AddComponent<MeshFilter>().sharedMesh = _ghostMesh;
+                _ghost.AddComponent<MeshRenderer>().sharedMaterial = _sharedDefaultMaterial;
+            }
+            if (!_ghost.activeSelf) _ghost.SetActive(true);
+            _ghost.transform.localPosition = new Vector3(x, 0.028f, z);
+        }
+
+        public void HideGhost()
+        {
+            if (_ghost != null && _ghost.activeSelf) _ghost.SetActive(false);
+        }
+
+        private static Mesh CreateGhostMesh()
+        {
+            var verts = new List<Vector3>();
+            var colors = new List<Color>();
+            var uvs = new List<Vector2>();
+            var tris = new List<int>();
+            const int segments = 28;
+            const float angle = 360f / segments;
+            for (int i = 0; i < segments; i++)
+            {
+                var a = Quaternion.Euler(0, i * angle, 0) * Vector3.forward;
+                var b = Quaternion.Euler(0, (i + 1) * angle, 0) * Vector3.forward;
+                AddQuad(verts, colors, uvs, tris, a * 0.16f, a * 0.21f, b * 0.21f, b * 0.16f, Color.white);
+                AddQuad(verts, colors, uvs, tris, a * 0.21f, a * 0.25f, b * 0.25f, b * 0.21f, new Color(0.36f, 0.15f, 0.56f));
+            }
+            var mesh = new Mesh { name = "Pace ring" };
+            mesh.SetVertices(verts);
+            mesh.SetColors(colors);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            return mesh;
         }
 
         public void SetPearl(Vector3 position)
@@ -175,7 +223,9 @@ namespace Beatitude.Gameplay.Rendering
         /// <inheritdoc />
         public void Clear()
         {
+            _decor?.Clear();
             if (_door != null) _door.SetActive(false);
+            HideGhost();
             _cellStates.Clear();
             _currentGrid = null;
 
@@ -496,6 +546,9 @@ namespace Beatitude.Gameplay.Rendering
             if (_disposed) return;
             _disposed = true;
             Clear();
+            _decor?.Dispose();
+            Release(_ghostMesh);
+            Release(_ghost);
             Release(_doorMaterial);
             Release(_crystalMesh);
             Release(_sharedDefaultMaterial);

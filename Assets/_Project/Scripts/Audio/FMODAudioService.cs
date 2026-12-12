@@ -72,7 +72,7 @@ namespace Beatitude.Audio
         }
 
         /// <inheritdoc />
-        public void PlayOneShot(string eventPath, float x, float y, float z)
+        public void PlayOneShot(string eventPath, float x, float y, float z, float pan = 0f, float strength = 1f)
         {
             if (_disposed || string.IsNullOrEmpty(eventPath))
             {
@@ -85,7 +85,7 @@ namespace Beatitude.Audio
 #if FMOD_LIVE
             FMODUnity.RuntimeManager.PlayOneShot(eventPath, new Vector3(x, y, z));
 #else
-            if (_chimes != null) _chimes.PlayCue(eventPath, _masterVolume * _sfxVolume);
+            if (_chimes != null) _chimes.PlayCue(eventPath, pan, strength);
 #endif
         }
 
@@ -98,6 +98,7 @@ namespace Beatitude.Audio
             }
 
             _globalParameters[name] = value;
+            if (_chimes != null) _chimes.Parameter(name, value);
 
 #if FMOD_LIVE
             FMODUnity.RuntimeManager.StudioSystem.setParameterByName(name, value);
@@ -142,7 +143,6 @@ namespace Beatitude.Audio
         /// <inheritdoc />
         public void SetBiome(int biomeIndex)
         {
-            if (_chimes != null) _chimes.SetBiome(biomeIndex);
             SetGlobalParameter(AudioEvents.Param_Biome, Mathf.Clamp(biomeIndex, 0, 4));
         }
 
@@ -151,6 +151,7 @@ namespace Beatitude.Audio
         {
             if (_disposed) return;
             _masterVolume = Mathf.Clamp01(volume);
+            if (_chimes != null) _chimes.Mix(_masterVolume, _musicVolume, _sfxVolume);
 
 #if FMOD_LIVE
             FMODUnity.RuntimeManager.GetVCA(AudioEvents.Vca_Master).setVolume(_masterVolume);
@@ -171,6 +172,7 @@ namespace Beatitude.Audio
         {
             if (_disposed) return;
             _musicVolume = Mathf.Clamp01(volume);
+            if (_chimes != null) _chimes.Mix(_masterVolume, _musicVolume, _sfxVolume);
 
 #if FMOD_LIVE
             FMODUnity.RuntimeManager.GetVCA(AudioEvents.Vca_Music).setVolume(_musicVolume);
@@ -191,6 +193,7 @@ namespace Beatitude.Audio
         {
             if (_disposed) return;
             _sfxVolume = Mathf.Clamp01(volume);
+            if (_chimes != null) _chimes.Mix(_masterVolume, _musicVolume, _sfxVolume);
 
 #if FMOD_LIVE
             FMODUnity.RuntimeManager.GetVCA(AudioEvents.Vca_Sfx).setVolume(_sfxVolume);

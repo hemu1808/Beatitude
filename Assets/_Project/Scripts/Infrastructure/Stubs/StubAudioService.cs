@@ -35,7 +35,7 @@ namespace Beatitude.Infrastructure.Stubs
         public void PlayOneShot(string eventPath) => WarnOnce();
 
         /// <inheritdoc />
-        public void PlayOneShot(string eventPath, float x, float y, float z) => WarnOnce();
+        public void PlayOneShot(string eventPath, float x, float y, float z, float pan = 0f, float strength = 1f) => WarnOnce();
 
         /// <inheritdoc />
         public void SetGlobalParameter(string name, float value)

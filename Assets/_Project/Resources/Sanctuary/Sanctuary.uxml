@@ -12,21 +12,137 @@
                 </ui:VisualElement>
                 <ui:Button name="play" text="Play" class="primary" />
                 <ui:VisualElement class="menu-actions">
-                    <ui:Button name="daily" text="Daily maze" class="secondary" />
+                    <ui:Button name="daily" text="Daily" class="secondary" />
+                    <ui:Button name="challenges" text="Challenges" class="secondary" />
                     <ui:Button name="menu-controls" text="Controls" class="secondary" />
                 </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="challenges-page" class="page scrim hidden">
+            <ui:VisualElement class="card controls-card">
+                <ui:Label text="Challenges" class="heading" />
+                <ui:ScrollView name="challenge-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
+                    <ui:Button name="open-online" text="Weekly race &amp; online" class="secondary" />
+                    <ui:Label text="Create a maze or enter a friend’s code." class="body" />
+                    <ui:VisualElement class="code-row">
+                        <ui:TextField name="challenge-code" max-length="40" />
+                        <ui:Button name="copy-challenge" text="Copy" class="compact" />
+                    </ui:VisualElement>
+                    <ui:Label name="code-message" class="small-note" />
+                    <ui:VisualElement class="maze-ticket">
+                        <ui:VisualElement name="maze-preview" picking-mode="Ignore" />
+                        <ui:VisualElement class="ticket-details">
+                            <ui:Label name="preview-title" class="ticket-title" />
+                            <ui:Label name="preview-stats" class="stat" />
+                            <ui:Label name="preview-best" class="small-note" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:Button name="watch-run" text="Watch replay" class="code-button hidden" />
+                    <ui:VisualElement class="menu-actions">
+                        <ui:Button name="cycle-biome" text="Biome" class="secondary" />
+                        <ui:Button name="cycle-size" text="Size" class="secondary" />
+                        <ui:Button name="shuffle" text="Shuffle" class="secondary" />
+                    </ui:VisualElement>
+                    <ui:Label name="recent-title" text="RECENT MAZES" class="eyebrow" />
+                    <ui:VisualElement name="recent-mazes" />
+                    <ui:Label name="sample-title" text="SAMPLE MAZES" class="eyebrow" />
+                    <ui:VisualElement name="sample-mazes" />
+                </ui:ScrollView>
+                <ui:VisualElement class="controls-actions">
+                    <ui:Button name="close-challenges" text="Back" class="secondary" />
+                    <ui:Button name="play-challenge" text="Play maze" class="primary" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="review" class="page scrim hidden">
+            <ui:VisualElement class="card controls-card">
+                <ui:VisualElement name="review-canvas" picking-mode="Ignore" />
+                <ui:VisualElement name="review-tools">
+                    <ui:Label text="RUN REVIEW" class="eyebrow" />
+                    <ui:Label name="review-title" class="ticket-title" />
+                    <ui:Label name="review-main" class="small-note" />
+                    <ui:Label name="review-other" class="small-note" />
+                    <ui:Label name="review-time" class="stat centered" />
+                    <ui:Slider name="review-seek" low-value="0" high-value="1" />
+                    <ui:VisualElement class="menu-actions">
+                        <ui:Button name="review-toggle" text="Play" class="secondary" />
+                        <ui:Button name="review-speed" text="1×" class="secondary" />
+                    </ui:VisualElement>
+                    <ui:Button name="review-back" text="Back to challenges" class="primary" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="online" class="page scrim hidden">
+            <ui:VisualElement class="card controls-card">
+                <ui:Label text="Weekly race" class="heading" />
+                <ui:ScrollView name="online-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
+                    <ui:Label name="weekly-name" class="ticket-title" />
+                    <ui:Label name="weekly-date" class="small-note" />
+                    <ui:Button name="weekly-play" class="primary" text="Play weekly maze" />
+                    <ui:Label class="eyebrow section-title" text="ONLINE PLAY" />
+                    <ui:Label class="small-note" text="Use a trusted Beatitude server. The weekly maze also works offline." />
+                    <ui:TextField name="server-address" class="server-field" max-length="200" />
+                    <ui:Label class="small-note" text="View the top 50 and tap a time to race its ghost. Times are player-reported." />
+                    <ui:VisualElement class="menu-actions">
+                        <ui:Button name="weekly-list" class="secondary" text="Weekly top" />
+                        <ui:Button name="board-list" class="secondary" text="Maze top" />
+                    </ui:VisualElement>
+                    <ui:Label name="board-code" class="small-note" />
+                    <ui:VisualElement name="rankings" />
+                    <ui:Label class="eyebrow section-title" text="PRIVATE KEY" />
+                    <ui:Label class="small-note" text="Needed to post or transfer progress. Keep a private copy. Anyone with this key can access your backup. It clears when you quit or change servers." />
+                    <ui:TextField name="private-key" max-length="64" is-password-field="true" class="server-field" />
+                    <ui:VisualElement class="menu-actions">
+                        <ui:Button name="new-key" text="Create key" class="secondary" />
+                        <ui:Button name="copy-key" text="Copy key" class="secondary" />
+                    </ui:VisualElement>
+                    <ui:Label class="eyebrow section-title" text="SHARE YOUR LAST RUN" />
+                    <ui:Label name="share-details" class="small-note" />
+                    <ui:Button name="post-board" class="secondary" text="Post to maze leaderboard" />
+                    <ui:Button name="post-week" class="secondary" text="Enter weekly standings" />
+                    <ui:Label class="eyebrow section-title" text="CLOUD SAVE" />
+                    <ui:Label class="small-note" text="Transfer progress, unlocks and personal replays. Device controls and statistics stay here." />
+                    <ui:Button name="inspect-save" class="secondary" text="Compare saves" />
+                    <ui:Label name="cloud-details" class="small-note" />
+                    <ui:Button name="push-save" class="secondary hidden" text="Back up this device" />
+                    <ui:Button name="pull-save" class="secondary hidden" text="Restore from cloud" />
+                    <ui:Button name="confirm-save" class="primary hidden" />
+                </ui:ScrollView>
+                <ui:Label name="online-status" class="small-note" />
+                <ui:Button name="online-back" class="secondary" text="Back" />
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="map" class="page scrim hidden">
             <ui:VisualElement class="card controls-card">
                 <ui:Label text="Your journey" class="heading" />
-                <ui:ScrollView mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
+                <ui:ScrollView name="atlas-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
+                    <ui:VisualElement name="islands" />
+                    <ui:Label text="Drag to turn or tap an island" class="small-note centered" />
+                    <ui:VisualElement class="code-row">
+                        <ui:Button name="previous-island" text="‹" class="compact" />
+                        <ui:Label name="island-title" class="ticket-title centered" />
+                        <ui:Button name="next-island" text="›" class="compact" />
+                    </ui:VisualElement>
+                    <ui:Label name="island-progress" class="small-note centered" />
+                    <ui:VisualElement name="island-mazes" class="menu-actions" />
+                    <ui:Button name="open-music" text="Compose a melody" class="code-button" />
+                    <ui:VisualElement name="music-box" class="hidden">
+                        <ui:Label text="EIGHT BEATS" class="eyebrow" />
+                        <ui:Label name="music-message" class="small-note" />
+                        <ui:VisualElement name="beats" />
+                        <ui:VisualElement class="menu-actions">
+                            <ui:Button name="undo-music" text="Undo edits" class="secondary" />
+                            <ui:Button name="clear-music" text="Original score" class="secondary" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:Label name="unlocks" class="record" />
+                    <ui:VisualElement class="menu-actions">
+                        <ui:Button name="skin" class="secondary" />
+                        <ui:Button name="trail" class="secondary" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="medals" />
                     <ui:Label name="map-stats" class="body" />
-                    <ui:Label name="region-0" class="region" />
-                    <ui:Label name="region-1" class="region" />
-                    <ui:Label name="region-2" class="region" />
-                    <ui:Label name="region-3" class="region" />
-                    <ui:Label name="region-4" class="region" />
+                    <ui:Label name="atlas-error" class="small-note hidden" text="Could not save your selection. Try again." />
                 </ui:ScrollView>
                 <ui:Button name="close-map" text="Back" class="primary" />
             </ui:VisualElement>
@@ -43,8 +159,12 @@
                 <ui:VisualElement class="plaque" picking-mode="Ignore">
                     <ui:Label name="maze-name" class="eyebrow" />
                     <ui:Label name="crystals" class="stat" />
+                    <ui:Label name="pace" class="small-note hidden" />
                 </ui:VisualElement>
-                <ui:Button name="pause" text="Pause" class="compact" />
+                <ui:VisualElement class="hud-buttons">
+                    <ui:Button name="path" text="Hint" class="compact" />
+                    <ui:Button name="pause" text="Pause" class="compact" />
+                </ui:VisualElement>
             </ui:VisualElement>
             <ui:Label name="hint" class="hint" picking-mode="Ignore" />
         </ui:VisualElement>
@@ -52,6 +172,7 @@
             <ui:VisualElement class="card">
                 <ui:Label text="Paused" class="heading" />
                 <ui:Label name="connection" class="body hidden" />
+                <ui:Button name="copy-paused" class="code-button" />
                 <ui:Button name="resume" text="Resume" class="primary" />
                 <ui:Button name="pause-controls" text="Controls" class="secondary" />
                 <ui:VisualElement class="menu-actions">
@@ -70,8 +191,12 @@
                     <ui:Slider name="sensitivity" label="Sensitivity" low-value="0.3" high-value="2" class="preference" />
                     <ui:Slider name="dead-zone" label="Tilt dead zone" low-value="0" high-value="0.3" class="preference" />
                     <ui:Slider name="volume" label="Sound" low-value="0" high-value="1" class="preference" />
+                    <ui:Slider name="music" label="Music" low-value="0" high-value="1" class="preference" />
+                    <ui:Slider name="effects" label="Effects" low-value="0" high-value="1" class="preference" />
                     <ui:Toggle name="haptics" label="Haptics" class="preference" />
                     <ui:Toggle name="reduce-motion" label="Reduce motion" class="preference" />
+                    <ui:Toggle name="show-ghost" label="Show best run" class="preference" />
+                    <ui:Label text="The ring follows your fastest run. Reduce motion hides it." class="small-note" />
                     <ui:Toggle name="diagnostics" label="Local play statistics" class="preference" />
                 </ui:ScrollView>
                 <ui:Label name="controls-error" class="body hidden" />
@@ -82,14 +207,23 @@
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="result" class="page scrim hidden">
-            <ui:VisualElement class="card">
-                <ui:Label name="finished-maze" class="eyebrow" />
-                <ui:Label text="Sanctuary reached" class="heading" />
-                <ui:Label name="score" class="score" />
-                <ui:Label name="result-stats" class="body" />
+            <ui:VisualElement class="card controls-card">
+                <ui:ScrollView mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
+                    <ui:Label name="finished-maze" class="eyebrow" />
+                    <ui:Label text="Sanctuary reached" class="heading" />
+                    <ui:Label name="score" class="score" />
+                    <ui:Label name="result-stats" class="body" />
+                    <ui:Label name="personal-best" class="record" />
+                    <ui:Label name="awards" class="small-note" />
+                    <ui:Button name="review-result" class="code-button hidden" text="Watch replay" />
+                    <ui:Button name="copy-result" class="code-button" />
+                </ui:ScrollView>
                 <ui:Label name="save-status" class="body hidden" />
                 <ui:Button name="continue" text="Next maze" class="primary" />
-                <ui:Button name="home" text="Main menu" class="secondary" />
+                <ui:VisualElement class="menu-actions">
+                    <ui:Button name="race-again" text="Race again" class="secondary" />
+                    <ui:Button name="home" text="Main menu" class="secondary" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>

@@ -185,6 +185,7 @@ namespace Beatitude.Infrastructure.DI
                     progression.ApplyLoadedData();
                     r.Resolve<SensorSettings>().DeadZone = save.CurrentData.Settings.DeadZone;
                     r.Resolve<InputRouter>().Initialize(settings.InputMode);
+                    r.Resolve<SanctuaryChimes>().LoadMusic(save.CurrentData.Mastery);
                     audio.SetMasterVolume(settings.MasterVolume);
                     audio.SetMusicVolume(settings.MusicVolume);
                     audio.SetSfxVolume(settings.SfxVolume);

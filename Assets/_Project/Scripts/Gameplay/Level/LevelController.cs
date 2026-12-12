@@ -183,6 +183,7 @@ namespace Beatitude.Gameplay.Level
             for (int i = 0; i < _mechanisms.Count; i++)
             {
                 _mechanisms[i]?.Tick(deltaTimeSeconds);
+                if (_mechanisms[i] is RotatingPlatformMechanism platform) platform.Carry(_player, deltaTimeSeconds);
             }
 
             if (_player != null && _conveyors.TryGetValue(_player.CurrentCell, out ConveyorTile conveyor))
@@ -205,10 +206,13 @@ namespace Beatitude.Gameplay.Level
 
             for (int i = 0; i < _mechanisms.Count; i++)
             {
+                if (_mechanisms[i] is RotatingPlatformMechanism wind && wind.Pivot == cell)
+                    _audioService?.PlayOneShot(AudioEvents.World_ConveyorHum);
                 if (_mechanisms[i] is PressurePlateMechanism plate)
                 {
                     if (plate.EvaluatePlayerCell(cell))
                     {
+                        _audioService?.PlayOneShot(AudioEvents.Collect_Key);
                         // The grid now includes the passage opened by this plate.
                         _optimalLength = Math.Max(0, _solver.GetOptimalLength(_currentGrid) - 1);
                     }
@@ -257,7 +261,7 @@ namespace Beatitude.Gameplay.Level
                     _collectibleRegistry,
                     _combo);
 
-                if (!_currentLevelData.IsDaily)
+                if (_currentLevelData.AdvancesJourney)
                 {
                     _progressionService?.RecordLevelCompletion(
                         _currentLevelData.LevelIndex, record.TotalScore, _elapsedTimeSeconds);
@@ -278,6 +282,24 @@ namespace Beatitude.Gameplay.Level
             }
 
             return Option<ScoreRecord>.None;
+        }
+
+        /// <summary>Use live gate connectivity. Stop the preview at an unspent jump, then reroute on landing.</summary>
+        public IReadOnlyList<MazeCell> HintPath()
+        {
+            if (_currentGrid == null || _isCompleted) return Array.Empty<MazeCell>();
+            var goal = _currentGrid.EndCell.GetOrElse(_lastPlayerCell);
+            var path = _solver.SolveFrom(_currentGrid, _lastPlayerCell, goal).GetOrElse(null);
+            if (path == null) return Array.Empty<MazeCell>();
+            foreach (var portal in _portals.Values)
+            {
+                var first = _solver.SolveFrom(_currentGrid, _lastPlayerCell, portal.SourceCell).GetOrElse(null);
+                var last = _solver.SolveFrom(_currentGrid, portal.DestinationCell, goal).GetOrElse(null);
+                if (first == null || last == null) continue;
+                if (first.Count + last.Count - 1 < path.Count) return first;
+                foreach (var cell in path) if (cell == portal.SourceCell) return first;
+            }
+            return path;
         }
 
         private void CollectAt(MazeCell cell)

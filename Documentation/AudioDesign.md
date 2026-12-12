@@ -1,44 +1,46 @@
-# Beatitude Audio Architecture & Adaptive Soundscape
+# Beatitude sound design
 
-## Core Design Principle
-Every sound in Beatitude is diegetic or procedural. The rolling orb *is* the instrument; wall impacts resonate in the current biome's musical scale; UI transitions sound like physical stone and ceramic mechanisms.
+## Hear the five spaces
 
-## FMOD Event Hierarchy (`Beatitude.Audio.AudioEvents`)
+Run this from the repository root with .NET 8. The optional final argument sets a different output path.
 
-| Constant             | FMOD Path                   | Description                                           |
-|----------------------|-----------------------------|-------------------------------------------------------|
-| `Music_Ambient`      | `event:/Music/Ambient`      | Primary adaptive multi-layer score                    |
-| `Music_Chase`        | `event:/Music/Chase`        | Timed-mode rhythmic accompaniment                     |
-| `World_Roll`         | `event:/World/PlayerRoll`   | Continuous velocity-modulated marble roll             |
-| `World_WallHit`      | `event:/World/WallHit`      | Scale-quantized tonal wall impact                     |
-| `World_PortalEnter`  | `event:/World/PortalEnter`  | Harmonic shimmer on portal traversal                  |
-| `World_ConveyorHum`  | `event:/World/ConveyorHum`  | Spatialized drone on conveyor tiles                   |
-| `Collect_Orb`        | `event:/Collect/Orb`        | Bell harmonic pickup chime                            |
-| `Collect_Key`        | `event:/Collect/Key`        | Mechanism unlock chord                                |
-| `Level_Complete`     | `event:/Level/Complete`     | Ascending cadence resolution                          |
-| `Level_Start`        | `event:/Level/Start`        | Warm introductory pad swell                           |
-| `UI_MenuOpen`        | `event:/UI/MenuOpen`        | Diegetic stone slide                                  |
-| `UI_ButtonTap`       | `event:/UI/ButtonTap`       | Ceramic tactile tap                                   |
-| `UI_Transition`      | `event:/UI/Transition`      | Soft air transition                                   |
-
-## Adaptive FMOD Parameters (`MusicParameterController`)
-
-```text
-  MessagePipe Gameplay Events
-  ├── PlayerPositionChangedEvent ──► TargetSpeed & TargetProgress
-  ├── WallCollisionEvent         ──► +TargetTension spike & World_WallHit
-  ├── CollectiblePickedUpEvent   ──► -TargetTension relief & Collect_Orb
-  ├── BiomeChangedEvent          ──► FMOD "Biome" [0..4]
-  └── LevelCompletedEvent        ──► TargetTension=0, TargetProgress=1
-                 │
-                 ▼
-  MusicParameterController.Step(dt)
-  (Smooth exponential lerp + natural tension decay)
-                 │
-                 ▼
-  IAudioService (FMODAudioService)
-  ├── "Tension"  [0.0 .. 1.0]
-  ├── "Progress" [0.0 .. 1.0]
-  ├── "Speed"    [0.0 .. 1.0]
-  └── "Biome"    [0 .. 4]
+```powershell
+dotnet run --project Tools/ScorePreview/ScorePreview.csproj -c Release
 ```
+
+The renderer writes `artifacts/Beatitude.wav`, a 60-second 48 kHz stereo PCM file. It feeds scripted movement and interactions into the game's synthesizer. Each section is twelve seconds long. The final fade is specific to the preview.
+
+| Start | Biome | Listen for |
+|---|---|---|
+| 0 s | Stone Sanctuary | A soft low fifth under a ceramic strike, with a slow pulse |
+| 12 s | Hanging Garden | A quicker, woody third harmonic and a short gate response |
+| 24 s | Crystal Cavern | High, glassy partials with longer reflections |
+| 36 s | Obsidian Void | The lowest register, the longest tail and a sweeping portal phrase |
+| 48 s | Cloud Citadel | Bright upper notes and a two-note turn on the wind platform |
+
+The score is original. Its building blocks are a 64-pulse phrase, open fifths, a pentatonic line, detuned sustained voices, filtered noise and separate reverberant spaces for music and effects. No external recordings, sound banks or network requests are needed.
+
+## Compose on the map
+
+Select an island and open **Compose a melody**. Each of the eight pads cycles through Do, Re, Mi, Sol, La and a rest. The playhead follows the audio clock. Reduce motion disables the highlight. A tap sounds through the music bus, so effects can stay muted. During gameplay the custom eight beats alternate with eight beats of the procedural line. Each island's pattern is stored with its mastery data, including in manual cloud backups.
+
+To render the same pattern in all five keys, pass the output path and eight digits to the preview tool. Zero is a rest, and 1–5 are the five notes.
+
+```powershell
+dotnet run --project Tools/ScorePreview/ScorePreview.csproj -c Release -- artifacts/IslandMelody.wav 10305402
+```
+
+## How play shapes the mix
+
+- The pearl adds rolling grain as its speed increases. Extra notes fill selected rests during movement. Progress raises the response register and collisions briefly tighten the pulse.
+- Impact strength changes both the tone and weight of a knock. A short cooldown prevents a wall from chattering. Impact and pickup positions are projected onto the camera's horizontal axis.
+- Each pickup ascends a scale with a delayed overtone. Passage through a portal sweeps across the stereo field. The finish adds a staggered four-note resolution.
+- Menus and pause duck the score. Master, music and effects faders apply independently after the reflections. Controls persist through the normal save path.
+
+## Runtime and verification
+
+`MusicParameterController` and `AmbienceController` translate MessagePipe events into `IAudioService` calls. In the default build, `FMODAudioService` routes these to `SanctuaryChimes`. A Unity AudioSource hosts the audio filter. The optional `FMOD_LIVE` build routes events to a separately configured FMOD installation.
+
+`SanctuaryScore` runs on the audio thread. A bounded, single-producer queue carries gestures from the main thread. Voices, the sine table and feedback delays are allocated outside the callback. Each bus uses a damped four-line delay network. A device configuration change rebuilds sample-rate-dependent buffers while retaining the current controls. The engine folds down to mono or uses the front stereo pair for multichannel output.
+
+On device, check phone speakers and headphones. Hold against a wall, cross a gate, jump through a portal and restart while a chord rings. Verify each fader independently, then switch output devices while paused. Profile callback duration, frame allocations and dropouts over a long session. The standalone render cannot measure the Unity mixer, hardware latency or interruptions.

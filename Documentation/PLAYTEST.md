@@ -12,13 +12,48 @@ Daily maze uses a seven by seven Garden board shared by UTC date. A run keeps th
 | Hanging Garden | 6 | Gold plate opens a bonus passage. The original route stays valid |
 | Crystal Cavern | 11 | Blue inlay lowers drag |
 | Obsidian Void | 16 | Violet portal jumps forward once. The return path stays open |
-| Cloud Citadel | 21 | Teal inlay pushes toward the exit. Amber slows the pearl |
+| Cloud Citadel | 21 | The teal platform turns between open paths and pushes while aligned. Amber slows the pearl |
 
 The five chapters repeat. Adaptive boards are capped at 12 cells per side for readability. The current size cap, time targets and feedback effects are tuning choices pending observed play. These are initial biome mechanics with shared architecture and palette changes. Each biome still needs an art and game-feel review on a phone.
 
+## Offline challenges and ghosts
+
+From Challenges, change Biome or Size and shuffle until you find a layout you like. The preview shows the initial passages before mechanisms activate. Entering a valid code rebuilds the board including crystal placement. Check that a mistyped character disables Play and Copy, and that Shuffle recovers. Compare these fixtures on two installations.
+
+| Maze | Code | Size |
+|---|---|---|
+| Stone Sanctuary | B1-0000-7T80-5K | 5×5 |
+| Hanging Garden | B1-0002-5P19-EJ | 7×7 |
+| Crystal Cavern | B1-000D-RWJD-M4 | 8×8 |
+| Obsidian Void | B1-1GH1-Y9BD-3Z | 8×8 |
+| Cloud Citadel | B1-0006-1DMH-R0 | 9×9 |
+
+B1 encodes a signed seed, biome, size and crystal count with a checksum. Keep the generator, collectible stream and mechanism placement stable for this version. A code shares only the board. It carries no time, movement, player identity or proof of a result.
+
+Unassisted campaign, daily and practice finishes update an on-device list of ten recently completed layouts. Each keeps the fastest time, its move count and, for times up to three minutes, a compressed path sampled at 12 Hz. Longer times still qualify for records. These local gameplay records are separate from optional statistics. The Show best run setting controls visibility. It does not disable recording. Only an explicit Copy writes to the clipboard.
+
+Verify replay after relaunch, pause and restart. Check the pace ring disappears when the best time elapses, hides for reduced motion and jumps across portals. A failed save must block Race again until retry succeeds. A campaign or daily rematch uses practice mode. It must never award another campaign clear or daily credit.
+
+## Reviewing a run
+
+After an unassisted clear of three minutes or less, select Watch replay. Pause the clock, drag to the middle and check 0.5×, 1× and 2× playback. Back should return to results without advancing progression. Race again and compare your teal pearl to the ring for your previous best or rival. Each stops when it reaches the finish. Portal jumps should leave a break in the trace. In the Garden, the gate opens on the first recorded plate visit by either runner. Verify that reduced motion starts paused and that a personal best is still viewable from Challenges after a relaunch.
+
+## Atlas, wind and sound
+
+1. Select the chapter name and rotate the map by dragging, tapping an island or using the arrows. The first 25 campaign layouts cleared with this version are kept for replay. A previously cleared maze with no saved layout stays disabled. Practice leaves campaign progress alone.
+2. Check the six mastery goals under the map. Each new badge alternates a pearl and a trail. Select a reward, go back and relaunch. Check the chosen finish in the next maze.
+3. Use Hint near a gate and a portal. The next four steps should reroute with the pearl for five seconds. Assisted clears still advance a journey but cannot replace ghost records or be posted.
+4. Play Cloud Citadel and wait on the teal platform. It pauses between turns and pushes only into open paths. Check the lighting over two minutes. Reduced motion should leave a static sky and snap the directional marker without changing the physics.
+5. Pick an island and compose a melody. Check the note pads, undo, the original score and persistence after relaunch. Verify that a different island retains its own music. Inspecting the map without editing should leave the save file untouched.
+6. Follow the [audio checklist](AudioDesign.md). Test independent volume sliders on the title and pause screens. Verify the end chord rings over the results screen.
+
+## Weekly and cross-device checks
+
+Follow the [server guide](../Server/README.md) using isolated test keys. Play the weekly board with the server stopped, then start the server and share the run. Race its ghost from a second installation. Confirm weekly standings are independent from per-maze standings. Compare, upload and restore progress. Change the remote revision before confirming another transfer and verify the conflict leaves both copies intact.
+
 ## Data and compatibility
 
-The v2 JSON format adds optional difficulty and tilt dead zone fields. Missing optional fields use defaults. An existing level index remains valid, but the new opening seeds and size policy can change an unfinished board on upgrade. A level starts over on relaunch. The current adaptive score persists. The rolling performance samples, derivative and mastery streak start fresh after relaunch, so more distant future difficulty can diverge across sessions.
+The v2 JSON format adds optional difficulty, tilt dead zone, mastery, atlas and replay fields. Missing optional fields use defaults. An existing level index remains valid, but the new opening seeds and size policy can change an unfinished board on upgrade. A level starts over on relaunch. The current adaptive score persists. The rolling performance samples, derivative and mastery streak start fresh after relaunch, so more distant future difficulty can diverge across sessions.
 
 Saves require numeric integer progression.currentLevel after migration. Missing progression, missing current level, invalid values or duplicate keys are rejected. This deliberately rejects settings-only files that used to look like a fresh journey. Recovery tries the rotating backups. If none are readable, keep all files and investigate before reset. A newer-version save is protected. Use disposable app data to simulate corruption. Do not overwrite a real journey to test recovery.
 
@@ -39,7 +74,9 @@ The first command checks GUIDs, references and the portable tests. The second ad
 
 ## Validation evidence
 
-- Windows managed run with .NET 8.0.318 passed all 140 portable tests. A separate managed harness passed 176 tests including those 140 and the save, progression, analytics and gameplay mechanism fixtures. This harness uses locally compiled assemblies and cached references. It does not run Unity's player loop.
+- The portable suite passed 168 tests. An expanded .NET 8 harness passed 223 tests including those 168 and managed save, progression, analytics, audio and gameplay fixtures. This run uses cached Unity references outside the Unity player loop.
+- All five Node service tests passed. The compiled C# client exchanged a 20-second weekly ghost and a progress snapshot over loopback, verified separate keys and rejected a stale write.
+- Static validation checked 311 asset GUIDs and 191 literal UI references. The five-biome WAV rendered with a peak of 0.412 and RMS of 0.082.
 - All twelve project assemblies compiled using Roslyn and installed Unity references. Both Stone shader stages compiled with DXC against cached URP includes for D3D11. Metal and mobile Vulkan variants remain unverified.
 - Physics regressions cover four illegal diagonals at three step sizes. Five guided routes were traversed with feedback-controlled input and no teleport. At three difficulty settings the first 50 campaign levels generated reachable exits and identical connections on a second generation.
 - Static browser layout previews approximate UXML and USS with the actual font and illustration. They do not prove Unity layout, focus or shader behavior.

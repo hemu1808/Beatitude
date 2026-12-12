@@ -15,6 +15,9 @@
 /.github/build/obj/
 *.csproj
 !.github/build/*.csproj
+!Tools/ScorePreview/ScorePreview.csproj
+/Tools/ScorePreview/bin/
+/Tools/ScorePreview/obj/
 !.github/build/tests/*.csproj
 /.github/build/tests/bin/
 /.github/build/tests/obj/

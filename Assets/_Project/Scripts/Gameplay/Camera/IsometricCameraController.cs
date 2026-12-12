@@ -110,7 +110,11 @@ namespace Beatitude.Gameplay.Camera
                     float width = ProjectExtent(half, transform.right) + 0.55f;
                     float height = ProjectExtent(half, transform.up) + 0.75f;
                     _lens.orthographic = true;
-                    _lens.orthographicSize = Mathf.Max(width / Mathf.Max(0.1f, _lens.aspect), height / 0.71f);
+                    _arrival = ReduceMotion ? 0 : Mathf.Max(0, _arrival - deltaTime / 1.65f);
+                    float ease = Mathf.SmoothStep(0, 1, _arrival);
+                    float size = Mathf.Max(width / Mathf.Max(.1f, _lens.aspect), height / .71f);
+                    _lens.orthographicSize = size * (1 + .2f * ease);
+                    desired += transform.up * (size * .07f * ease);
                 }
                 transform.position = desired + shakeOffset;
                 return;
@@ -140,6 +144,14 @@ namespace Beatitude.Gameplay.Camera
             half.x * Mathf.Abs(axis.x) + half.y * Mathf.Abs(axis.y) + half.z * Mathf.Abs(axis.z);
 
         /// <inheritdoc />
+        private int _lastBiome = -1;
+        private float _arrival;
+        public void Arrive(int biome)
+        {
+            _arrival = _lastBiome == biome || ReduceMotion ? 0 : 1;
+            _lastBiome = biome;
+        }
+
         public void SetTargetPosition(Vector3 targetPosition)
         {
             _targetPosition = targetPosition;
