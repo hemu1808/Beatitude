@@ -22,6 +22,12 @@ Choose **Compose a melody** on any island and tap the eight pads to cycle throug
 
 Open **Controls** to adjust the master, music and effects mix. To hear a one-minute [preview of all five soundscapes](Documentation/AudioDesign.md), run `dotnet run --project Tools/ScorePreview/ScorePreview.csproj -c Release` with .NET 8. The generated file is `artifacts/Beatitude.wav`.
 
+### Audio checks and listening room
+
+With .NET 8, PowerShell and Node.js 22, run `./Tools/validate-beatitude.ps1 -PortableOnly -RequireNode` from the project root. Open `artifacts/AudioQuality.html` to switch between the complete soundtrack and isolated effects, seek by biome and review peak levels. Keep the HTML and audio files together. For an optional A/B comparison, copy an earlier 60-second render to `artifacts/Previous.wav` before running the checks.
+
+The Code Quality workflow runs the same command on pushes and pull requests to main. The **beatitude-audio** artifact contains both WAVs and the HTML, Markdown and JSON results.
+
 ## Weekly race and optional online play
 
 Choose **Challenges → Weekly race & online** for the weekly maze. It changes at midnight UTC on Monday and can be played offline. The optional [Node service](Server/README.md) adds shared top-50 boards, rival ghost races and manual cross-device backup and restore. To test on the same machine with Node 22 or later, run `node Server/server.mjs`. Nothing is uploaded automatically.

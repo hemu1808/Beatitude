@@ -6,6 +6,8 @@
 
 The current build includes deterministic challenges, recorded ghosts and replay comparisons, an interactive island map, mastery rewards, hints, weather, rotating platforms and an eight-beat music box. [Sound design](Documentation/AudioDesign.md) explains how to render the five biomes from the same synthesizer as the game.
 
+The [audio verification guide](Documentation/AudioDesign.md) covers the material-dependent rolling sounds, pickup and mechanism variations, and ten per-biome WAV checks. The license-independent validation command is `./Tools/validate-beatitude.ps1 -PortableOnly -RequireNode`. Open `artifacts/AudioQuality.html` after it finishes.
+
 The optional [race and save service](Server/README.md) supports weekly and per-maze leaderboards, asynchronous races and manual cloud transfers. Loopback checks passed. Public hosting, competitive score verification and mobile runtime validation remain open. See the [playtest guide](Documentation/PLAYTEST.md) for the current validation record. The original planning notes below are historical.
 
 > Canonical project memory for analysis, implementation planning, walkthroughs, deployment and validation. Keep and update this file for the lifetime of the project.

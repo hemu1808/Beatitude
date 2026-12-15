@@ -30,6 +30,7 @@ namespace Beatitude.Audio
         private IDisposable _subscriptions;
         private int _mazeWidth = 10;
         private int _mazeHeight = 10;
+        private int _remainingCrystals;
 
         private float _targetTension;
         private float _targetProgress;
@@ -159,13 +160,12 @@ namespace Beatitude.Audio
         public void OnCollectiblePickedUp(CollectiblePickedUpEvent evt)
         {
             _targetTension = Mathf.Clamp01(_targetTension - CollectibleTensionRelief);
-            _audioService.PlayOneShot(AudioEvents.Collect_Orb, evt.CellX, 0f, evt.CellY, Pan(evt.CellX, evt.CellY));
+            bool complete = _remainingCrystals > 0 && --_remainingCrystals == 0;
+            _audioService.PlayOneShot(complete ? AudioEvents.Collect_FullSet : AudioEvents.Collect_Orb,
+                evt.CellX, 0f, evt.CellY, Pan(evt.CellX, evt.CellY));
         }
 
-        // Horizontal projection of the board axes for the isometric camera.
-        private float Pan(int x, int y) =>
-            Mathf.Clamp(.82f * (x / Mathf.Max(1f, _mazeWidth - 1) - .5f)
-                      - .57f * (y / Mathf.Max(1f, _mazeHeight - 1) - .5f), -.6f, .6f);
+        private float Pan(int x, int y) => AudioEvents.BoardPan(x, y, _mazeWidth, _mazeHeight);
 
         /// <summary>
         /// Handles biome changes by immediately updating the FMOD Biome parameter.
@@ -191,6 +191,7 @@ namespace Beatitude.Audio
         /// </summary>
         public void OnMazeGenerated(MazeGeneratedEvent evt)
         {
+            _remainingCrystals = evt.CollectiblesTotal;
             _mazeWidth = Mathf.Max(1, evt.Width);
             _mazeHeight = Mathf.Max(1, evt.Height);
             _targetTension = 0f;

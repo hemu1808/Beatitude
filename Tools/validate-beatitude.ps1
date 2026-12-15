@@ -2,7 +2,8 @@
 param(
     [ValidateSet('Tests','Android','iOS')][string]$Target = 'Tests',
     [string]$Editor,
-    [switch]$PortableOnly
+    [switch]$PortableOnly,
+    [switch]$RequireNode
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -10,8 +11,8 @@ Push-Location -LiteralPath $root
 try {
     $version = ((Get-Content ProjectSettings/ProjectVersion.txt -First 1) -split ': ')[1]
     if (!$Editor) { $Editor = "C:/Program Files/Unity/Hub/Editor/$version/Editor/Unity.exe" }
-    $sdk = Join-Path (Split-Path -Parent $Editor) 'Data/DotNetSdk/dotnet.exe'
-    if (!(Test-Path -LiteralPath $sdk)) { $sdk = (Get-Command dotnet).Source }
+    $sdk = if ($env:OS -eq 'Windows_NT') { Join-Path (Split-Path -Parent $Editor) 'Data/DotNetSdk/dotnet.exe' }
+    if (!$sdk -or !(Test-Path -LiteralPath $sdk)) { $sdk = (Get-Command dotnet).Source }
 
     $ids = @{}
     foreach ($asset in Get-ChildItem Assets -Recurse -Force) {
@@ -38,6 +39,19 @@ try {
     Write-Output "Checked $($ids.Count) GUIDs and $($bindings.Count) literal UI references."
     & $sdk test .github/build/tests/Beatitude.Core.Tests.csproj -c Release -p:TreatWarningsAsErrors=true
     if ($LASTEXITCODE -ne 0) { throw 'Portable tests failed.' }
+    $preview = 'Tools/ScorePreview/ScorePreview.csproj'
+    & $sdk run --project $preview -c Release -- artifacts/Beatitude.wav
+    if ($LASTEXITCODE -ne 0) { throw 'Journey sound render failed.' }
+    & $sdk run --project $preview -c Release --no-build -- artifacts/Effects.wav --effects
+    if ($LASTEXITCODE -ne 0) { throw 'Isolated effects render failed.' }
+    if (Get-Command node -ErrorAction SilentlyContinue) {
+        & node --test Tools/audio-quality.test.mjs Server/server.test.mjs
+        if ($LASTEXITCODE -ne 0) { throw 'Audio analyzer or server tests failed.' }
+        & node Tools/audio-quality.mjs artifacts
+        if ($LASTEXITCODE -ne 0) { throw 'Audio quality failed. See artifacts/AudioQuality.md.' }
+    }
+    elseif ($RequireNode) { throw 'The full checks require Node.js 22 or later.' }
+    else { Write-Warning 'Node.js was not found. Skipped WAV analysis and race service tests.' }
     if ($PortableOnly) { return }
     if (!(Test-Path -LiteralPath $Editor)) { throw "Missing Unity $version at $Editor" }
     $logs = Join-Path $root ('artifacts/validation-' + [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fff'))

@@ -83,7 +83,9 @@ namespace Beatitude.Audio
             _playedEventsHistory.Add(eventPath);
 
 #if FMOD_LIVE
-            FMODUnity.RuntimeManager.PlayOneShot(eventPath, new Vector3(x, y, z));
+            // Retain compatibility with banks built before the procedural FullSet variation.
+            string path = eventPath == AudioEvents.Collect_FullSet ? AudioEvents.Collect_Orb : eventPath;
+            FMODUnity.RuntimeManager.PlayOneShot(path, new Vector3(x, y, z));
 #else
             if (_chimes != null) _chimes.PlayCue(eventPath, pan, strength);
 #endif
@@ -101,7 +103,8 @@ namespace Beatitude.Audio
             if (_chimes != null) _chimes.Parameter(name, value);
 
 #if FMOD_LIVE
-            FMODUnity.RuntimeManager.StudioSystem.setParameterByName(name, value);
+            if (name != AudioEvents.Param_Surface && name != AudioEvents.Param_Pan)
+                FMODUnity.RuntimeManager.StudioSystem.setParameterByName(name, value);
 #endif
 
             _parameterPublisher?.Publish(new MusicParameterChangedEvent

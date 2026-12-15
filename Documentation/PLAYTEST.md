@@ -64,19 +64,19 @@ The local play statistics setting defaults off for new saves. Previously stored 
 From the repository root with Unity closed, run one command according to the desired scope.
 
 ~~~powershell
-./Tools/validate-beatitude.ps1 -PortableOnly
+./Tools/validate-beatitude.ps1 -PortableOnly -RequireNode
 ./Tools/validate-beatitude.ps1
 ./Tools/validate-beatitude.ps1 -Target Android
 ./Tools/validate-beatitude.ps1 -Target iOS
 ~~~
 
-The first command checks GUIDs, references and the portable tests. The second adds the project EditMode and PlayMode assemblies and checks NUnit XML. The mobile commands require both suites to pass and use the selected target for a development APK or unsigned Xcode export. Unity may change the active build target and reimport assets. The script uses the Editor version in ProjectSettings. Pass -Editor with the executable path if installed elsewhere. Reports go into artifacts and development builds into Builds. The Unity menu also offers Beatitude > Build > Development player for active mobile target.
+The first command checks GUIDs, UI references and portable tests, renders the score and isolated effects, and runs the WAV analyzer and service tests. Install Node.js 22 and .NET 8 for this workflow. See the [audio measurements](AudioDesign.md) and open `artifacts/AudioQuality.html` to compare the mixes. The second adds the project EditMode and PlayMode assemblies and checks NUnit XML. The mobile commands require both suites to pass and use the selected target for a development APK or unsigned Xcode export. Unity may change the active build target and reimport assets. The script uses the Editor version in ProjectSettings. Pass -Editor with the executable path if installed elsewhere. Reports go into artifacts and development builds into Builds. The Unity menu also offers Beatitude > Build > Development player for active mobile target.
 
 ## Validation evidence
 
-- The portable suite passed 168 tests. An expanded .NET 8 harness passed 223 tests including those 168 and managed save, progression, analytics, audio and gameplay fixtures. This run uses cached Unity references outside the Unity player loop.
-- All five Node service tests passed. The compiled C# client exchanged a 20-second weekly ghost and a progress snapshot over loopback, verified separate keys and rejected a stale write.
-- Static validation checked 311 asset GUIDs and 191 literal UI references. The five-biome WAV rendered with a peak of 0.412 and RMS of 0.082.
+- The portable suite passed 177 tests. An expanded .NET 8 harness passed 234 tests including those 177 and managed save, progression, analytics, audio and gameplay fixtures. This run uses cached Unity references outside the Unity player loop.
+- All five Node service tests and three audio analyzer tests passed. The compiled C# client exchanged a 20-second weekly ghost and a progress snapshot over loopback, verified separate keys and rejected a stale write.
+- Static validation checked 312 asset GUIDs and 191 literal UI references. All ten biome sections passed. The full journey rendered at a sample peak of 0.379 and RMS of 0.080. The isolated effects peaked at 0.208 with RMS of 0.027.
 - All twelve project assemblies compiled using Roslyn and installed Unity references. Both Stone shader stages compiled with DXC against cached URP includes for D3D11. Metal and mobile Vulkan variants remain unverified.
 - Physics regressions cover four illegal diagonals at three step sizes. Five guided routes were traversed with feedback-controlled input and no teleport. At three difficulty settings the first 50 campaign levels generated reachable exits and identical connections on a second generation.
 - Static browser layout previews approximate UXML and USS with the actual font and illustration. They do not prove Unity layout, focus or shader behavior.

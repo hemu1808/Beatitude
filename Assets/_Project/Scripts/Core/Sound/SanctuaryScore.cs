@@ -3,7 +3,7 @@ using System.Threading;
 
 namespace Beatitude.Core.Sound
 {
-    public enum Strike { Touch, Arrive, Stone, Gem, Passage, Turn, Resolve }
+    public enum Strike { Touch, Arrive, Stone, Gem, Passage, Turn, Resolve, FullSet, Wind }
 
     /// <summary>Single producer (game) and one consumer (audio callback). All clocks count samples.</summary>
     public sealed class SanctuaryScore
@@ -18,6 +18,7 @@ namespace Beatitude.Core.Sound
         private struct Voice
         {
             public float Phase, Step, Partial, Ratio, Harmonic, Attack, Decay, Gain, Left, Right;
+            public float BrightnessDecay, MalletPhase, MalletStep, MalletGain, MalletDecay;
             public int Age, Duration;
             public bool Bed;
         }
@@ -38,14 +39,19 @@ namespace Beatitude.Core.Sound
             return table;
         }
 
-        private readonly Voice[] _voices = new Voice[32];
+        // Separate polyphony budgets keep repeated taps from cancelling a cadence or its accompaniment.
+        private const int ScoreVoices = 14, EffectEnd = 34, CadenceVoices = 8;
+        private readonly Voice[] _voices = new Voice[EffectEnd + CadenceVoices];
+        private readonly PearlFoley _foley;
         private readonly Gesture[] _queue = new Gesture[32];
         private readonly Space _hall, _room;
         private readonly int _rate;
         private readonly float _slew;
         private int _write, _read, _world = -1, _beat, _countdown, _pickup, _impactDelay;
-        private uint _seed = 479823u;
-        private float _air, _grain, _drift, _roll, _master, _music, _fx, _ambience;
+        private float _roll, _master, _music, _fx, _ambience, _duck, _duckTarget;
+        private int _duckHold, _touchDelay;
+        public volatile PearlSurface Surface;
+        public volatile float Pan;
         // Immutable strings cross the thread boundary as one value. Only the consumer owns the beat clock.
         private volatile string _melody;
         private volatile bool _preview;
@@ -80,8 +86,11 @@ namespace Beatitude.Core.Sound
         public SanctuaryScore(int rate)
         {
             if (rate < 8000 || rate > 384000) throw new ArgumentOutOfRangeException(nameof(rate));
+            // Initialize the table on the producer thread before Unity requests samples.
+            _ = Table.Length;
             _rate = rate;
             _slew = 90f / rate;
+            _foley = new PearlFoley(rate);
             _hall = new Space(rate, .84f);
             _room = new Space(rate, .76f);
         }
@@ -92,12 +101,13 @@ namespace Beatitude.Core.Sound
         private void Enqueue(Gesture gesture)
         {
             int next = (_write + 1) % _queue.Length;
-            if (next == Volatile.Read(ref _read)) return;
+            int free = (Volatile.Read(ref _read) - next + _queue.Length) % _queue.Length;
+            if (free == 0 || (free <= 2 && gesture.Cue != Strike.Resolve && gesture.Cue != Strike.Arrive)) return;
             _queue[_write] = gesture;
             Volatile.Write(ref _write, next);
         }
 
-        private static float Sine(float x)
+        internal static float Sine(float x)
         {
             float index = x * 4096;
             int i = (int)index;
@@ -107,25 +117,45 @@ namespace Beatitude.Core.Sound
         private static float Unit(float x) => x > 0 ? Math.Min(x, 1) : 0;
         private static float Limit(float x) => x / (1 + Math.Abs(x));
 
-        private void Note(int semitones, float gain, float seconds, float pan, float delay = 0,
-            bool music = false, bool pad = false, float attack = .006f)
+        // Snap the inaudible end of ramps to the target, avoiding subnormal values on a muted bus.
+        internal static float Smooth(float value, float target, float amount)
         {
-            // Drop low priority notes on overload rather than abruptly cutting a ringing note.
-            for (int i = 0; i < _voices.Length; i++)
+            float delta = target - value;
+            return Math.Abs(delta) < 1e-12f ? target : value + amount * delta;
+        }
+
+        private void Note(int semitones, float gain, float seconds, float pan, float delay = 0,
+            bool music = false, bool pad = false, float attack = .006f, bool cadence = false)
+        {
+            int first = music ? 0 : cadence ? EffectEnd : ScoreVoices;
+            int end = music ? ScoreVoices : cadence ? _voices.Length : EffectEnd;
+            for (int i = first; i < end; i++)
             {
                 ref Voice v = ref _voices[i];
                 if (v.Duration != 0) continue;
                 v = new Voice {
                     Step = Tonic[_world] * (float)Math.Pow(2, semitones / 12.0) / _rate,
                     Ratio = pad ? 1.004f : Overtones[_world],
-                    Harmonic = pad ? .58f : _world == 2 ? .36f : .21f,
+                    Harmonic = pad ? .58f : _world == 2 ? .43f : .30f,
+                    BrightnessDecay = pad ? 1 : (float)Math.Exp(-11 / (_rate * seconds)),
+                    MalletDecay = (float)Math.Exp(-48.0 / _rate),
                     Age = -(int)(_rate * delay), Duration = (int)(seconds * _rate),
                     Attack = 1f / (_rate * attack), Decay = (float)Math.Exp(-7 / (_rate * seconds)),
                     Gain = gain, Left = 1 - pan, Right = 1 + pan, Bed = music
                 };
+                // A short, slightly inharmonic attack melts into a warmer fundamental.
+                v.MalletStep = v.Step * (_world == 2 ? 6.17f : _world == 1 ? 4.23f : 3.11f);
+                if (!pad && v.MalletStep < .46f) v.MalletGain = music ? .09f : .22f;
                 if (v.Ratio * v.Step >= .48f) v.Harmonic = 0;
                 return;
             }
+        }
+
+        private void MakeRoom(float amount, float hold)
+        {
+            if (_duckHold > 0 && _duckTarget >= amount) return;
+            _duckTarget = amount;
+            _duckHold = (int)(_rate * hold);
         }
 
         private void Respond(Gesture hit)
@@ -138,7 +168,11 @@ namespace Beatitude.Core.Sound
             float pan = hit.Pan;
             switch (hit.Cue)
             {
-                case Strike.Touch: Note(19, .067f, .47f, .09f); break;
+                case Strike.Touch:
+                    if (_touchDelay > 0) break;
+                    _touchDelay = _rate / 16;
+                    Note(19, .066f, .44f, .09f);
+                    break;
                 case Strike.Stone:
                     if (_impactDelay > 0) break;
                     _impactDelay = _rate / 6;
@@ -146,14 +180,28 @@ namespace Beatitude.Core.Sound
                     Note(-5, .037f + .072f * weight, .14f + .15f * weight, pan, attack: .002f);
                     Note(19, .026f * weight, .08f, pan + .12f, attack: .001f);
                     break;
+                case Strike.FullSet:
                 case Strike.Gem:
+                    MakeRoom(.20f, .23f);
+                    if (hit.Cue == Strike.FullSet)
+                    {
+                        // The final pickup answers the pearl with an open fifth in the opposite ear.
+                        Note(7, .077f, 3.6f, -pan, .16f, attack: .025f);
+                        Note(24, .069f, 3.2f, -pan * .6f, .34f, attack: .024f);
+                    }
                     int key = Steps[_pickup++ % Steps.Length];
                     Note(key, .145f, 2.9f, pan - .14f);
                     Note(key + 12, .054f, 1.7f, pan + .29f, .068f);
                     break;
                 case Strike.Passage:
+                    MakeRoom(.26f, .39f);
                     for (int i = 0; i < Steps.Length; i++)
                         Note(Steps[i], .064f, 2.7f, i * .24f - .6f, i * .065f, attack: .032f);
+                    break;
+                case Strike.Wind:
+                    Note(7, .084f, 1.35f, -.36f, attack: .062f);
+                    Note(19, .079f, 1.82f, .19f, .115f, attack: .082f);
+                    Note(21, .057f, 1.23f, .43f, .265f, attack: .056f);
                     break;
                 case Strike.Turn:
                     Note(0, .11f, .65f, -.32f);
@@ -165,10 +213,11 @@ namespace Beatitude.Core.Sound
                     Note(14, .08f, 3.6f, .3f, .31f, attack: .024f);
                     break;
                 case Strike.Resolve:
-                    Note(-12, .21f, 5.4f, 0, attack: .09f);
-                    Note(7, .14f, 4.8f, -.25f, .115f);
-                    Note(16, .136f, 4.5f, .27f, .29f);
-                    Note(24, .101f, 5.3f, -.12f, .63f);
+                    MakeRoom(.38f, .87f);
+                    Note(-12, .21f, 5.4f, 0, attack: .09f, cadence: true);
+                    Note(7, .14f, 4.8f, -.25f, .115f, cadence: true);
+                    Note(16, .136f, 4.5f, .27f, .29f, cadence: true);
+                    Note(24, .101f, 5.3f, -.12f, .63f, cadence: true);
                     break;
             }
         }
@@ -224,22 +273,34 @@ namespace Beatitude.Core.Sound
             }
 
             float gain = Unit(Master), music = Unit(Music), fx = Unit(Effects), presence = Unit(Presence);
+            _foley.SetContact(Surface, Pan, world);
             float speed = Unit(Speed) * Unit((presence - .7f) * 4);
             for (int i = 0; i < data.Length; i += channels)
             {
                 if (_countdown-- <= 0) PulseScore();
                 if (_impactDelay > 0) _impactDelay--;
-                _master += _slew * (gain - _master);
-                _music += _slew * (music - _music);
-                _fx += _slew * (fx - _fx);
-                _roll += .18f * _slew * (speed - _roll);
-                _ambience += .11f * _slew * (presence - _ambience);
+                if (_touchDelay > 0) _touchDelay--;
+                if (_duckHold > 0 && --_duckHold == 0) _duckTarget = 0;
+                _duck = Smooth(_duck, _duckTarget, (_duckTarget > _duck ? .87f : .055f) * _slew);
+                _master = Smooth(_master, gain, _slew);
+                _music = Smooth(_music, music, _slew);
+                _fx = Smooth(_fx, fx, _slew);
+                _roll = Smooth(_roll, speed, .18f * _slew);
+                _ambience = Smooth(_ambience, presence, .11f * _slew);
                 float ml = 0, mr = 0, sl = 0, sr = 0;
                 for (int j = 0; j < _voices.Length; j++)
                 {
                     ref Voice v = ref _voices[j];
                     if (v.Duration == 0 || v.Age++ < 0) continue;
                     float tone = Sine(v.Phase) + v.Harmonic * Sine(v.Partial);
+                    v.Harmonic *= v.BrightnessDecay;
+                    if (v.MalletGain > .00002f)
+                    {
+                        tone += v.MalletGain * Sine(v.MalletPhase);
+                        v.MalletPhase += v.MalletStep;
+                        v.MalletPhase -= (int)v.MalletPhase;
+                        v.MalletGain *= v.MalletDecay;
+                    }
                     float value = v.Gain * Math.Min(1, v.Age * v.Attack) * tone;
                     v.Phase += v.Step;
                     v.Phase -= (int)v.Phase;
@@ -251,22 +312,12 @@ namespace Beatitude.Core.Sound
                     else { sl += value * v.Left; sr += value * v.Right; }
                 }
 
-                _seed = unchecked(1664525u * _seed + 1013904223u);
-                float noise = _seed * (2f / uint.MaxValue) - 1;
-                _drift += .072f / _rate;
-                if (_drift >= 1) _drift--;
-                _air += (noise - _air) * (460f + 96f * world) / _rate;
-                _grain += (noise - _grain) * (2200 + _roll * 2200) / _rate;
-                float breeze = _air * (.034f + .019f * Sine(_drift));
-                float rolling = (_grain - _air) * _roll * .052f;
-                ml += breeze;
-                mr += .67f * breeze;
-                sl += rolling;
-                sr += rolling;
+                _foley.Mix(_roll, ref ml, ref mr, ref sl, ref sr);
                 _hall.Process(ref ml, ref mr);
                 _room.Process(ref sl, ref sr);
-                float l = Limit(_master * (ml * _music * _ambience + sl * _fx));
-                float r = Limit(_master * (mr * _music * _ambience + sr * _fx));
+                float bed = _music * _ambience * (1 - _duck * _fx);
+                float l = Limit(_master * (ml * bed + sl * _fx));
+                float r = Limit(_master * (mr * bed + sr * _fx));
                 if (channels == 1) data[i] = (l + r) * .5f;
                 else
                 {
@@ -283,12 +334,14 @@ namespace Beatitude.Core.Sound
             private readonly float[][] _lines;
             private readonly int[] _heads = new int[4];
             private float _feedback;
+            private readonly float _damping;
             public void SetDecay(float decay) => _feedback = decay * .5f;
             private readonly float[] _low = new float[4];
 
             public Space(int rate, float feedback)
             {
                 _feedback = feedback * .5f;
+                _damping = 1 - (float)Math.Pow(.61, 48000.0 / rate);
                 _lines = new[] { new float[rate * 61 / 1000], new float[rate * 83 / 1000],
                     new float[rate * 107 / 1000], new float[rate * 137 / 1000] };
             }
@@ -304,7 +357,7 @@ namespace Beatitude.Core.Sound
             {
                 for (int i = 0; i < 4; i++)
                 {
-                    float value = _low[i] + .39f * (_lines[i][_heads[i]] - _low[i]);
+                    float value = _low[i] + _damping * (_lines[i][_heads[i]] - _low[i]);
                     _low[i] = Math.Abs(value) < 1e-18f ? 0 : value;
                 }
                 float a = _low[0] + _low[1], b = _low[0] - _low[1];

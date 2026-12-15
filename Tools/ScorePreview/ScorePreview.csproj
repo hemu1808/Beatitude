@@ -6,6 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
-    <Compile Include="../../Assets/_Project/Scripts/Core/Sound/SanctuaryScore.cs" />
+    <Compile Include="../../Assets/_Project/Scripts/Core/Sound/*.cs" />
   </ItemGroup>
 </Project>

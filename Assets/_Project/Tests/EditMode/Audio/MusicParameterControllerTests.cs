@@ -89,6 +89,19 @@ namespace Beatitude.Tests.EditMode.Audio
         }
 
         [Test]
+        public void LastCrystal_PlaysOneAnswerAndResetsAtTheNextMaze()
+        {
+            _controller.OnMazeGenerated(new MazeGeneratedEvent { CollectiblesTotal = 2 });
+            _controller.OnCollectiblePickedUp(new CollectiblePickedUpEvent());
+            _controller.OnCollectiblePickedUp(new CollectiblePickedUpEvent());
+            _controller.OnMazeGenerated(new MazeGeneratedEvent { CollectiblesTotal = 1 });
+            _controller.OnCollectiblePickedUp(new CollectiblePickedUpEvent());
+            CollectionAssert.AreEqual(new[] { AudioEvents.Level_Start, AudioEvents.Collect_Orb,
+                AudioEvents.Collect_FullSet, AudioEvents.Level_Start, AudioEvents.Collect_FullSet },
+                _audioService.PlayedEventsHistory);
+        }
+
+        [Test]
         public void OnLevelCompleted_ResetsTensionAndSetsProgressToOne()
         {
             _controller.OnWallCollision(new WallCollisionEvent { ImpactForce = 5.0f });

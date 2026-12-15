@@ -25,10 +25,13 @@ namespace Beatitude.Tests.EditMode.Utilities
                     score.Render(samples, channels);
                     for (int i = 0; i < samples.Length; i += channels)
                     {
-                        if (!(Math.Abs(samples[i]) < 1)) Assert.Fail("Invalid sample");
+                        for (int c = 0; c < channels; c++)
+                        {
+                            if (!(Math.Abs(samples[i + c]) < 1)) Assert.Fail("Invalid sample");
+                            if (c >= 2 && samples[i + c] != 0) Assert.Fail("Unexpected surround channel");
+                        }
                         peak = Math.Max(peak, Math.Abs(samples[i]));
                         if (channels > 1) difference += Math.Abs(samples[i] - samples[i + 1]);
-                        if (channels > 2 && samples[i + 2] != 0) Assert.Fail("Unexpected center channel");
                     }
                 }
             }
@@ -101,6 +104,131 @@ namespace Beatitude.Tests.EditMode.Utilities
             for (int i = 0; i < 6; i++) b.Render(custom, 2);
             Assert.IsFalse(Array.Exists(custom, value => Math.Abs(value) > .000001f));
         }
+
+        [TestCase(PearlSurface.Ice)]
+        [TestCase(PearlSurface.Sand)]
+        [TestCase(PearlSurface.Wind)]
+        public void Contact_CrossfadesWithoutAPopAndChangesTheRollingSound(PearlSurface surface)
+        {
+            var stone = new SanctuaryScore(48000) { Music = 0, Presence = 1, Speed = .85f };
+            var other = new SanctuaryScore(48000) { Music = 0, Presence = 1, Speed = .85f };
+            var a = new float[24000];
+            var b = new float[a.Length];
+            stone.Render(a, 2);
+            other.Render(b, 2);
+            float previous = b[b.Length - 2];
+            other.Surface = surface;
+            stone.Render(a, 2);
+            other.Render(b, 2);
+            double difference = 0;
+            for (int i = 0; i < b.Length; i += 2)
+            {
+                float delta = b[i] - a[i];
+                difference += delta * delta;
+                if (Math.Abs(b[i] - previous) > .16f) Assert.Fail("Discontinuous contact");
+                previous = b[i];
+            }
+            Assert.Greater(difference, .05);
+        }
+
+        [TestCase(-1f)]
+        [TestCase(1f)]
+        public void Roll_FollowsThePearlAndStaysSilentAtRest(float pan)
+        {
+            var score = new SanctuaryScore(48000) { Music = 0, Presence = 1, Pan = pan };
+            var audio = new float[4800];
+            score.Render(audio, 2);
+            Assert.IsFalse(Array.Exists(audio, x => x != 0));
+            score.Speed = 1;
+            score.Render(audio, 2);
+            double left = 0, right = 0;
+            for (int i = 0; i < audio.Length; i += 2)
+            {
+                left += audio[i] * audio[i];
+                right += audio[i + 1] * audio[i + 1];
+            }
+            Assert.Greater(pan > 0 ? right : left, 2 * (pan > 0 ? left : right));
+        }
+
+        [Test]
+        public void EffectFlood_LeavesSpaceForTheFinishChord()
+        {
+            var busy = new SanctuaryScore(16000) { Music = 0 };
+            var finishing = new SanctuaryScore(16000) { Music = 0 };
+            for (int i = 0; i < 100; ++i)
+            {
+                busy.Play(Strike.Passage);
+                finishing.Play(Strike.Passage);
+            }
+            finishing.Play(Strike.Resolve);
+            var a = new float[32000];
+            var b = new float[a.Length];
+            busy.Render(a, 2);
+            finishing.Render(b, 2);
+            double difference = 0;
+            for (int i = 0; i < b.Length; i++)
+            {
+                difference += Math.Abs(a[i] - b[i]);
+                if (!(Math.Abs(b[i]) < .90f)) Assert.Fail("No headroom during a burst");
+            }
+            Assert.Greater(difference / b.Length, .01);
+        }
+
+        [Test]
+        public void FinalPickupAndWind_HaveDistinctMusicalResponses()
+        {
+            foreach (var pair in new[] { (Strike.Gem, Strike.FullSet), (Strike.Turn, Strike.Wind) })
+            {
+                var source = new SanctuaryScore(24000) { Music = 0 };
+                var variant = new SanctuaryScore(24000) { Music = 0 };
+                var a = new float[24000];
+                var b = new float[a.Length];
+                source.Play(pair.Item1);
+                variant.Play(pair.Item2);
+                source.Render(a, 2);
+                variant.Render(b, 2);
+                double difference = 0;
+                for (int i = 0; i < a.Length; i++) difference += Math.Abs(a[i] - b[i]);
+                Assert.Greater(difference / a.Length, .005);
+            }
+        }
+
+        [Test]
+        public void MasterMute_TakesEffectEvenDuringReverbAndRapidWorldChanges()
+        {
+            var score = new SanctuaryScore(48000) { Speed = 1, Presence = 1 };
+            var buffer = new float[2048];
+            for (int i = 0; i < 60; i++)
+            {
+                score.Biome = i % 5;
+                score.Play(Strike.FullSet);
+                if (i == 30) score.Master = 0;
+                score.Render(buffer, 2);
+            }
+            Assert.IsFalse(Array.Exists(buffer, x => !(Math.Abs(x) < .000001f)));
+        }
+
+#if NET8_0_OR_GREATER
+        [Test]
+        public void WarmRender_DoesNotAllocatePerCallback()
+        {
+            var score = new SanctuaryScore(48000) { Speed = 1, Presence = 1 };
+            var audio = new float[1024];
+            for (int i = 0; i < 16; i++)
+            {
+                score.Play(Strike.Gem);
+                score.Render(audio, 2);
+            }
+            long start = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 160; i++)
+            {
+                if (i % 19 == 0) score.Play(Strike.Gem);
+                score.Render(audio, 2);
+            }
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+            Assert.AreEqual(0, bytes);
+        }
+#endif
 
         [Test]
         public void WeeklyBoard_RollsOverOnMondayUtc()

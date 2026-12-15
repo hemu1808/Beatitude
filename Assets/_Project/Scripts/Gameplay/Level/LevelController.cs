@@ -4,6 +4,7 @@ using Beatitude.Audio;
 using Beatitude.Core.Collectibles;
 using Beatitude.Core.MazeGeneration;
 using Beatitude.Core.Scoring;
+using Beatitude.Core.Sound;
 using Beatitude.Core.Utilities;
 using Beatitude.Gameplay.Mechanisms;
 using Beatitude.Gameplay.Player;
@@ -147,6 +148,7 @@ namespace Beatitude.Gameplay.Level
             _movesUsed = 0;
             _isCompleted = false;
             _lastPlayerCell = _currentGrid.StartCell.GetOrElse(new MazeCell(0, 0));
+            Contact(_lastPlayerCell, PearlSurface.Stone);
 
             var metrics = _difficultyAnalyzer.Analyze(_currentGrid);
             var algo = LevelLoader.ResolveAlgorithm(_currentLevelData.Biome);
@@ -203,11 +205,15 @@ namespace Beatitude.Gameplay.Level
             }
 
             _movesUsed++;
+            bool onWind = false;
 
             for (int i = 0; i < _mechanisms.Count; i++)
             {
                 if (_mechanisms[i] is RotatingPlatformMechanism wind && wind.Pivot == cell)
+                {
+                    onWind = true;
                     _audioService?.PlayOneShot(AudioEvents.World_ConveyorHum);
+                }
                 if (_mechanisms[i] is PressurePlateMechanism plate)
                 {
                     if (plate.EvaluatePlayerCell(cell))
@@ -248,6 +254,8 @@ namespace Beatitude.Gameplay.Level
                 }
             }
 
+            Contact(cell, _iceCells.Contains(cell) ? PearlSurface.Ice : _sandCells.Contains(cell) ? PearlSurface.Sand :
+                onWind ? PearlSurface.Wind : PearlSurface.Stone);
             CollectAt(cell);
 
             if (_evaluator.HasReachedGoal(_currentGrid, cell))
@@ -300,6 +308,13 @@ namespace Beatitude.Gameplay.Level
                 foreach (var cell in path) if (cell == portal.SourceCell) return first;
             }
             return path;
+        }
+
+        private void Contact(MazeCell cell, PearlSurface surface)
+        {
+            _audioService?.SetGlobalParameter(AudioEvents.Param_Surface, (float)surface);
+            _audioService?.SetGlobalParameter(AudioEvents.Param_Pan,
+                AudioEvents.BoardPan(cell.X, cell.Y, _currentGrid.Width, _currentGrid.Height));
         }
 
         private void CollectAt(MazeCell cell)

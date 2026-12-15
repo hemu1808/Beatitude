@@ -1,4 +1,6 @@
 using Beatitude.Core.Collectibles;
+using Beatitude.Audio;
+using Beatitude.Core.Sound;
 using Beatitude.Core.Difficulty;
 using Beatitude.Systems.Save;
 using Beatitude.Systems.Progression;
@@ -59,6 +61,32 @@ namespace Beatitude.Tests.EditMode.Scoring
             race.Begin(new LevelData { Seed = level.Seed + 1 });
             Assert.IsNull(race.Rival);
             Assert.IsFalse(race.Assisted);
+        }
+
+        [Test]
+        public void LevelAudio_TracksActiveSurfacePanAndRestart()
+        {
+            using var sound = new FMODAudioService();
+            using var level = new LevelController(audioService: sound);
+            var data = new LevelData();
+            var grid = level.StartLevel(data);
+            var ice = new MazeCell(1, 0);
+            var sand = new MazeCell(0, 1);
+            var wind = new MazeCell(2, 2);
+            level.RegisterIceCell(ice);
+            level.RegisterSandCell(sand);
+            level.RegisterMechanism(RotatingPlatformMechanism.Wind(grid, wind, Direction.North));
+            level.OnPlayerEnteredCell(ice);
+            Assert.AreEqual((float)PearlSurface.Ice, sound.GetGlobalParameter(AudioEvents.Param_Surface));
+            float firstPan = sound.GetGlobalParameter(AudioEvents.Param_Pan);
+            level.OnPlayerEnteredCell(sand);
+            Assert.AreEqual((float)PearlSurface.Sand, sound.GetGlobalParameter(AudioEvents.Param_Surface));
+            Assert.Less(sound.GetGlobalParameter(AudioEvents.Param_Pan), firstPan);
+            level.OnPlayerEnteredCell(wind);
+            Assert.AreEqual((float)PearlSurface.Wind, sound.GetGlobalParameter(AudioEvents.Param_Surface));
+            CollectionAssert.Contains(sound.PlayedEventsHistory, AudioEvents.World_ConveyorHum);
+            level.StartLevel(data);
+            Assert.AreEqual((float)PearlSurface.Stone, sound.GetGlobalParameter(AudioEvents.Param_Surface));
         }
 
         [Test]

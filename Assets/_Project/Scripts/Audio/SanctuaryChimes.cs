@@ -57,6 +57,8 @@ namespace Beatitude.Audio
                 next.Effects = old.Effects;
                 next.Presence = old.Presence;
                 next.Speed = old.Speed;
+                next.Surface = old.Surface;
+                next.Pan = old.Pan;
                 next.Progress = old.Progress;
                 next.Tension = old.Tension;
             }
@@ -90,6 +92,8 @@ namespace Beatitude.Audio
                     break;
                 case AudioEvents.Param_Tension: _score.Tension = value; break;
                 case AudioEvents.Param_Speed: _score.Speed = value; break;
+                case AudioEvents.Param_Surface: _score.Surface = (PearlSurface)(int)value; break;
+                case AudioEvents.Param_Pan: _score.Pan = value; break;
                 case AudioEvents.Param_Progress: _score.Progress = value; break;
                 case "AmbienceIntensity": _score.Presence = value; break;
             }
@@ -105,8 +109,9 @@ namespace Beatitude.Audio
                 case AudioEvents.UI_Transition:
                 case AudioEvents.World_PortalEnter: _score.Play(Strike.Passage); break;
                 case AudioEvents.World_WallHit: _score.Play(Strike.Stone, pan, strength); break;
-                case AudioEvents.Collect_Key:
-                case AudioEvents.World_ConveyorHum: _score.Play(Strike.Turn); break;
+                case AudioEvents.Collect_Key: _score.Play(Strike.Turn); break;
+                case AudioEvents.World_ConveyorHum: _score.Play(Strike.Wind); break;
+                case AudioEvents.Collect_FullSet: _score.Play(Strike.FullSet, pan); break;
                 case AudioEvents.Collect_Orb: _score.Play(Strike.Gem, pan); break;
                 case AudioEvents.Level_Start: _score.Play(Strike.Arrive); break;
                 case AudioEvents.Level_Complete: _score.Play(Strike.Resolve); break;

@@ -51,7 +51,7 @@ jobs:
           exit $status
 
   code-quality:
-    name: Core build and NUnit tests
+    name: Core, audio and service checks
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -62,16 +62,25 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Build core and run engine-independent tests
-        run: dotnet test .github/build/tests/Beatitude.Core.Tests.csproj -c Release -p:TreatWarningsAsErrors=true
-
-      - name: Render the five-biome score
-        run: dotnet run --project Tools/ScorePreview/ScorePreview.csproj -c Release
-
-      - name: Set up Node for race service checks
+      - name: Set up Node for audio and race service checks
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: Test rankings, weekly rollover and cloud saves on loopback
-        run: node --test Server/server.test.mjs
+      - name: Run the portable suite and inspect both WAV exports
+        shell: pwsh
+        run: ./Tools/validate-beatitude.ps1 -PortableOnly -RequireNode
+
+      - name: Keep the audio and quality report for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: beatitude-audio
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            artifacts/Beatitude.wav
+            artifacts/Effects.wav
+            artifacts/AudioQuality.json
+            artifacts/AudioQuality.md
+            artifacts/AudioQuality.html

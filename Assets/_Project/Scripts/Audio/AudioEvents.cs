@@ -39,6 +39,9 @@ namespace Beatitude.Audio
         /// <summary>Harmonic bell tone when picking up a light orb collectible.</summary>
         public const string Collect_Orb = "event:/Collect/Orb";
 
+        /// <summary>Last pickup on the board, with a second answering note.</summary>
+        public const string Collect_FullSet = "event:/Collect/FullSet";
+
         /// <summary>Crystalline chord triggered when unlocking a mechanism key.</summary>
         public const string Collect_Key = "event:/Collect/Key";
 
@@ -80,6 +83,13 @@ namespace Beatitude.Audio
 
         /// <summary>Normalized player speed parameter [0.0 = stationary, 1.0 = max velocity].</summary>
         public const string Param_Speed = "Speed";
+        public const string Param_Surface = "PearlSurface";
+        public const string Param_Pan = "PearlPan";
+
+        // Horizontal projection onto the isometric camera's right axis.
+        public static float BoardPan(int x, int y, int width, int height) =>
+            UnityEngine.Mathf.Clamp(.82f * (x / UnityEngine.Mathf.Max(1f, width - 1) - .5f)
+                - .57f * (y / UnityEngine.Mathf.Max(1f, height - 1) - .5f), -.6f, .6f);
 
         // =====================================================================
         // FMOD VCA Paths
