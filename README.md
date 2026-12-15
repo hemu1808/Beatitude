@@ -10,6 +10,8 @@ Gyroscope tilt-to-roll maze game for iOS/Android (Unity 6000.6, URP, VContainer,
 
 Open **Challenges** to generate a board or paste a code. Try **B1-1GH1-Y9BD-3Z** for an 8×8 Obsidian Void maze. Choose **Copy** on the challenge card, pause screen or results screen to share the layout. The clipboard contains only the code.
 
+In Obsidian Void the pearl reveals corridors up to four steps away. Explored paths stay dim and the arch remains visible. Choose **Controls → Show full Void maze** to see the whole board. Reduce motion also enables the full view.
+
 Use **Race your time** after a clear to replay the same board with a white and violet ring following your fastest run. Use **Controls → Show best run** to hide it. **Reduce motion** also hides the ring. Playing by code or racing again leaves campaign progress, adaptive difficulty and daily streaks unchanged.
 
 Choose **Watch replay** on results to review the latest run. Drag the timeline to seek or switch between 0.5×, 1× and 2×. When two recordings are available, the teal pearl shows your last run and the plum ring shows the rival or previous best. In Challenges, **Watch best** plays the saved record even after a slower rematch. The most recent ten boards keep their best runs across launches. Comparisons use the current session.

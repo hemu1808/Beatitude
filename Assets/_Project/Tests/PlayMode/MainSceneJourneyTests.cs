@@ -323,6 +323,17 @@ namespace Beatitude.Tests.PlayMode
             Submit(screens, "menu-controls");
             screens.Q<Slider>("music").value = .45f;
             screens.Q<Slider>("effects").value = .28f;
+            var fullView = screens.Q<Toggle>("show-full-void");
+            var reduce = screens.Q<Toggle>("reduce-motion");
+            Assert.IsFalse(fullView.value);
+            reduce.value = true;
+            Assert.IsTrue(fullView.value);
+            Assert.IsFalse(fullView.enabledSelf);
+            reduce.value = false;
+            Assert.IsTrue(fullView.enabledSelf);
+            Assert.IsFalse(fullView.value);
+            fullView.value = true;
+            Assert.IsFalse(root.Resolve<JourneyPlan>().UseLantern);
             Submit(screens, "back");
             yield return null;
             Assert.AreEqual(.45f, root.Resolve<ISettingsService>().MusicVolume, .001f);

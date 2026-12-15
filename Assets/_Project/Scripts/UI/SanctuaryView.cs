@@ -142,6 +142,8 @@ namespace Beatitude.UI
             _shell.Q<Button>("race-again").clicked += () => Run(Replay);
             _shell.Q<Toggle>("show-ghost").RegisterValueChangedCallback(evt =>
                 _save.CurrentData.Settings.ShowGhost = evt.newValue);
+            _shell.Q<Toggle>("show-full-void").RegisterValueChangedCallback(evt =>
+                _save.CurrentData.Settings.ShowFullVoid = evt.newValue);
             _shell.Q<Button>("play").clicked += () => Begin(false);
             _shell.Q<Button>("daily").clicked += () => Begin(true);
             _shell.Q<Button>("chapter").clicked += () => { _showingMap = true; ShowState(); };
@@ -165,7 +167,11 @@ namespace Beatitude.UI
             _shell.Q<Toggle>("diagnostics").RegisterValueChangedCallback(evt =>
                 _save.CurrentData.Analytics.AnalyticsConsentGranted = evt.newValue);
             _shell.Q<Toggle>("haptics").RegisterValueChangedCallback(evt => _settings.HapticsEnabled = evt.newValue);
-            _shell.Q<Toggle>("reduce-motion").RegisterValueChangedCallback(evt => _settings.ReducedMotion = evt.newValue);
+            _shell.Q<Toggle>("reduce-motion").RegisterValueChangedCallback(evt =>
+            {
+                _settings.ReducedMotion = evt.newValue;
+                RefreshVoidPreference();
+            });
             var volume = _shell.Q<Slider>("volume");
             volume.RegisterValueChangedCallback(evt =>
             {
@@ -517,7 +523,8 @@ namespace Beatitude.UI
         {
             1 => "Roll over the gold diamond to open a passage.",
             2 => "The blue diamond is slippery.",
-            3 => "Violet diamonds make a one-way jump.",
+            3 => _plan.UseLantern ? "Light follows open paths. The violet portal jumps once."
+                : "The violet portal jumps once.",
             4 => "The teal platform turns and pushes. Amber slows.",
             _ => "Reach the golden arch."
         };
@@ -547,6 +554,13 @@ namespace Beatitude.UI
             });
         }
 
+        private void RefreshVoidPreference()
+        {
+            var toggle = _shell.Q<Toggle>("show-full-void");
+            toggle.SetValueWithoutNotify(!_plan.UseLantern);
+            toggle.SetEnabled(!_settings.ReducedMotion);
+        }
+
         private void RefreshControls()
         {
             var music = _shell.Q<Slider>("music");
@@ -569,6 +583,7 @@ namespace Beatitude.UI
             zone.SetValueWithoutNotify(_sensors.DeadZone);
             zone.label = $"Tilt dead zone  {_sensors.DeadZone:P0}";
             _shell.Q<Toggle>("show-ghost").SetValueWithoutNotify(_save.CurrentData.Settings.ShowGhost);
+            RefreshVoidPreference();
             _shell.Q<Toggle>("diagnostics").SetValueWithoutNotify(_save.CurrentData.Analytics.AnalyticsConsentGranted);
             bool sampling = _calibration.CurrentPhase == CalibrationScreen.CalibrationPhase.SamplingCountdown;
             var guide = _shell.Q<Label>("input-guide");

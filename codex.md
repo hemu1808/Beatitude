@@ -1,8 +1,10 @@
 # Beatitude — Living Engineering Dossier
 
-> 12 December 2026. [Internal playtest handoff](Documentation/PLAYTEST.md) supersedes the earlier readiness assessment. Unity import and mobile verification remain blocked.
+> 15 December 2026. [Internal playtest handoff](Documentation/PLAYTEST.md) supersedes the earlier readiness assessment. Unity import and mobile verification remain blocked.
 
 ## December playtest update
+
+Obsidian Void now lights four connected steps from the pearl, remembers explored paths and offers a full-board view. Challenges opens the saved best while Results compares the last run. Replays preserve the exact finish time between recording ticks. See the [playtest checklist](Documentation/PLAYTEST.md) for verification and remaining Unity checks.
 
 The current build includes deterministic challenges, recorded ghosts and replay comparisons, an interactive island map, mastery rewards, hints, weather, rotating platforms and an eight-beat music box. [Sound design](Documentation/AudioDesign.md) explains how to render the five biomes from the same synthesizer as the game.
 

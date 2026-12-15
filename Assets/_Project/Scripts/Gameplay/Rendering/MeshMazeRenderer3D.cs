@@ -26,6 +26,7 @@ namespace Beatitude.Gameplay.Rendering
         private readonly Dictionary<MazeCell, GameObject> _crystals = new Dictionary<MazeCell, GameObject>();
         private Mesh _crystalMesh;
         private BoardEffects _decor;
+        private VoidLantern _lantern;
         internal BoardEffects Decor => _decor ??= new BoardEffects(transform, _sharedDefaultMaterial);
         private Mesh _ghostMesh;
         private GameObject _ghost;
@@ -109,9 +110,10 @@ namespace Beatitude.Gameplay.Rendering
             return mesh;
         }
 
-        public void SetPearl(Vector3 position)
+        public void SetPearl(Vector3 position, MazeCell cell, bool lantern)
         {
             if (_sharedDefaultMaterial != null) _sharedDefaultMaterial.SetVector("_PearlPosition", position);
+            _lantern?.Focus(cell, lantern);
         }
 
         public void TickGate()
@@ -174,6 +176,8 @@ namespace Beatitude.Gameplay.Rendering
             _currentBiome = biome != null ? biome : BiomeDefinition.CreatePreset(BiomeType.Stone);
 
             EnsureMeshContainers();
+            if (_currentBiome.BiomeType == BiomeType.Void && _sharedDefaultMaterial != null)
+                _lantern = new VoidLantern(grid, _sharedDefaultMaterial, transform, _cellSize);
             BuildProceduralMeshes(grid, _currentBiome.Palette);
             ShowGate();
 
@@ -223,6 +227,8 @@ namespace Beatitude.Gameplay.Rendering
         /// <inheritdoc />
         public void Clear()
         {
+            _lantern?.Dispose();
+            _lantern = null;
             _decor?.Clear();
             if (_door != null) _door.SetActive(false);
             HideGhost();

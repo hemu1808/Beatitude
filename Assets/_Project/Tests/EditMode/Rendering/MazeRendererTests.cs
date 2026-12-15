@@ -76,6 +76,42 @@ namespace Beatitude.Tests.EditMode.Rendering
         }
 
         [Test]
+        public async Task VoidLightMap_FollowsThePearlAndIsClearedOnBiomeChange()
+        {
+            var host = new GameObject("Void test");
+            var world = BiomeDefinition.CreatePreset(BiomeType.Void);
+            try
+            {
+                var renderer = host.AddComponent<MeshMazeRenderer3D>();
+                await renderer.RenderAsync(_grid, world);
+                var stone = host.transform.Find("FloorBatch3D").GetComponent<MeshRenderer>().sharedMaterial;
+                var start = new MazeCell(0, 0);
+                var end = new MazeCell(3, 3);
+                renderer.SetPearl(renderer.GetWorldPosition(start), start, true);
+                var texture = (Texture2D)stone.GetTexture("_LanternMap");
+                Assert.AreEqual(1, texture.GetPixel(0, 0).r);
+                Assert.AreEqual(0, texture.GetPixel(3, 3).r);
+                Assert.AreEqual(1, texture.GetPixel(3, 3).g);
+                renderer.SetPearl(renderer.GetWorldPosition(end), end, true);
+                Assert.AreSame(texture, stone.GetTexture("_LanternMap"));
+                Assert.That(texture.GetPixel(0, 0).r, Is.InRange(.4f, .5f));
+                Assert.AreEqual(1, texture.GetPixel(3, 3).r);
+                renderer.SetPearl(renderer.GetWorldPosition(end), end, false);
+                Assert.AreEqual(Vector4.zero, stone.GetVector("_LanternShape"));
+                renderer.SetPearl(renderer.GetWorldPosition(end), end, true);
+                Assert.Greater(stone.GetVector("_LanternShape").x, 0);
+                await renderer.RenderAsync(_grid, _biome);
+                Assert.AreEqual(Vector4.zero, stone.GetVector("_LanternShape"));
+                Assert.IsTrue(texture == null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+                Object.DestroyImmediate(world);
+            }
+        }
+
+        [Test]
         public async Task MeshMazeRenderer3D_BuildsProceduralFloorAndWallMeshes()
         {
             var host = new GameObject("Test3DRenderer");

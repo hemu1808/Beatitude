@@ -191,7 +191,7 @@ Every new component must follow these production rules:
 #### Sprint 4 Checklist
 - [ ] Build 3D visualizers for `IceTile`, `SandTile`, `ConveyorTile`, `PortalTile`, `PressurePlateMechanism` (with glowing conduit lines), `MovingWallMechanism`, and `RotatingPlatformMechanism`.
 - [ ] Implement deterministic mechanic placement (`LevelFeatureGenerator`) that validates solvability via `MazeValidator` / `AStarPathfinder` before rendering.
-- [ ] Wire `FogOfWarSystem` in *Obsidian Void* biome driven by player orb position & light radius.
+- [x] Light four connected steps in *Obsidian Void* with `LanternField` and `VoidLantern`. Preserve a full view for accessibility. Device checks remain open.
 - [ ] Build diegetic golden light-mote hint pulse using `AStarPathfinder`.
 - [ ] Wire *Daily Sanctuary* (`DailySeedProvider` + streak tracking) and custom seed code entry.
 - [ ] Add PlayMode integration tests verifying special tile physics, portal teleportation, mechanism animation, and Daily Challenge persistence.

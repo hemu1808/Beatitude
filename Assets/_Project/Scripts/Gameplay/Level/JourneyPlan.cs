@@ -23,6 +23,7 @@ namespace Beatitude.Gameplay.Level
 
         public Mastery Mastery => _save.CurrentData.Mastery;
         public bool ReducedMotion => _save.CurrentData.Settings.ReducedMotion;
+        public bool UseLantern => !ReducedMotion && !_save.CurrentData.Settings.ShowFullVoid;
         public int Awards { get; set; }
         public bool HintRequested { get; set; }
         public void RequestHint() => HintRequested = true;

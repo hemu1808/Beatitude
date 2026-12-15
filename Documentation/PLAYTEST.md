@@ -1,4 +1,4 @@
-﻿# Beatitude internal playtest • 14 December 2026
+﻿# Beatitude internal playtest • 15 December 2026
 
 ## What to play
 
@@ -11,10 +11,16 @@ Daily maze uses a seven by seven Garden board shared by UTC date. A run keeps th
 | Stone Sanctuary | 1 | Pearl and wall clearance, crystal detours, golden arch |
 | Hanging Garden | 6 | Gold plate opens a bonus passage. The original route stays valid |
 | Crystal Cavern | 11 | Blue inlay lowers drag |
-| Obsidian Void | 16 | Violet portal jumps forward once. The return path stays open |
+| Obsidian Void | 16 | The pearl lights connected passages. The violet portal jumps forward once and the return path stays open |
 | Cloud Citadel | 21 | The teal platform turns between open paths and pushes while aligned. Amber slows the pearl |
 
 The five chapters repeat. Adaptive boards are capped at 12 cells per side for readability. The current size cap, time targets and feedback effects are tuning choices pending observed play. These are initial biome mechanics with shared architecture and palette changes. Each biome still needs an art and game-feel review on a phone.
+
+## Obsidian Void lantern
+
+Open Challenges and use `B1-1GH1-Y9BD-3Z`. Check that the gold arch stays visible and the pearl lights four steps along open paths. A neighboring corridor behind a wall should stay dark unless an open route reaches it in four steps. Roll back and check that earlier passages remain dim. Use Hint near the portal and check the light follows the landing. Restart to clear exploration.
+
+Pause and choose **Controls → Show full Void maze**. Resume and check that all corridors are visible. Turn the setting off, enable Reduce motion and confirm the full view stays on. Turn Reduce motion off again to restore the previous choice. Only the preference persists across sessions. Replaying a ghost or switching views leaves the maze, score and leaderboard eligibility unchanged.
 
 ## Offline challenges and ghosts
 
@@ -76,10 +82,11 @@ The first command checks GUIDs, UI references and portable tests, renders the sc
 
 ## Validation evidence
 
-- The portable suite passed 182 tests. An expanded .NET 8 harness passed 240 tests including those 182 and managed save, progression, analytics, audio and gameplay fixtures. This run uses cached Unity references outside the Unity player loop.
+- The portable suite passed 188 tests. An expanded .NET 8 harness passed 247 tests including those 188 and managed save, progression, analytics, audio and gameplay fixtures. This run uses cached Unity references outside the Unity player loop.
 - All six Node service tests and three audio analyzer tests passed. The service accepts both original and extended final samples. The compiled C# client previously exchanged a 20-second weekly ghost and a progress snapshot over loopback, verified separate keys and rejected a stale write.
-- Static validation checked 312 asset GUIDs and 191 literal UI references. All ten biome sections passed. The full journey rendered at a sample peak of 0.379 and RMS of 0.080. The isolated effects peaked at 0.208 with RMS of 0.027.
-- All twelve project assemblies compiled using Roslyn and installed Unity references. Both Stone shader stages compiled with DXC against cached URP includes for D3D11. Metal and mobile Vulkan variants remain unverified.
+- Static validation checked 315 asset GUIDs and 193 literal UI references. All ten biome sections passed. The full journey rendered at a sample peak of 0.379 and RMS of 0.080. The isolated effects peaked at 0.208 with RMS of 0.027.
+- All twelve project assemblies compiled using Roslyn and installed Unity references. Both Stone shader stages compiled in linear and gamma modes with DXC against cached URP includes and D3D11 defines. Metal and mobile Vulkan variants remain unverified.
+- The lantern matched shortest-path distances for every pair of cells on three Void boards (5×5, 8×8 and 12×12). The managed visibility test allocated zero bytes after warmup. The Unity texture lifecycle and control tests await Editor execution.
 - Physics regressions cover four illegal diagonals at three step sizes. Five guided routes were traversed with feedback-controlled input and no teleport. At three difficulty settings the first 50 campaign levels generated reachable exits and identical connections on a second generation.
 - Static browser layout previews approximate UXML and USS with the actual font and illustration. They do not prove Unity layout, focus or shader behavior.
 - Editor startup returned 198 before import. No current Unity Test Runner report, signed package, phone capture or profiler result exists. Both mobile player modules were absent. The Android build check stopped at the Editor test prerequisite.

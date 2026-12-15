@@ -128,7 +128,7 @@ namespace Beatitude.Gameplay.Level
                     }
                     board.Decor.Step(race.Elapsed, _playerController.WorldPosition, _wind,
                         _plan.ReducedMotion, _plan.Mastery.Trail, race.Elapsed < _hintUntil);
-                    board.SetPearl(_playerController.WorldPosition);
+                    board.SetPearl(_playerController.WorldPosition, _playerController.CurrentCell, _plan.UseLantern);
                     if (race.ShowingGhost)
                     {
                         var ghost = race.GhostPosition;
@@ -211,6 +211,8 @@ namespace Beatitude.Gameplay.Level
 
             MazeCell startCell = grid.StartCell.GetOrElse(new MazeCell(0, 0));
             Vector3 startWorldPos = renderer.GetWorldPosition(startCell);
+            if (renderer is MeshMazeRenderer3D surface)
+                surface.SetPearl(startWorldPos, startCell, _plan.UseLantern);
 
             if (_playerController != null)
             {

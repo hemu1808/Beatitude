@@ -28,6 +28,18 @@ namespace Beatitude.Tests.EditMode.Systems
         }
 
         [Test]
+        public async Task FullVoidView_IsOptionalAndPersistsAcrossRelaunch()
+        {
+            File.WriteAllText(_saveService.SaveFilePath, "{'version':2,'progression':{'currentLevel':15}}");
+            var old = (await _saveService.LoadResultAsync()).Value;
+            Assert.IsFalse(old.Settings.ShowFullVoid);
+            old.Settings.ShowFullVoid = true;
+            Assert.IsTrue((await _saveService.SaveResultAsync(old)).IsSuccess);
+            var reopened = new LocalSaveService(_migrationService, _tempDirectory);
+            Assert.IsTrue((await reopened.LoadResultAsync()).Value.Settings.ShowFullVoid);
+        }
+
+        [Test]
         public async Task MasteryRoundTripsWithReplaysAndEquippedRewards()
         {
             var mastery = _saveService.CurrentData.Mastery;

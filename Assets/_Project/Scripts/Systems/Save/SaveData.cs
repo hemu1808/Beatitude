@@ -135,6 +135,9 @@ namespace Beatitude.Systems.Save
         [JsonProperty("showGhost")]
         public bool ShowGhost { get; set; } = true;
 
+        [JsonProperty("showFullVoid")]
+        public bool ShowFullVoid { get; set; }
+
         [JsonProperty("reducedMotion")]
         public bool ReducedMotion { get; set; }
 

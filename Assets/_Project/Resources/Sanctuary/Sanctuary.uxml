@@ -197,6 +197,8 @@
                     <ui:Toggle name="reduce-motion" label="Reduce motion" class="preference" />
                     <ui:Toggle name="show-ghost" label="Show best run" class="preference" />
                     <ui:Label text="The ring follows your fastest run. Reduce motion hides it." class="small-note" />
+                    <ui:Toggle name="show-full-void" label="Show full Void maze" class="preference" />
+                    <ui:Label text="Keep every passage visible in Obsidian Void. Reduce motion turns this on." class="small-note" />
                     <ui:Toggle name="diagnostics" label="Local play statistics" class="preference" />
                 </ui:ScrollView>
                 <ui:Label name="controls-error" class="body hidden" />

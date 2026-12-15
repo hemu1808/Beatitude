@@ -4,6 +4,8 @@ Shader "Beatitude/Stone"
     {
         _Tint ("Tint", Color) = (1,1,1,1)
         _Pearl ("Pearl finish", Range(0,1)) = 0
+        [HideInInspector] _LanternMap ("Explored passages", 2D) = "white" {}
+        [HideInInspector] _LanternShape ("Grid scale", Vector) = (0,0,0,0)
     }
     SubShader
     {
@@ -15,10 +17,14 @@ Shader "Beatitude/Stone"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+            TEXTURE2D(_LanternMap);
+            SAMPLER(sampler_LanternMap);
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint;
                 half _Pearl;
                 float4 _PearlPosition;
+                float4 _LanternShape;
+                float4x4 _LanternBoard;
             CBUFFER_END
             struct Attributes { float4 pos : POSITION; half4 color : COLOR; float3 normal : NORMAL; float2 uv : TEXCOORD0; };
             struct Varyings { float4 pos : SV_POSITION; half3 color : TEXCOORD0; float3 world : TEXCOORD1; float2 uv : TEXCOORD2; half3 normal : TEXCOORD3; half3 local : TEXCOORD4; };
@@ -63,6 +69,27 @@ Shader "Beatitude/Stone"
                 half noise = frac((grain.x + grain.y) * grain.z) - 0.5h;
                 half3 stone = input.color * (1.0h + noise * 0.042h + bevel * 0.09h);
                 float2 offset = input.world.xz - _PearlPosition.xz - float2(0.06,0.04);
+                UNITY_BRANCH
+                if (_LanternShape.x > 0.0)
+                {
+                    float2 cell = mul(_LanternBoard, float4(input.world, 1)).xz * _LanternShape.z;
+                    // Limit filtering to the edges, keeping crystals, clues and the arch crisp.
+                    float2 baseCell = floor(cell + 0.5);
+                    float2 local = cell - baseCell;
+                    float2 uv = (baseCell + 0.5 + sign(local) * smoothstep(0.32, 0.5, abs(local)) * 0.5)
+                        * _LanternShape.xy;
+                    half2 field = SAMPLE_TEXTURE2D(_LanternMap, sampler_LanternMap, uv).rg;
+                    half light = max(field.r, field.g);
+                    float2 distanceXZ = (input.world.xz - _PearlPosition.xz) * _LanternShape.z;
+                    half glow = field.r * (1.0h - smoothstep(0.0, 5.76, dot(distanceXZ, distanceXZ)));
+                    half3 haze = half3(0.071h, 0.067h, 0.133h);
+                    half3 moonlight = half3(0.106h, 0.219h, 0.292h);
+                    #ifndef UNITY_COLORSPACE_GAMMA
+                        haze = SRGBToLinear(haze);
+                        moonlight = SRGBToLinear(moonlight);
+                    #endif
+                    stone = lerp(haze, stone, light) + moonlight * glow;
+                }
                 half shade = 1.0h - smoothstep(0.015, 0.15, dot(offset,offset));
                 stone *= 1.0h - 0.32h * shade * (1.0h - smoothstep(0.01,0.08,abs(input.world.y)));
                 return half4(stone,1);
