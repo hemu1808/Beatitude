@@ -51,7 +51,7 @@ jobs:
           exit $status
 
   code-quality:
-    name: Core, audio and service checks
+    name: Core, walkthrough, audio and service checks
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -62,14 +62,22 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Set up Node for audio and race service checks
+      - name: Set up Node for walkthrough, audio and race service checks
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: Run the portable suite and inspect both WAV exports
+      - name: Run the portable suite and inspect the walkthrough and WAV exports
         shell: pwsh
         run: ./Tools/validate-beatitude.ps1 -PortableOnly -RequireNode
+
+      - name: Keep the standalone maze walkthrough for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: beatitude-mazes
+          retention-days: 7
+          if-no-files-found: error
+          path: artifacts/Beatitude.html
 
       - name: Keep the audio and quality report for review
         if: always()

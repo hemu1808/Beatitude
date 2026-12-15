@@ -16,6 +16,18 @@ Daily maze uses a seven by seven Garden board shared by UTC date. A run keeps th
 
 The five chapters repeat. Adaptive boards are capped at 12 cells per side for readability. The current size cap, time targets and feedback effects are tuning choices pending observed play. These are initial biome mechanics with shared architecture and palette changes. Each biome still needs an art and game-feel review on a phone.
 
+## Browser walkthrough
+
+Open `artifacts/Beatitude.html` after a portable run, or extract the **beatitude-mazes** artifact from Code Quality. The single file includes all five sample challenges, the route maps and audio cues. Use **Sound off** to turn the chimes on. Try the arrow keys, WASD, a tap on a connected cell or a swipe. **Hint** stays on until toggled. **Follow route** heads to the arch and skips optional detours. Pause it or move manually to explore. **Restart** resets the gate, portal, crystals and lantern memory.
+
+To export the two Garden scoring examples into one file, run this from the repository root with .NET 8.
+
+~~~powershell
+dotnet run --project Tools/MazePreview/MazePreview.csproj -c Release -- artifacts/Garden.html B1-0000-6WH0-FN B1-0000-01H0-2Q
+~~~
+
+Check for 10 and 8 moves respectively. The walkthrough moves by cell and marks ice, wind and sand. Unity handles physics, tilt, live surface effects and the final 3D presentation. Browser play leaves progression, ghosts, settings and scores untouched.
+
 ## Obsidian Void lantern
 
 Open Challenges and use `B1-1GH1-Y9BD-3Z`. Check that the gold arch stays visible and the pearl lights four steps along open paths. A neighboring corridor behind a wall should stay dark unless an open route reaches it in four steps. Roll back and check that earlier passages remain dim. Use Hint near the portal and check the light follows the landing. Restart to clear exploration.
@@ -82,12 +94,13 @@ From the repository root with Unity closed, run one command according to the des
 ./Tools/validate-beatitude.ps1 -Target iOS
 ~~~
 
-The first command checks GUIDs, UI references and portable tests, renders the score and isolated effects, and runs the WAV analyzer and service tests. Install Node.js 22 and .NET 8 for this workflow. See the [audio measurements](AudioDesign.md) and open `artifacts/AudioQuality.html` to compare the mixes. The second adds the project EditMode and PlayMode assemblies and checks NUnit XML. The mobile commands require both suites to pass and use the selected target for a development APK or unsigned Xcode export. Unity may change the active build target and reimport assets. The script uses the Editor version in ProjectSettings. Pass -Editor with the executable path if installed elsewhere. Reports go into artifacts and development builds into Builds. The Unity menu also offers Beatitude > Build > Development player for active mobile target.
+The first command checks GUIDs, UI references and portable tests, renders the score and isolated effects, exports the walkthrough and runs the maze, WAV analyzer and service tests. Install Node.js 22 and .NET 8 for this workflow. See the [audio measurements](AudioDesign.md) and open `artifacts/AudioQuality.html` to compare the mixes. The second adds the project EditMode and PlayMode assemblies and checks NUnit XML. The mobile commands require both suites to pass and use the selected target for a development APK or unsigned Xcode export. Unity may change the active build target and reimport assets. The script uses the Editor version in ProjectSettings. Pass -Editor with the executable path if installed elsewhere. Reports go into artifacts and development builds into Builds. The Unity menu also offers Beatitude > Build > Development player for active mobile target.
 
 ## Validation evidence
 
 - The portable suite passed 201 tests. An expanded .NET 8 harness passed 271 tests including those 201 and managed save, progression, analytics, audio and gameplay fixtures. This run uses cached Unity references outside the Unity player loop.
-- All six Node service tests and three audio analyzer tests passed. The service accepts both original and extended final samples. The compiled C# client previously exchanged a 20-second weekly ghost and a progress snapshot over loopback, verified separate keys and rejected a stale write.
+- All six Node service tests, three audio analyzer tests and five walkthrough tests passed. The service accepts both original and extended final samples. The compiled C# client previously exchanged a 20-second weekly ghost and a progress snapshot over loopback, verified separate keys and rejected a stale write.
+- Offline Chromium keyboard routes took 10, 12, 22, 18 and 58 moves on the five sample challenges. The two Garden scoring examples took 10 and 8. Additional checks covered pause, restart, automatic movement, backtracking through a used portal, simulated taps and swipes, reduced motion and 11 viewport sizes. Physical device checks remain open.
 - Static validation checked 317 asset GUIDs and 193 literal UI references. All ten biome sections passed. The full journey rendered at a sample peak of 0.379 and RMS of 0.080. The isolated effects peaked at 0.208 with RMS of 0.027.
 - All twelve project assemblies compiled using Roslyn and installed Unity references. Both Stone shader stages compiled in linear and gamma modes with DXC against cached URP includes and D3D11 defines. Metal and mobile Vulkan variants remain unverified.
 - The lantern matched shortest-path distances for every pair of cells on three Void boards (5×5, 8×8 and 12×12). The managed visibility test allocated zero bytes after warmup. The Unity texture lifecycle and control tests await Editor execution.

@@ -1,0 +1,428 @@
+// Bundled after walkthrough.mjs in the exported HTML module.
+const { boards, sounds } = JSON.parse(document.getElementById('data').textContent);
+const byId = id => document.getElementById(id);
+const canvas = document.querySelector('canvas');
+const ctx = canvas.getContext('2d');
+const names = ['Stone Sanctuary','Hanging Garden','Crystal Cavern','Obsidian Void','Cloud Citadel'];
+const guides = [
+  'Guide the pearl to the golden arch. Take a detour for the crystals if you like.',
+  'Step on the amber plate to open a passage. The gate stays open for this run.',
+  'The blue tile marks slippery ice. Study the turn before you reach it.',
+  'Light follows open paths. The solid violet diamond jumps to the hollow one once.',
+  'Find the teal wind platform and amber sand. In Unity they push and slow the pearl.'
+];
+// Sky, horizon, distant stone, tile, parapet, wall, base.
+const palettes = [
+  ['#f6d4ae','#fff3d5','#c47058','#ffebca','#de956c','#a14c37','#74392e'],
+  ['#9ccbc0','#fbedd0','#4e907c','#e8f1d0','#8ab287','#3e745f','#284d46'],
+  ['#abc8e4','#e8e2f6','#7367a6','#e7f2ff','#9d9ad9','#665fb1','#3f427d'],
+  ['#17192f','#514364','#28203e','#71618d','#b59dcc','#504369','#201934'],
+  ['#93c7d9','#faf2e2','#7f9eac','#f8f7ed','#b9d6db','#6e95a3','#466673']
+];
+
+let board, walk, index, n, palette;
+let hint, timer, motion, frame, audio, pointer;
+let still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let reveal = false;
+const clips = {};
+const W = 1000, H = 918;
+const topY = 144, sideX = 116, span = W - 2 * sideX;
+let dx, dy;
+
+function sound(name) {
+  if (!audio || byId('sound').getAttribute('aria-pressed') !== 'true') return;
+  if (!clips[name]) {
+    const bytes = Uint8Array.from(atob(sounds[name]), x => x.charCodeAt(0));
+    const pcm = new DataView(bytes.buffer);
+    const buffer = audio.createBuffer(1, bytes.length / 2, 24000);
+    const channel = buffer.getChannelData(0);
+    for (let i = 0; i < channel.length; i++) channel[i] = pcm.getInt16(i * 2, true) / 32768;
+    clips[name] = buffer;
+  }
+  const cue = audio.createBufferSource();
+  cue.buffer = clips[name];
+  cue.connect(audio.destination);
+  cue.start();
+}
+
+function circle(x,y,r,fill,sy=1) {
+  ctx.fillStyle = fill;
+  ctx.beginPath(); ctx.ellipse(x,y,r,r*sy,0,0,Math.PI*2); ctx.fill();
+}
+function rect(x,y,w,h,fill) {
+  ctx.fillStyle = fill;
+  ctx.fillRect(x,y,w,h);
+}
+function polygon(points, fill) {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  points.forEach(([x,y],i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+  ctx.closePath(); ctx.fill();
+}
+function diamond(x,y,rx,ry,fill) {
+  polygon([[x,y-ry],[x+rx,y],[x,y+ry],[x-rx,y]],fill);
+}
+function glow(x,y,r,color) {
+  const gradient = ctx.createRadialGradient(x,y,0,x,y,r);
+  gradient.addColorStop(0,color);
+  gradient.addColorStop(1,color.slice(0,7)+'00');
+  circle(x,y,r,gradient);
+}
+function world(cell) {
+  return [sideX + (cell%n + .5)*dx, topY + (n - Math.floor(cell/n) - .5)*dy];
+}
+function sky() {
+  const [upper,lower,hill] = palette;
+  const wash = ctx.createLinearGradient(0,0,0,H);
+  wash.addColorStop(0,upper); wash.addColorStop(.62,lower); wash.addColorStop(1,upper);
+  rect(0,0,W,H,wash);
+  glow(192,91,174,'#fff8d579');
+  circle(192,91,54,'#fff3c8');
+  if (board.biome === 3) circle(214,79,47,upper);
+  for (let i=0; i<3; i++) {
+    ctx.globalAlpha = .07 + i*.05;
+    polygon([[0,246+i*164],[93,188+i*161],[339,420+i*120],[624,390+i*125],
+      [924,203+i*144],[1000,249+i*120],[1000,H],[0,H]],hill);
+  }
+  ctx.globalAlpha = 1;
+  // Distant arches pick up the silhouette of the goal.
+  ctx.save();
+  ctx.globalAlpha = .19;
+  ctx.strokeStyle = hill;
+  ctx.lineWidth = 16;
+  for (const [x,y] of [[27,325],[968,236],[893,116]]) {
+    ctx.beginPath();
+    ctx.arc(x,y,37,Math.PI,2*Math.PI);
+    ctx.moveTo(x-37,y); ctx.lineTo(x-37,y+174);
+    ctx.moveTo(x+37,y); ctx.lineTo(x+37,y+174);
+    ctx.stroke();
+    diamond(x,y-48,6,12,hill);
+  }
+  ctx.restore();
+  for(let i=0;i<39;i++){
+    const x=(i*397+81)%W, y=(i*157+59)%H;
+    diamond(x,y,1+i%4,2+(i%4)*2,'#fff5d9ae');
+  }
+  ctx.save();
+  ctx.shadowColor = '#34223b75';
+  ctx.shadowBlur = 52*canvas.width/W; ctx.shadowOffsetY = 32*canvas.height/H;
+  rect(sideX-2,topY+35,span+4,n*dy+20,palette[6]);
+  ctx.restore();
+  const bottom = topY+n*dy;
+  rect(sideX-12,topY+10,span+24,n*dy+36,palette[6]);
+  rect(sideX-18,topY-4,span+36,n*dy+40,palette[5]);
+  rect(sideX-18,bottom+20,span+36,4,'#fbc765');
+  rect(sideX-18,topY-13,span+36,n*dy+26,palette[4]);
+}
+
+function wall(x,y,w,h,gate=false) {
+  const lift = dx*.135;
+  rect(x+4,y+h,w,6,'#3926342e');
+  rect(x,y-lift,w,h+lift,gate?'#ab5c19':palette[5]);
+  rect(x,y-lift,w,h,gate?'#fdb037':palette[4]);
+  rect(x,y-lift,w,2,'#fff3cf82');
+  rect(x,y-lift+h-2,w,2,'#7639321f');
+}
+function jewel(x,y) {
+  const s = dx*.135;
+  circle(x,y+s*.72,s*.75,'#63372b47',.42);
+  glow(x,y,s*2.1,'#fff185cf');
+  diamond(x,y-s*.27,s,s*1.46,'#99510c');
+  diamond(x,y-s*.34,s*.86,s*1.29,'#ffb11b');
+  polygon([[x-s*.88,y-s*.34],[x,y-s*1.63],[x+s*.25,y-s*.34]],'#fff7b3');
+  polygon([[x+s*.25,y-s*.34],[x+s*.88,y-s*.34],[x,y+s*.95]],'#e67212');
+}
+function arch(x,y) {
+  const r=dx*.205, base=y+dy*.26, mid=y;
+  glow(x,mid,r*2,'#ffda52ce');
+  for (const [color,width,offset] of [['#9e5521',.53,.13],['#ffbe42',.43,0],['#fff4ab',.094,-.1]]){
+    ctx.lineWidth = width*r; ctx.strokeStyle = color;
+    ctx.beginPath(); ctx.moveTo(x-r,base);
+    ctx.arc(x,mid+offset*r,r,Math.PI,2*Math.PI);
+    ctx.lineTo(x+r,base); ctx.stroke();
+  }
+  diamond(x,mid-r,dx*.065,dx*.088,'#fff6c4');
+}
+function orb(x,y,turn) {
+  const r = dx*.252;
+  circle(x+r*.12,y+r*.21,r*1.1,'#33263250',.55);
+  y -= r*.33;
+  const glass = ctx.createRadialGradient(x-r*.35,y-r*.5,0,x,y,r);
+  glass.addColorStop(0,'#f4ffff'); glass.addColorStop(.21,'#82f1dc');
+  glass.addColorStop(.68,'#069594'); glass.addColorStop(1,'#054f58');
+  circle(x,y,r,glass);
+  ctx.save(); ctx.translate(x,y); ctx.rotate(turn);
+  ctx.strokeStyle='#f6db88'; ctx.lineWidth=r*.065;
+  ctx.beginPath(); ctx.moveTo(-r*.97,r*.17);
+  ctx.bezierCurveTo(-r*.45,r*.76,r*.15,-r*.69,r*.95,-r*.21); ctx.stroke();
+  ctx.restore();
+  circle(x-r*.39,y-r*.48,r*.123,'#ffffff');
+}
+
+function face(c,x,y) {
+  const { gateOpen, jumped, crystals } = walk;
+  if(c===board.start) diamond(x,y,dx*.33,dy*.34,'#72cbb3');
+  if(c===board.goal) arch(x,y);
+  if(c===board.gate?.[0] && !gateOpen) {
+    diamond(x,y,dx*.35,dy*.37,'#b85f16');
+    diamond(x,y,dx*.28,dy*.3,'#ffbc39');
+    diamond(x,y,dx*.12,dy*.13,'#ffef9a');
+  }
+  if (board.portal?.includes(c) && !jumped) {
+    diamond(x,y,dx*.39,dy*.39,'#cb92ff');
+    diamond(x,y,dx*.30,dy*.30,'#392060');
+    if (c===board.portal[0]) diamond(x,y,dx*.155,dy*.155,'#faf1ec');
+  }
+  const tile=c===board.ice?'#67c9ff':c===board.sand?'#e59134':c===board.wind?'#1f938b':null;
+  if(tile) {
+    diamond(x,y,dx*.36,dy*.35,tile);
+    for(const k of [-1,0,1]) diamond(x+k*dx*.096,y,dx*.035,dy*.11,'#fffcea');
+  }
+  if (crystals.has(c)) jewel(x,y);
+}
+
+function draw(now=performance.now()) {
+  const { pearl, won, lit, seen } = walk;
+  cancelAnimationFrame(frame);
+  ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
+  sky();
+  const fog=board.light && !reveal && !still;
+  const visible=c=>!fog || seen.has(c) || c===board.goal;
+  const thickness=Math.max(7,dx*.107);
+  for(let c=0;c<n*n;c++) {
+    const [x,y]=world(c);
+    rect(x-dx/2,y-dy/2,dx+1,dy+1,visible(c)?palette[3]:'#201b34');
+    if(!visible(c)) continue;
+    rect(x-dx/2,y-dy/2,dx,1.5,'#5f3a3321');
+    rect(x-dx/2,y-dy/2,1.5,dy,'#5f3a3321');
+    if(fog && lit.has(c)) glow(x,y,dx*.65,'#6cbeff69');
+    face(c,x,y);
+    if(fog && !lit.has(c) && c!==board.goal) rect(x-dx/2,y-dy/2,dx,dy,'#1e1b3a84');
+  }
+  // Draw a closed edge once, including edges touching a corridor in memory.
+  for(let c=0;c<n*n;c++) {
+    const [x,y]=world(c), left=x-dx/2, top=y-dy/2;
+    function edge(other,vertical) {
+      if (other!=null && walk.linked(c,other)) return;
+      if (other!=null && !visible(c) && !visible(other)) return;
+      const gate=board.gate && board.gate.includes(c) && board.gate.includes(other);
+      const ox=left+(vertical ? dx : 0), oy=top;
+      wall(ox-thickness/2,oy-thickness/2,vertical?thickness:dx+thickness,vertical?dy+thickness:thickness,gate);
+    }
+    edge(c%n===n-1?null:c+1,true);
+    edge(c+n>=n*n?null:c+n,false);
+    if(c%n===0) wall(left-thickness/2,top-thickness/2,thickness,dy+thickness);
+    if(c<n) wall(left-thickness/2,top+dy-thickness/2,dx+thickness,thickness);
+  }
+  if(hint && !won) {
+    let prev=world(pearl);
+    for(const c of walk.route()) {
+      const pos=world(c);
+      for(const ratio of [.38,.65]) {
+        const x=prev[0]+(pos[0]-prev[0])*ratio, y=prev[1]+(pos[1]-prev[1])*ratio;
+        diamond(x,y,dx*.072,dx*.06,'#593d34');
+        diamond(x,y,dx*.051,dx*.04,'#ffdb4b');
+      }
+      prev=pos;
+    }
+  }
+  let [x,y]=world(pearl), angle=-.5;
+  if (motion && !still) {
+    const t=Math.max(0,Math.min(1,(now-motion.time)/175));
+    const blend=t*t*(3-2*t);
+    if (motion.jump && t<1) {
+      glow(x,y,dx*(1-t),'#dbbfffec');
+    } else if (!motion.jump) {
+      x=motion.x+(x-motion.x)*blend; y=motion.y+(y-motion.y)*blend;
+      angle+=Math.PI*(1-blend);
+    }
+    if (t<1) frame=requestAnimationFrame(draw);
+    else motion=null;
+  }
+  orb(x,y,angle);
+  if (won) {
+    ctx.fillStyle='#113a3adc'; ctx.beginPath(); ctx.roundRect(267,389,466,114,55);ctx.fill();
+    ctx.font='46px Georgia';ctx.textAlign='center';ctx.fillStyle='#fff7e4';ctx.fillText('Arch reached',500,461);
+  }
+}
+
+
+const keys = { ArrowUp:'up', ArrowRight:'right', ArrowDown:'down', ArrowLeft:'left',
+  w:'up', d:'right', s:'down', a:'left' };
+const number = x => String(x).padStart(2,'0');
+
+function refresh(message = '') {
+  const { pearl, won, moves, crystals } = walk;
+  const collected = board.crystals.length - crystals.size;
+  byId('moves').textContent = moves;
+  byId('count').textContent = collected + ' / ' + board.crystals.length;
+  byId('hint').setAttribute('aria-pressed', hint);
+  byId('hint').disabled = won;
+  byId('auto').textContent = won ? (boards.length>1?'Next maze':'Play again') : timer?'Pause':'Follow route';
+  byId('still').setAttribute('aria-pressed', still);
+  byId('full').checked = still || reveal;
+  byId('full').disabled = still;
+  const choices = Object.keys(directions).filter(dir => walk.linked(pearl,walk.neighbor(dir)));
+  const position = 'Column ' + (pearl%n+1) + ', row ' + (Math.floor(pearl/n)+1) + ' from bottom.';
+  const first = hint && walk.route()[0];
+  const hintText = hint ? ' Move ' + choices.find(d => walk.neighbor(d)===first) + ' next.' : '';
+  canvas.setAttribute('aria-label', 'Maze. Move with arrow keys or WASD. ' + position);
+  byId('message').textContent = won
+    ? 'Arch reached in ' + moves + ' moves with ' + collected + ' of ' + board.crystals.length + ' crystals.'
+    : (message || (timer?'Following the route.':'You can go ' + choices.join(' or ') + '.')) + hintText;
+  draw();
+}
+function pauseRoute() {
+  clearInterval(timer);
+  timer = null;
+}
+function choose(i) {
+  pauseRoute();
+  index = (i + boards.length) % boards.length;
+  board = boards[index];
+  n = board.size;
+  dx = span/n;
+  dy = 595/n;
+  palette = palettes[board.biome];
+  walk = new Walkthrough(board);
+  hint = false;
+  motion = pointer = null;
+  byId('title').textContent = names[board.biome];
+  byId('number').textContent = 'Maze ' + number(index+1) + ' / ' + number(boards.length);
+  byId('island').selectedIndex = index;
+  byId('guide').textContent = guides[board.biome];
+  byId('size').textContent = n + ' × ' + n;
+  byId('code').textContent = board.code;
+  byId('code').style.color = board.light ? '#fff5da' : '#483324';
+  byId('vision').hidden = !board.light;
+  Array.from(byId('stops').children).forEach((dot,i) => dot.setAttribute('aria-current', i===index));
+  refresh();
+}
+
+function move(to) {
+  if (walk.won) return;
+  const [x,y] = world(walk.pearl);
+  const event = walk.move(to);
+  if (!event) {
+    refresh('That way is closed. Choose a connected tile.');
+    return;
+  }
+  const { gate, jump, picked } = event;
+  motion = still ? null : { x, y, time:performance.now(), jump };
+  let message = '';
+  if (gate) {
+    message = 'Passage open. The gold wall is down.';
+    sound('gate');
+  }
+  if (jump) {
+    message = 'Portal used. You can now walk back.';
+    sound('jump');
+  }
+  if (picked) {
+    message += walk.crystals.size ? ' Crystal collected.' : ' All crystals collected.';
+    sound(walk.crystals.size ? 'gem' : 'full');
+  }
+  if (walk.won) {
+    pauseRoute();
+    hint = false;
+    sound('finish');
+  }
+  refresh(message.trim());
+}
+
+boards.forEach((item,i) => {
+  byId('island').add(new Option(number(i+1) + ' · ' + names[item.biome], i));
+  const dot = document.createElement('button');
+  dot.setAttribute('aria-label','Maze ' + (i+1) + ', ' + names[item.biome]);
+  dot.onclick = () => choose(i);
+  byId('stops').append(dot);
+});
+byId('stops').hidden = boards.length>5;
+byId('island').hidden = document.querySelector('.navigation').hidden = boards.length===1;
+byId('island').onchange = event => {
+  choose(event.target.selectedIndex);
+  canvas.focus({preventScroll:true});
+};
+byId('prev').onclick = () => choose(index-1);
+byId('next').onclick = () => choose(index+1);
+byId('restart').onclick = () => choose(index);
+byId('auto').onclick = () => {
+  if (walk.won) return choose(index+1);
+  if (timer) pauseRoute();
+  else timer = setInterval(() => move(walk.route()[0]), 360);
+  refresh();
+};
+byId('hint').onclick = () => {
+  hint = !hint;
+  refresh();
+};
+byId('sound').onclick = async event => {
+  const button = event.currentTarget;
+  const enable = button.getAttribute('aria-pressed')!=='true';
+  button.setAttribute('aria-pressed', enable);
+  button.textContent = enable ? 'Sound on' : 'Sound off';
+  try {
+    if (!audio) audio = new AudioContext();
+    if (enable) {
+      await audio.resume();
+      sound('gem');
+    } else {
+      await audio.suspend();
+    }
+  } catch {
+    button.setAttribute('aria-pressed', false);
+    button.textContent = 'No audio';
+    button.disabled = true;
+  }
+};
+byId('still').onclick = () => {
+  still = !still;
+  motion = null;
+  refresh();
+};
+byId('full').onchange = event => {
+  reveal = event.target.checked;
+  refresh();
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && timer) {
+    pauseRoute();
+    refresh('Route paused.');
+  }
+});
+document.addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.target.tagName==='SELECT') return;
+  const dir = keys[event.key.length===1 ? event.key.toLowerCase() : event.key];
+  if (!dir) return;
+  event.preventDefault();
+  pauseRoute();
+  move(walk.neighbor(dir));
+});
+canvas.onpointerdown = event => {
+  if (!event.isPrimary || event.button!==0) return;
+  canvas.setPointerCapture(event.pointerId);
+  pointer = { id:event.pointerId, x:event.clientX, y:event.clientY };
+};
+canvas.onpointercancel = () => { pointer = null; };
+canvas.onpointerup = event => {
+  if (pointer?.id!==event.pointerId) return;
+  const sx = event.clientX-pointer.x, sy = event.clientY-pointer.y;
+  pointer = null;
+  pauseRoute();
+  if (Math.max(Math.abs(sx),Math.abs(sy))>18) {
+    const dir = Math.abs(sx)>Math.abs(sy) ? (sx>0?'right':'left') : (sy>0?'down':'up');
+    move(walk.neighbor(dir));
+  } else {
+    const bounds = canvas.getBoundingClientRect();
+    const x = Math.floor(((event.clientX-bounds.left)*W/bounds.width-sideX)/dx);
+    const y = n-1-Math.floor(((event.clientY-bounds.top)*H/bounds.height-topY)/dy);
+    move(x>=0 && y>=0 && x<n && y<n ? y*n+x : -1);
+  }
+};
+choose(0);
+new ResizeObserver(() => {
+  const ratio = Math.min(3,window.devicePixelRatio || 1);
+  canvas.width = Math.round(canvas.clientWidth*ratio);
+  canvas.height = Math.round(canvas.clientHeight*ratio);
+  draw();
+}).observe(canvas);

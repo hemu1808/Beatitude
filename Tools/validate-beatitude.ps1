@@ -44,14 +44,18 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Journey sound render failed.' }
     & $sdk run --project $preview -c Release --no-build -- artifacts/Effects.wav --effects
     if ($LASTEXITCODE -ne 0) { throw 'Isolated effects render failed.' }
+    & $sdk run --project Tools/MazePreview/MazePreview.csproj -c Release -- artifacts/Beatitude.html
+    if ($LASTEXITCODE -ne 0) { throw 'Offline maze export failed.' }
     if (Get-Command node -ErrorAction SilentlyContinue) {
-        & node --test Tools/audio-quality.test.mjs Server/server.test.mjs
-        if ($LASTEXITCODE -ne 0) { throw 'Audio analyzer or server tests failed.' }
+        & node --check Tools/MazePreview/board.js
+        if ($LASTEXITCODE -ne 0) { throw 'Invalid maze viewer script.' }
+        & node --test Tools/MazePreview/preview.test.mjs Tools/audio-quality.test.mjs Server/server.test.mjs
+        if ($LASTEXITCODE -ne 0) { throw 'Maze preview, audio analyzer or server tests failed.' }
         & node Tools/audio-quality.mjs artifacts
         if ($LASTEXITCODE -ne 0) { throw 'Audio quality failed. See artifacts/AudioQuality.md.' }
     }
     elseif ($RequireNode) { throw 'The full checks require Node.js 22 or later.' }
-    else { Write-Warning 'Node.js was not found. Skipped WAV analysis and race service tests.' }
+    else { Write-Warning 'Node.js was not found. Skipped walkthrough tests, WAV analysis and race service tests.' }
     if ($PortableOnly) { return }
     if (!(Test-Path -LiteralPath $Editor)) { throw "Missing Unity $version at $Editor" }
     $logs = Join-Path $root ('artifacts/validation-' + [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fff'))

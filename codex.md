@@ -4,6 +4,8 @@
 
 ## December playtest update
 
+Open `artifacts/Beatitude.html` after portable checks to try the five challenge examples in a browser. [Walkthrough instructions](Documentation/PLAYTEST.md#browser-walkthrough) include exporting custom boards. The browser uses discrete steps and leaves Unity saves untouched.
+
 Obsidian Void now lights four connected steps from the pearl, remembers explored paths and offers a full-board view. Challenges opens the saved best while Results compares the last run. Replays preserve the exact finish time between recording ticks. See the [playtest checklist](Documentation/PLAYTEST.md) for verification and remaining Unity checks.
 
 The current build includes deterministic challenges, recorded ghosts and replay comparisons, an interactive island map, mastery rewards, hints, weather, rotating platforms and an eight-beat music box. [Sound design](Documentation/AudioDesign.md) explains how to render the five biomes from the same synthesizer as the game.

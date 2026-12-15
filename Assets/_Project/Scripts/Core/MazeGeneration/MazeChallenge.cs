@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Beatitude.Core.MazeGeneration
 {
@@ -6,6 +7,13 @@ namespace Beatitude.Core.MazeGeneration
     public sealed class MazeChallenge
     {
         private const string Alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+        /// <summary>The five fixed B1 layouts in chapter order, shared with the offline walkthrough.</summary>
+        public static readonly IReadOnlyList<string> Samples = Array.AsReadOnly(new[]
+        {
+            "B1-0000-7T80-5K", "B1-0002-5P19-EJ", "B1-000D-RWJD-M4", "B1-1GH1-Y9BD-3Z", "B1-0006-1DMH-R0"
+        });
+
         public int Seed { get; }
         public int Biome { get; }
         public int Size { get; }

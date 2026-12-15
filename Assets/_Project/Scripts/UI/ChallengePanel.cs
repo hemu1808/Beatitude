@@ -10,11 +10,6 @@ namespace Beatitude.UI
     /// <summary>Build, inspect and replay a maze locally. Only a deliberate Copy writes to the clipboard.</summary>
     internal sealed class ChallengePanel
     {
-        // Fixed examples double as compatibility fixtures for the B1 format.
-        private static readonly string[] Samples =
-        {
-            "B1-0000-7T80-5K", "B1-0002-5P19-EJ", "B1-000D-RWJD-M4", "B1-1GH1-Y9BD-3Z", "B1-0006-1DMH-R0"
-        };
         private readonly VisualElement _root;
         private readonly TextField _input;
         private readonly VisualElement _preview;
@@ -58,7 +53,7 @@ namespace Beatitude.UI
                 Choose(new MazeChallenge(_choice.Seed, _choice.Biome, size, CrystalCount(size)));
             };
             root.Q<Button>("shuffle").clicked += Shuffle;
-            foreach (string code in Samples)
+            foreach (string code in MazeChallenge.Samples)
                 if (MazeChallenge.TryParse(code, out var maze))
                     AddChoice(root.Q("sample-mazes"), maze, maze.Code);
         }
@@ -94,7 +89,7 @@ namespace Beatitude.UI
             if (_race.Recent.Count > 0 && MazeChallenge.TryParse(_race.Recent[0].Code, out var recent))
                 Choose(recent);
             else if (_choice != null) Choose(_choice);
-            else if (MazeChallenge.TryParse(Samples[3], out var featured)) Choose(featured);
+            else if (MazeChallenge.TryParse(MazeChallenge.Samples[3], out var featured)) Choose(featured);
             else Shuffle();
         }
 

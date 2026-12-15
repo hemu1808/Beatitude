@@ -16,6 +16,9 @@
 *.csproj
 !.github/build/*.csproj
 !Tools/ScorePreview/ScorePreview.csproj
+!Tools/MazePreview/MazePreview.csproj
+/Tools/MazePreview/bin/
+/Tools/MazePreview/obj/
 /Tools/ScorePreview/bin/
 /Tools/ScorePreview/obj/
 !.github/build/tests/*.csproj

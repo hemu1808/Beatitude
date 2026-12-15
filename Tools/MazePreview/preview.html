@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Beatitude · Maze walkthrough</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#123f3f;--gold:#96522c;--paper:#fffaf0;--line:#d8cebb;--sub:#57645c}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button{border:1px solid var(--line);border-radius:40px;min-height:44px;padding:8px 17px;background:transparent;font-size:14px;font-weight:600;touch-action:manipulation}
+button:hover,button[aria-pressed=true]{border-color:var(--ink);background:#f0e9d9}
+button:disabled{opacity:.48;cursor:default}
+:focus-visible{outline:3px solid #ae6708;outline-offset:3px}
+header,main,footer{margin:auto;width:min(1180px,90vw)}
+header,footer,.controls,.navigation,.chapter,.actions{display:flex;align-items:center;gap:10px}
+header,footer,.navigation,.chapter{justify-content:space-between}
+header{padding:23px 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;gap:12px;align-items:center;font:34px Georgia,serif;letter-spacing:-1.7px}
+.brand svg{width:33px;height:38px}
+main{display:grid;grid-template-columns:36% 1fr;align-items:center;gap:6%;padding:32px 0}
+aside{padding:8px 0}
+small,.eyebrow,dt{display:block;text-transform:uppercase;letter-spacing:2.1px;font-size:11px;font-weight:700}
+small,.eyebrow{color:var(--gold)}
+select{font-weight:600;background:transparent;border:0;padding:8px 0;font-size:14px;max-width:56%}
+h1{font:normal clamp(46px,5.4vw,80px)/1.02 Georgia,serif;letter-spacing:-.055em;margin:22px 0 15px;max-width:8ch}
+p{margin:0;color:var(--sub)}
+#guide{min-height:3.2em;max-width:36ch;font-size:17px}
+dl{margin:24px 0;display:flex;gap:12%;border-block:1px solid var(--line);padding:14px 0}
+dt{color:var(--sub);letter-spacing:1.1px}
+dd{font:29px Georgia,serif;margin:2px 0 0;font-variant-numeric:tabular-nums}
+dd i{display:inline-block;width:12px;height:12px;background:#df9229;transform:rotate(45deg);margin:0 8px 4px 2px}
+.controls{flex-wrap:wrap;gap:8px}
+#auto{background:#104e49;color:#fff9e9;border-color:transparent;flex:1}
+#auto:hover{background:#1b6b63}
+#restart{min-width:44px;padding:8px 13px}
+#message{font-size:14px;margin-top:16px;min-height:3em;color:var(--ink)}
+#vision{display:block;font-size:14px;font-weight:600;margin-top:6px}
+[hidden]{display:none!important}
+input[type=checkbox]{width:17px;height:17px;vertical-align:middle;accent-color:var(--ink)}
+.stage{position:relative;overflow:hidden;isolation:isolate;border-radius:22px;box-shadow:inset 0 0 0 1px #302e191c;min-width:0}
+canvas{display:block;width:100%;aspect-ratio:1.09;touch-action:none;cursor:pointer}
+canvas:focus-visible{outline-offset:-5px}
+#code{position:absolute;bottom:17px;left:0;width:100%;text-align:center;font:600 12px/1.3 Consolas,monospace;letter-spacing:2px;color:#563b2b}
+.navigation{margin-top:20px;border-top:1px solid var(--line);padding-top:20px}
+#stops{display:flex;gap:5px;align-items:center}
+#stops button{border:0;min-width:20px;padding:0;position:relative;background:transparent}
+#stops button:before{content:"";display:inline-block;width:8px;height:8px;transform:rotate(45deg);background:#d8ccba}
+#stops button[aria-current=true]:before{width:12px;height:12px;background:var(--gold)}
+#stops button:hover:before{background:var(--ink)}
+footer{border-top:1px solid var(--line);padding:19px 0 22px;color:var(--sub);gap:18px;font-size:13px}
+footer p:last-child{text-align:right}
+@media(max-width:1040px){main{grid-template-columns:40% 1fr;gap:4%}button{padding:7px 12px}#guide{font-size:15px}dl{gap:9%}h1{font-size:50px}}
+@media(max-width:780px){
+header,main,footer{width:min(94vw,540px)}header{padding:12px 3px;gap:6px}.brand{font-size:27px;gap:6px}.brand svg{width:25px}
+.actions{gap:6px}.actions button{font-size:12px;min-height:38px;padding:6px 10px}
+main{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:12px 0}
+aside{display:contents}.chapter{order:1;padding:0 4px}h1{order:2;max-width:none;font-size:clamp(32px,9.2vw,44px);margin:2px 3px 9px}
+#guide{order:3;max-width:none;margin:0 4px 12px;min-height:0;font-size:14px}
+.stage{order:4;border-radius:16px}#code{bottom:9px;font-size:10px}
+dl{order:5;margin:0 0 11px;justify-content:space-between;border-top:none;padding:11px 5px;gap:0}
+dd{font-size:23px}dd i{width:10px;height:10px}.controls{order:6}#vision{order:7}#message{order:8;min-height:0;margin:8px 4px 0}
+.navigation{order:9;padding-top:8px;margin:10px 0 0}#stops{gap:0}
+footer{font-size:12px;padding:10px 4px;display:block}footer p:last-child{text-align:left}
+}
+@media(max-width:370px){.brand{font-size:23px}.actions button{font-size:11px;padding:6px}.controls button{font-size:13px}.navigation button{font-size:13px;padding:6px 10px}#stops button{min-width:16px}}
+@media(min-width:630px) and (max-height:560px){
+header,main,footer{width:min(96vw,960px)}
+header{padding:5px 0}.brand{font-size:24px}.brand svg{width:21px;height:29px}
+button,.actions button{min-height:34px;padding:4px 10px;font-size:12px}
+main{display:grid;gap:3%;padding:8px 0;grid-template-columns:1fr min(46vw,calc(109vh - 70px));align-items:center}
+aside{display:block;padding:0}.chapter{padding:0}select{padding:3px 0}
+h1{font-size:30px;margin:2px 0 6px;max-width:none}
+#guide{font-size:13px;margin:0;min-height:0;max-width:none}
+dl{margin:6px 0;padding:4px 0;justify-content:space-between}
+dt{font-size:10px;letter-spacing:.8px}dd{font-size:20px;margin:0}
+#vision,#message{margin:4px 0 0;min-height:0;font-size:12px}
+.navigation{border:0;padding-top:0;margin-top:6px}#stops{gap:0}
+#code{bottom:8px;font-size:10px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 32 38" fill="none" aria-hidden="true"><path d="M2 36V16a14 14 0 1 1 28 0v20H2ZM8 35V16a8 8 0 1 1 16 0v19" stroke="#9b592e" stroke-width="2.3"/><circle cx="16" cy="26" r="5.4" fill="#087b77"/></svg>
+    Beatitude
+  </div>
+  <div class="actions">
+    <button id="sound" aria-pressed="false">Sound off</button>
+    <button id="still" aria-pressed="false">Reduce motion</button>
+  </div>
+</header>
+<main>
+  <aside>
+    <div class="chapter">
+      <span class="eyebrow" id="number"></span>
+      <select id="island" aria-label="Choose a maze"></select>
+    </div>
+    <h1 id="title"></h1>
+    <p id="guide"></p>
+    <dl>
+      <div><dt>Moves</dt><dd id="moves"></dd></div>
+      <div><dt>Crystals</dt><dd><i></i><span id="count"></span></dd></div>
+      <div><dt>Board</dt><dd id="size"></dd></div>
+    </dl>
+    <div class="controls">
+      <button id="auto">Follow route</button>
+      <button id="hint" aria-pressed="false">Hint</button>
+      <button id="restart">Restart</button>
+    </div>
+    <label id="vision" hidden><input type="checkbox" id="full"> Show full Void maze</label>
+    <p id="message" aria-live="polite"></p>
+    <nav class="navigation" aria-label="Board navigation">
+      <button id="prev">← Back</button>
+      <div id="stops"></div>
+      <button id="next">Next →</button>
+    </nav>
+  </aside>
+  <section class="stage" aria-label="Maze board">
+    <canvas tabindex="0" aria-label="Use arrow keys or WASD to move the pearl" aria-describedby="message"></canvas>
+    <span id="code"></span>
+  </section>
+</main>
+<footer>
+  <small>Offline walkthrough</small>
+  <p>Move one cell at a time with the arrow keys, WASD, a tap or a swipe. Tilt and rolling physics are available in Unity.</p>
+</footer>
+<script type="application/json" id="data">/*BOARD_DATA*/</script>
+<script type="module">/*BOARD_SCRIPT*/</script>
+</body>
+</html>

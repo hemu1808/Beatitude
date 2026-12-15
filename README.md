@@ -6,6 +6,12 @@ See the [playtest guide](Documentation/PLAYTEST.md) for the five chapters, UTC d
 
 Gyroscope tilt-to-roll maze game for iOS/Android (Unity 6000.6, URP, VContainer, MessagePipe, UniTask).
 
+### Try five mazes in a browser
+
+Open `artifacts/Beatitude.html` after the portable checks, or download and extract **beatitude-mazes** from a successful GitHub Code Quality run. To build just this file with .NET 8, run `dotnet run --project Tools/MazePreview/MazePreview.csproj -c Release`.
+
+Use the arrow keys, WASD, a tap or a swipe to move one cell. **Hint** marks the next steps and **Follow route** walks to the arch. Sound starts off. The file works offline and leaves saves and scores untouched. It shares the game's generator, crystal placement, solver, lantern and chimes. Use Unity to test rolling, tilt, surface forces and rendering. See the [playtest guide](Documentation/PLAYTEST.md#browser-walkthrough) to export other challenge codes.
+
 ## Offline challenges
 
 Open **Challenges** to generate a board or paste a code. Try **B1-1GH1-Y9BD-3Z** for an 8×8 Obsidian Void maze. Choose **Copy** on the challenge card, pause screen or results screen to share the layout. The clipboard contains only the code.
