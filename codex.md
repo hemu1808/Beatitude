@@ -4,6 +4,8 @@
 
 ## December playtest update
 
+Crystal placement keeps the original B1 shuffle and moves only crystals that required crossing the finish. A Garden plate can open access before the arch. See [crystal detours](Documentation/PLAYTEST.md#crystal-detours) for compatibility and test boards.
+
 Open `artifacts/Beatitude.html` after portable checks to try the five challenge examples in a browser. [Walkthrough instructions](Documentation/PLAYTEST.md#browser-walkthrough) include exporting custom boards. The browser uses discrete steps and leaves Unity saves untouched.
 
 Obsidian Void now lights four connected steps from the pearl, remembers explored paths and offers a full-board view. Challenges opens the saved best while Results compares the last run. Replays preserve the exact finish time between recording ticks. See the [playtest checklist](Documentation/PLAYTEST.md) for verification and remaining Unity checks.

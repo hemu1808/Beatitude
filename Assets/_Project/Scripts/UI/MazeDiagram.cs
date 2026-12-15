@@ -27,7 +27,7 @@ namespace Beatitude.UI
             var level = LevelData.FromChallenge(board);
             var grid = loader.BuildMaze(level);
             _features = new MazeFeatures(grid, level.Biome);
-            if (showCrystals) _crystals = loader.PlaceCrystals(grid, level, new CollectibleRegistry());
+            if (showCrystals) _crystals = loader.PlaceCrystals(grid, level, new CollectibleRegistry(), _features);
             _size = grid.Width;
             _start = grid.StartCell.GetOrElse(default);
             _end = grid.EndCell.GetOrElse(default);

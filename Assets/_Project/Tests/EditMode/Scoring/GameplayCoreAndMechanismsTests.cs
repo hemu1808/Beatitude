@@ -169,26 +169,11 @@ namespace Beatitude.Tests.EditMode.Scoring
             var features = level.ConfigureFeatures(TestPearl.World);
             Assert.AreSame(features, level.ConfigureFeatures(TestPearl.World));
             player.Body.BindMazeGrid(grid);
-            var previous = player.CurrentCell;
             for (int step = 0; step < grid.CellCount && !level.IsCompleted; step++)
             {
                 var route = level.HintPath();
-                Assert.AreEqual(previous, route[0]);
-                var goal = new Vector2(route[1].X, route[1].Y);
-                for (int tick = 0; tick < 160 && !level.IsCompleted; tick++)
-                {
-                    level.Tick(.02f);
-                    var delta = goal - player.Body.Position;
-                    if (delta.magnitude < .05f) break;
-                    var input = Vector2.ClampMagnitude(delta * 4 - player.Body.Velocity * .75f, 1);
-                    player.Body.Step(input, .02f);
-                    var entered = player.CurrentCell;
-                    if (previous == entered) continue;
-                    Assert.IsTrue(grid.IsConnected(previous, entered));
-                    level.OnPlayerEnteredCell(entered);
-                    previous = player.CurrentCell;
-                    if (entered != previous) break; // The live portal changed the next target.
-                }
+                Assert.AreEqual(player.CurrentCell, route[0]);
+                SteerTo(level, player, route[1]);
             }
             Assert.IsTrue(level.IsCompleted);
             Assert.AreEqual(grid.EndCell.GetOrElse(default), player.CurrentCell);
@@ -196,6 +181,58 @@ namespace Beatitude.Tests.EditMode.Scoring
             Assert.AreEqual(features.Ice.HasValue, player.Slid);
             Assert.AreEqual(features.Sand.HasValue, player.Slowed);
             if (features.Gate.HasValue) Assert.IsTrue(level.Gate.IsActive);
+        }
+
+        // Each route visits every crystal in one run. The last board needs its plate to reach cell 14.
+        [TestCase("B1-0000-00G0-0K", "5 10 15 16 11 12 17 18 13 8 7 2 1 6 1 2 3 4 9 14 19 24")]
+        [TestCase("B1-0000-0110-24", "5 10 11 12 7 8 3 4 3 8 7 12 13 14 13 18 19 24")]
+        [TestCase("B1-0000-02A0-WR", "1 6 7 6 1 0 5 10 11 16 11 10 15 20 21 22 17 18 23 24")]
+        [TestCase("B1-0000-03K0-6Z", "5 10 5 6 1 2 3 4 3 2 1 6 11 12 23 24")]
+        [TestCase("B1-0000-00M0-CV", "5 10 15 16 11 12 17 18 13 8 7 2 1 6 1 2 3 4 9 14 19 24")]
+        [TestCase("B1-0002-CC91-RY", "5 10 11 12 17 22 17 12 7 8 9 8 7 12 13 14 19 24")]
+        public void CrystalDetourCanEarnFullCollectionBonus(string code, string route)
+        {
+            Assert.IsTrue(MazeChallenge.TryParse(code, out var challenge));
+            using var level = new LevelController();
+            var player = new TestPearl();
+            level.BindPlayer(player);
+            var grid = level.StartLevel(LevelData.FromChallenge(challenge));
+            level.ConfigureFeatures(TestPearl.World);
+            player.Body.BindMazeGrid(grid);
+            ScoreRecord score = default;
+            foreach (string target in route.Split(' '))
+            {
+                Assert.IsFalse(level.IsCompleted);
+                int cell = int.Parse(target);
+                score = SteerTo(level, player, new MazeCell(cell % grid.Width, cell / grid.Width));
+            }
+            Assert.IsTrue(level.IsCompleted);
+            Assert.AreEqual(challenge.Crystals, level.Collectibles.CollectedCount);
+            Assert.AreEqual(challenge.Crystals * ScoreCalculator.PointsPerCollectible +
+                ScoreCalculator.AllCollectiblesBonus, score.CollectibleBonus);
+        }
+
+        private static ScoreRecord SteerTo(LevelController level, TestPearl player, MazeCell target)
+        {
+            var previous = player.CurrentCell;
+            Assert.IsTrue(level.CurrentGrid.IsConnected(previous, target), $"Blocked from {previous} to {target}");
+            var goal = new Vector2(target.X, target.Y);
+            for (int tick = 0; tick < 160; tick++)
+            {
+                level.Tick(.02f);
+                var delta = goal - player.Body.Position;
+                if (delta.magnitude < .05f) break;
+                var input = Vector2.ClampMagnitude(delta * 4 - player.Body.Velocity * .75f, 1);
+                player.Body.Step(input, .02f);
+                var entered = player.CurrentCell;
+                if (previous == entered) continue;
+                Assert.IsTrue(level.CurrentGrid.IsConnected(previous, entered));
+                var result = level.OnPlayerEnteredCell(entered);
+                if (result.IsSome || entered != player.CurrentCell) return result.GetOrElse(default);
+                previous = entered;
+            }
+            Assert.AreEqual(target, player.CurrentCell);
+            return default;
         }
 
         private sealed class TestPearl : IPlayerController

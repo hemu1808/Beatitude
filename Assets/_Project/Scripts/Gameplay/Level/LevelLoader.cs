@@ -14,10 +14,13 @@ namespace Beatitude.Gameplay.Level
     {
         private readonly CollectibleSpawner _spawner = new CollectibleSpawner();
 
-        public IReadOnlyList<ICollectible> PlaceCrystals(MazeGrid grid, LevelData level, CollectibleRegistry registry)
+        public IReadOnlyList<ICollectible> PlaceCrystals(MazeGrid grid, LevelData level, CollectibleRegistry registry,
+            MazeFeatures features = null)
         {
             registry.Clear();
-            return _spawner.Spawn(grid, registry, new SeededRandom(level.Seed ^ 0x5A5A), level.CollectibleCount);
+            if (level.Biome == BiomeType.Garden) features ??= new MazeFeatures(grid, level.Biome);
+            return _spawner.Spawn(grid, registry, new SeededRandom(level.Seed ^ 0x5A5A),
+                level.CollectibleCount, features?.Gate);
         }
 
         /// <summary>

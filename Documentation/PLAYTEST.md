@@ -46,7 +46,13 @@ From Challenges, change Biome or Size and shuffle until you find a layout you li
 | Obsidian Void | B1-1GH1-Y9BD-3Z | 8×8 |
 | Cloud Citadel | B1-0006-1DMH-R0 | 9×9 |
 
-B1 encodes a signed seed, biome, size and crystal count with a checksum. Keep the generator, collectible stream and mechanism placement stable for this version. A code shares only the board. It carries no time, movement, player identity or proof of a result.
+B1 encodes a signed seed, biome, size and crystal count with a checksum. A code shares only the board. It carries no time, movement, player identity or proof of a result.
+
+### Crystal detours
+
+The golden arch ends the run on contact. On earlier builds a crystal could spawn in a branch reached only by crossing the arch. On those layouts the December 15 fix moves each inaccessible crystal to the next available reachable cell in the original shuffle. Existing reachable crystals keep their cells and IDs. Codes, passages, mechanisms, ghost coordinates and finish times stay the same. Two builds on opposite sides of this fix can show different locations for those previously unreachable crystals.
+
+Try `B1-0000-00G0-0K` in Stone and collect both crystals before entering the arch. Then open `B1-0002-CC91-RY` in Garden. Step on the plate to reach the crystal just beyond the gate. Collect all three and finish. Check that the preview and the live board agree, and that restarting closes the gate and restores the same crystals.
 
 Unassisted campaign, daily and practice finishes update an on-device list of ten recently completed layouts. Each keeps the fastest time, its move count and, for times up to three minutes, a compressed path sampled at 12 Hz. Longer times still qualify for records. These local gameplay records are separate from optional statistics. The Show best run setting controls visibility. It does not disable recording. Only an explicit Copy writes to the clipboard.
 
@@ -98,7 +104,7 @@ The first command checks GUIDs, UI references and portable tests, renders the sc
 
 ## Validation evidence
 
-- The portable suite passed 201 tests. An expanded .NET 8 harness passed 271 tests including those 201 and managed save, progression, analytics, audio and gameplay fixtures. This run uses cached Unity references outside the Unity player loop.
+- The portable suite passed 209 tests. An expanded .NET 8 harness passed 285 tests including those 209 and managed save, progression, analytics, audio and gameplay fixtures. This run uses cached Unity references outside the Unity player loop.
 - All six Node service tests, three audio analyzer tests and five walkthrough tests passed. The service accepts both original and extended final samples. The compiled C# client previously exchanged a 20-second weekly ghost and a progress snapshot over loopback, verified separate keys and rejected a stale write.
 - Offline Chromium keyboard routes took 10, 12, 22, 18 and 58 moves on the five sample challenges. The two Garden scoring examples took 10 and 8. Additional checks covered pause, restart, automatic movement, backtracking through a used portal, simulated taps and swipes, reduced motion and 11 viewport sizes. Physical device checks remain open.
 - Static validation checked 317 asset GUIDs and 193 literal UI references. All ten biome sections passed. The full journey rendered at a sample peak of 0.379 and RMS of 0.080. The isolated effects peaked at 0.208 with RMS of 0.027.
@@ -106,6 +112,7 @@ The first command checks GUIDs, UI references and portable tests, renders the sc
 - The lantern matched shortest-path distances for every pair of cells on three Void boards (5×5, 8×8 and 12×12). The managed visibility test allocated zero bytes after warmup. The Unity texture lifecycle and control tests await Editor execution.
 - The shortest-path checks exercise disconnected boards, tied routes, rectangular grids, the 400-cell stack limit, a 1,024-cell corridor and allocation after warmup. Before and after the search change, a local comparison produced identical passage and route data for 512 layouts across the four algorithms. Phone profiling remains open.
 - A managed sweep of Garden seeds 1–1000 at each size from 5 to 12 compared the efficiency bonus against the legal approach and exit routes. All 8,000 matched, including 230 shorter routes and 13 previously unreachable par targets.
+- Compared crystal placement to the previous build on 160,000 challenges covering five biomes, seeds 1–1000, sizes 5–12 and counts 2–5. The 40,225 affected challenges had 65,973 unreachable crystals. All became reachable and all 494,027 previously reachable crystals retained their IDs and positions. Six managed steering tests earned full collection bonuses, including one Garden route that needs the plate. A separate Chromium run collected every crystal on those six boards and the five sample challenges.
 - Physics regressions cover four illegal diagonals at three step sizes. Five guided routes were traversed with feedback-controlled input and no teleport. A separate simulation steered through each sample challenge in 20 ms steps using the gameplay physics and mechanisms. Each cell change followed a live passage except the single intended Void jump. At three difficulty settings the first 50 campaign levels generated reachable exits and identical connections on a second generation.
 - Static browser layout previews approximate UXML and USS with the actual font and illustration. They do not prove Unity layout, focus or shader behavior.
 - Editor startup returned 198 before import. No current Unity Test Runner report, signed package, phone capture or profiler result exists. Both mobile player modules were absent. The Android build check stopped at the Editor test prerequisite.

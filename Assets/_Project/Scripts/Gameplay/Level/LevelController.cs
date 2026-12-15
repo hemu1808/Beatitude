@@ -50,6 +50,7 @@ namespace Beatitude.Gameplay.Level
         private int _optimalLength;
         private float _elapsedTimeSeconds;
         private int _movesUsed;
+        private bool _featuresBound;
         private bool _isCompleted;
         private bool _disposed;
 
@@ -138,10 +139,11 @@ namespace Beatitude.Gameplay.Level
             _iceCells.Clear();
             _sandCells.Clear();
             _mechanisms.Clear();
-            Features = null;
+            Features = new MazeFeatures(_currentGrid, _currentLevelData.Biome);
+            _featuresBound = false;
             Gate = null;
             Wind = null;
-            _loader.PlaceCrystals(_currentGrid, _currentLevelData, _collectibleRegistry);
+            _loader.PlaceCrystals(_currentGrid, _currentLevelData, _collectibleRegistry, Features);
 
             _combo.ResetAll();
             _elapsedTimeSeconds = 0f;
@@ -176,9 +178,9 @@ namespace Beatitude.Gameplay.Level
         /// <summary>Bind B1 mechanics once after the board can resolve a portal landing in world space.</summary>
         public MazeFeatures ConfigureFeatures(Func<MazeCell, UnityEngine.Vector3> worldPosition)
         {
-            if (Features != null) return Features;
+            if (_featuresBound) return Features;
             if (_currentGrid == null) throw new InvalidOperationException("Start the maze before placing mechanisms.");
-            var features = new MazeFeatures(_currentGrid, _currentLevelData.Biome);
+            var features = Features;
             if (features.Gate.HasValue)
             {
                 var (trigger, wall) = features.Gate.Value;
@@ -199,7 +201,7 @@ namespace Beatitude.Gameplay.Level
                 RegisterMechanism(Wind);
             }
             if (features.Sand is MazeCell sand) RegisterSandCell(sand);
-            Features = features;
+            _featuresBound = true;
             return features;
         }
 

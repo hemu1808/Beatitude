@@ -51,7 +51,8 @@ static object BuildBoard(MazeChallenge challenge)
     int? Marker(MazeCell? cell) => cell.HasValue ? Id(cell.Value) : null;
     var start = grid.StartCell.GetOrElse(default);
     var goal = grid.EndCell.GetOrElse(default);
-    var crystals = loader.PlaceCrystals(grid, level, new CollectibleRegistry()).Select(item => Id(item.Cell)).ToArray();
+    var crystals = loader.PlaceCrystals(grid, level, new CollectibleRegistry(), layout)
+        .Select(item => Id(item.Cell)).ToArray();
     var neighbors = cells.Select(c => grid.GetConnectedNeighbors(c).Select(n => Id(n.neighbor)).ToArray()).ToArray();
 
     int[] Routes() => cells.Select(cell =>
