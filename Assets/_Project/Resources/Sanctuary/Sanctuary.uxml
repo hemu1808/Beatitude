@@ -37,7 +37,7 @@
                             <ui:Label name="preview-best" class="small-note" />
                         </ui:VisualElement>
                     </ui:VisualElement>
-                    <ui:Button name="watch-run" text="Watch replay" class="code-button hidden" />
+                    <ui:Button name="watch-run" text="Watch best" class="code-button hidden" />
                     <ui:VisualElement class="menu-actions">
                         <ui:Button name="cycle-biome" text="Biome" class="secondary" />
                         <ui:Button name="cycle-size" text="Size" class="secondary" />

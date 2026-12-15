@@ -67,6 +67,17 @@ test('rivals retrieve a timed ghost, slower repeats do not replace it, expired w
   assert.equal((await request(path)).rows.length, 2);
 });
 
+test('accepts both the old and appended finish samples on a fractional tick', async t => {
+  const { request } = await fixture(t);
+  const path = 'boards/B1-0000-7T80-5K';
+  const legacy = { ...run(9, 5), seconds: 9.06 };
+  const samples = Buffer.from(legacy.ghost, 'base64');
+  const current = { ...legacy, ghost: Buffer.concat([samples, samples.subarray(-2)]).toString('base64') };
+  await request(path, a, legacy);
+  await request(path, b, current);
+  assert.deepEqual((await request(path)).rows.map(r => r.ghost), [legacy.ghost, current.ghost]);
+});
+
 test('rejects malformed board codes, absent keys and invalid recordings', async t => {
   const { request } = await fixture(t);
   const path = 'boards/B1-0000-7T80-5K';

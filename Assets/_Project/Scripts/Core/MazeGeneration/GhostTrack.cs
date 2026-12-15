@@ -15,11 +15,12 @@ namespace Beatitude.Core.MazeGeneration
 
         public GhostTrack() => _points = new byte[MaxBytes];
 
-        private GhostTrack(byte[] points)
+        private GhostTrack(byte[] points, float seconds)
         {
             _readOnly = true;
             _points = points;
             _count = points.Length / 2;
+            _lastTime = seconds;
         }
 
         // One byte per axis at 1/16-cell precision, with room for movement near the outer wall.
@@ -47,10 +48,11 @@ namespace Beatitude.Core.MazeGeneration
 
         private static bool IsJump(float dx, float dy) => dx * dx + dy * dy > 1f;
 
-        // Align the final quantized sample with the actual crossing even between 12 Hz ticks.
+        // Keep the last regular tick. B1 already allows one extra pair for a partial tick.
         public string Finish(float x, float y)
         {
-            if (_readOnly || _count < 2) return null;
+            if (_readOnly || _count == 0 || _lastTime <= 0) return null;
+            if (_count < MaxBytes / 2 && _lastTime > (float)(_count - 1) / Rate) _count++;
             _points[2 * _count - 2] = Pack(x);
             _points[2 * _count - 1] = Pack(y);
             return Encode();
@@ -69,27 +71,35 @@ namespace Beatitude.Core.MazeGeneration
                 Math.Abs(points.Length / 2 - (1 + (int)(seconds * Rate))) > 1) return null;
             foreach (byte position in points)
                 if (position > size * 16) return null;
-            return new GhostTrack(points);
+            return new GhostTrack(points, seconds);
         }
 
         public float FirstVisit(MazeCell cell)
         {
             for (int i = 0; i < _count; i++)
                 if (_points[2 * i] / 16 == cell.X && _points[2 * i + 1] / 16 == cell.Y)
-                    return (float)i / Rate;
+                    return _readOnly && i == _count - 1 ? _lastTime : (float)i / Rate;
             return float.PositiveInfinity;
         }
 
         public (float x, float y) At(float seconds)
         {
             if (_count == 0) return default;
-            float frame = Math.Max(0f, Math.Min(_count - 1, seconds * Rate));
-            int a = (int)frame;
-            int b = Math.Min(a + 1, _count - 1);
+            if (!(seconds > 0)) seconds = 0;
+            int last = _count - 1;
+            float end = _readOnly ? _lastTime : (float)last / Rate;
+            if (seconds >= end)
+                return (_points[2 * last] / 16f - .5f, _points[2 * last + 1] / 16f - .5f);
+            // Older recordings overwrote the last tick. Their final interval can be
+            // longer than 1/12 s, while a newly appended finish can be shorter.
+            int a = Math.Min(last - 1, (int)(seconds * Rate));
+            int b = a + 1;
             float dx = (_points[2 * b] - _points[2 * a]) / 16f;
             float dy = (_points[2 * b + 1] - _points[2 * a + 1]) / 16f;
             // Portal jumps are discontinuous. Do not glide through intervening walls.
-            float t = IsJump(dx, dy) ? 0f : frame - a;
+            float start = (float)a / Rate;
+            float stop = b == last ? end : (float)b / Rate;
+            float t = seconds <= start || IsJump(dx, dy) ? 0f : (seconds - start) / (stop - start);
             return (_points[2 * a] / 16f - 0.5f + dx * t, _points[2 * a + 1] / 16f - 0.5f + dy * t);
         }
     }

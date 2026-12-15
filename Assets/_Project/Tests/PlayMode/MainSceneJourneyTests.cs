@@ -285,6 +285,7 @@ namespace Beatitude.Tests.PlayMode
             Submit(screens, "review-result");
             yield return null;
             Assert.IsFalse(screens.Q("review").ClassListContains("hidden"));
+            StringAssert.StartsWith("Last run", screens.Q<Label>("review-main").text);
             Submit(screens, "review-back");
             Assert.IsTrue(root.Resolve<IGameStateMachine>().IsInState<LevelCompleteState>());
             Submit(screens, "race-again");
@@ -301,6 +302,7 @@ namespace Beatitude.Tests.PlayMode
             Submit(screens, "watch-run");
             yield return null;
             Assert.IsFalse(screens.Q("review").ClassListContains("hidden"));
+            StringAssert.StartsWith("Best run", screens.Q<Label>("review-main").text);
             screens.Q<Slider>("review-seek").value = .5f;
             Assert.AreEqual("Play", screens.Q<Button>("review-toggle").text);
             Submit(screens, "review-speed");

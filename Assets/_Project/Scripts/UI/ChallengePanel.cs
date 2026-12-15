@@ -115,7 +115,8 @@ namespace Beatitude.UI
             _root.Q<Button>("cycle-size").SetEnabled(valid);
             _root.Q<Button>("cycle-biome").SetEnabled(valid);
             _preview.parent.EnableInClassList("hidden", !valid);
-            _root.Q<Button>("watch-run").EnableInClassList("hidden", !valid || _race.Review(_choice.Code).main == null);
+            _root.Q<Button>("watch-run").EnableInClassList("hidden",
+                !valid || _race.Review(_choice.Code, bestOnly: true).main == null);
             if (!valid)
             {
                 _diagram = null;

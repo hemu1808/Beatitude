@@ -125,7 +125,39 @@ namespace Beatitude.Tests.EditMode.MazeGeneration
             ghost.Record(1, 3.25f, 4);
             ghost.Record(1.06f, 3.6f, 4);
             var playback = GhostTrack.Decode(ghost.Finish(3.6f, 4), 1.06f, 5);
+            Assert.AreEqual(3.25f, playback.At(1f).x, .001f);
+            Assert.AreEqual(3.4375f, playback.At(1.03f).x, .001f);
             Assert.GreaterOrEqual(playback.At(1.06f).x, 3.5f);
+            Assert.AreEqual(1.06f, playback.FirstVisit(new MazeCell(4, 4)), .001f);
+        }
+
+        [Test]
+        public void Ghost_LegacyFinishHoldsALastJumpUntilTheRecordedTime()
+        {
+            // Older saves replaced the last whole tick with the end point.
+            var points = new byte[26];
+            points[24] = points[25] = 72;
+            var playback = GhostTrack.Decode(Convert.ToBase64String(points), 1.06f, 5);
+            Assert.AreEqual(-.5f, playback.At(1.05f).x);
+            Assert.AreEqual(4, playback.At(1.06f).x);
+            Assert.AreEqual(4, playback.At(1.5f).y);
+        }
+
+        [TestCase(1f, 13)]
+        [TestCase(1.06f, 14)]
+        [TestCase(179.99f, 2161)]
+        [TestCase(180f, 2161)]
+        public void Ghost_FinishFitsExistingSampleBudget(float seconds, int count)
+        {
+            var ghost = new GhostTrack();
+            ghost.Record(0, 0, 0);
+            ghost.Record(seconds, 4, 4);
+            string encoded = ghost.Finish(4, 4);
+            Assert.AreEqual(count * 2, Convert.FromBase64String(encoded).Length);
+            Assert.AreEqual(encoded, ghost.Finish(4, 4));
+            var playback = GhostTrack.Decode(encoded, seconds, 5);
+            Assert.AreEqual(4, playback.At(seconds).x);
+            Assert.AreEqual(0, playback.At(seconds - .001f).x);
         }
 
         [Test]

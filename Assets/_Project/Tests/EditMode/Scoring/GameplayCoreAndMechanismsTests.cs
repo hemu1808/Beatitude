@@ -43,6 +43,24 @@ namespace Beatitude.Tests.EditMode.Scoring
         }
 
         [Test]
+        public void ChallengesAlwaysShowTheSavedBestEvenAfterASlowerFinish()
+        {
+            var race = new MazeRace(new StubSaveService());
+            var level = new LevelData();
+            race.Begin(level);
+            race.Finish(8, 20, 7, 7);
+            var best = race.Finished;
+            race.Begin(level);
+            race.Finish(10, 22, 7, 7);
+            var (latest, prior) = race.Review(race.Board.Code);
+            Assert.AreSame(race.Finished, latest);
+            Assert.AreSame(best, prior);
+            var library = race.Review(race.Board.Code, bestOnly: true);
+            Assert.AreSame(best, library.main);
+            Assert.IsNull(library.comparison);
+        }
+
+        [Test]
         public void RivalAndHint_DoNotReplaceLocalPersonalBest()
         {
             var race = new MazeRace(new StubSaveService());

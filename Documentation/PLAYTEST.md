@@ -1,4 +1,4 @@
-﻿# Beatitude internal playtest • 12 December 2026
+﻿# Beatitude internal playtest • 14 December 2026
 
 ## What to play
 
@@ -35,6 +35,8 @@ Unassisted campaign, daily and practice finishes update an on-device list of ten
 Verify replay after relaunch, pause and restart. Check the pace ring disappears when the best time elapses, hides for reduced motion and jumps across portals. A failed save must block Race again until retry succeeds. A campaign or daily rematch uses practice mode. It must never award another campaign clear or daily credit.
 
 ## Reviewing a run
+
+Finish the same layout twice, with a slower second time. Results should compare the slower run with the prior best. Open **Challenges → Watch best** before restarting the app and confirm the faster run plays on its own. Check again after relaunch. At 0.5× speed, scrub through the finish. A last jump must wait for the recorded time, including when the finish falls between two 12 Hz samples. Earlier saves retain their original path and duration.
 
 After an unassisted clear of three minutes or less, select Watch replay. Pause the clock, drag to the middle and check 0.5×, 1× and 2× playback. Back should return to results without advancing progression. Race again and compare your teal pearl to the ring for your previous best or rival. Each stops when it reaches the finish. Portal jumps should leave a break in the trace. In the Garden, the gate opens on the first recorded plate visit by either runner. Verify that reduced motion starts paused and that a personal best is still viewable from Challenges after a relaunch.
 
@@ -74,8 +76,8 @@ The first command checks GUIDs, UI references and portable tests, renders the sc
 
 ## Validation evidence
 
-- The portable suite passed 177 tests. An expanded .NET 8 harness passed 234 tests including those 177 and managed save, progression, analytics, audio and gameplay fixtures. This run uses cached Unity references outside the Unity player loop.
-- All five Node service tests and three audio analyzer tests passed. The compiled C# client exchanged a 20-second weekly ghost and a progress snapshot over loopback, verified separate keys and rejected a stale write.
+- The portable suite passed 182 tests. An expanded .NET 8 harness passed 240 tests including those 182 and managed save, progression, analytics, audio and gameplay fixtures. This run uses cached Unity references outside the Unity player loop.
+- All six Node service tests and three audio analyzer tests passed. The service accepts both original and extended final samples. The compiled C# client previously exchanged a 20-second weekly ghost and a progress snapshot over loopback, verified separate keys and rejected a stale write.
 - Static validation checked 312 asset GUIDs and 191 literal UI references. All ten biome sections passed. The full journey rendered at a sample peak of 0.379 and RMS of 0.080. The isolated effects peaked at 0.208 with RMS of 0.027.
 - All twelve project assemblies compiled using Roslyn and installed Unity references. Both Stone shader stages compiled with DXC against cached URP includes for D3D11. Metal and mobile Vulkan variants remain unverified.
 - Physics regressions cover four illegal diagonals at three step sizes. Five guided routes were traversed with feedback-controlled input and no teleport. At three difficulty settings the first 50 campaign levels generated reachable exits and identical connections on a second generation.

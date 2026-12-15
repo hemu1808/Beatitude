@@ -26,9 +26,9 @@ namespace Beatitude.Gameplay.Level
 
         public MazeRace(ISaveService save) => _save = save;
 
-        public (MazeBest main, MazeBest comparison) Review(string code)
+        public (MazeBest main, MazeBest comparison) Review(string code, bool bestOnly = false)
         {
-            if (Finished?.Code == code && Finished?.Ghost != null)
+            if (!bestOnly && Finished?.Code == code && Finished?.Ghost != null)
             {
                 var other = Rival?.Ghost != null && Rival.Code == code ? Rival : Previous;
                 return (Finished, other?.Ghost != null && other.Code == code ? other : null);

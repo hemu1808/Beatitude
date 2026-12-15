@@ -266,7 +266,7 @@ namespace Beatitude.UI
 
         private void OpenReview(MazeChallenge board)
         {
-            if (_busy || !_review.Open(board, Chapters, _settings.ReducedMotion)) return;
+            if (_busy || !_review.Open(board, Chapters, _settings.ReducedMotion, bestOnly: _showingChallenges)) return;
             _showingReview = true;
             ShowState();
         }

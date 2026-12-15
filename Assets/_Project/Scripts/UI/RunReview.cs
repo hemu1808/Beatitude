@@ -44,10 +44,10 @@ namespace Beatitude.UI
             });
         }
 
-        public bool Open(MazeChallenge board, string[] worlds, bool still)
+        public bool Open(MazeChallenge board, string[] worlds, bool still, bool bestOnly)
         {
             if (board == null) return false;
-            var (primary, comparison) = _race.Review(board.Code);
+            var (primary, comparison) = _race.Review(board.Code, bestOnly);
             if (primary == null) return false;
             _main = GhostTrack.Decode(primary.Ghost, primary.Seconds, board.Size);
             if (_main == null) return false;
@@ -59,7 +59,7 @@ namespace Beatitude.UI
             _clock = new ReplayClock(Mathf.Max(_mainEnd, _otherEnd), !still);
             _tenth = -1;
             _title.text = worlds[board.Biome];
-            string label = primary == _race.Finished ? "Last run" : "Best run";
+            string label = bestOnly || primary != _race.Finished ? "Best run" : "Last run";
             _mainText.text = $"{label}   ·   {_mainEnd:0.00} s   ·   {primary.Moves} moves";
             _otherText.EnableInClassList("hidden", _other == null);
             if (_other != null)
