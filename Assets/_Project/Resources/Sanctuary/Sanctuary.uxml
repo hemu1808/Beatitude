@@ -199,6 +199,8 @@
                     <ui:Label text="The ring follows your fastest run. Reduce motion hides it." class="small-note" />
                     <ui:Toggle name="show-full-void" label="Show full Void maze" class="preference" />
                     <ui:Label text="Keep every passage visible in Obsidian Void. Reduce motion turns this on." class="small-note" />
+                    <ui:Toggle name="hint-via-crystals" label="Route via crystals" class="preference" />
+                    <ui:Label text="Hint leads you to all remaining crystals before the arch. Using a hint makes the run unranked." class="small-note" />
                     <ui:Toggle name="diagnostics" label="Local play statistics" class="preference" />
                 </ui:ScrollView>
                 <ui:Label name="controls-error" class="body hidden" />

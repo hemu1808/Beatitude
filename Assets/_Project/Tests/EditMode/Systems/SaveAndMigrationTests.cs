@@ -28,15 +28,19 @@ namespace Beatitude.Tests.EditMode.Systems
         }
 
         [Test]
-        public async Task FullVoidView_IsOptionalAndPersistsAcrossRelaunch()
+        public async Task VoidViewAndCrystalHints_AreOptionalAndPersistAcrossRelaunch()
         {
             File.WriteAllText(_saveService.SaveFilePath, "{'version':2,'progression':{'currentLevel':15}}");
             var old = (await _saveService.LoadResultAsync()).Value;
             Assert.IsFalse(old.Settings.ShowFullVoid);
+            Assert.IsFalse(old.Settings.HintViaCrystals);
             old.Settings.ShowFullVoid = true;
+            old.Settings.HintViaCrystals = true;
             Assert.IsTrue((await _saveService.SaveResultAsync(old)).IsSuccess);
             var reopened = new LocalSaveService(_migrationService, _tempDirectory);
-            Assert.IsTrue((await reopened.LoadResultAsync()).Value.Settings.ShowFullVoid);
+            var settings = (await reopened.LoadResultAsync()).Value.Settings;
+            Assert.IsTrue(settings.ShowFullVoid);
+            Assert.IsTrue(settings.HintViaCrystals);
         }
 
         [Test]

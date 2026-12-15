@@ -4,6 +4,8 @@
 
 ## December playtest update
 
+The optional **Route via crystals** setting guides players through all remaining pickups before the arch. The game and offline walkthrough share the route planner. A hint request immediately excludes the attempt from ranking. The saved preference alone leaves it eligible.
+
 Crystal placement keeps the original B1 shuffle and moves only crystals that required crossing the finish. A Garden plate can open access before the arch. See [crystal detours](Documentation/PLAYTEST.md#crystal-detours) for compatibility and test boards.
 
 Open `artifacts/Beatitude.html` after portable checks to try the five challenge examples in a browser. [Walkthrough instructions](Documentation/PLAYTEST.md#browser-walkthrough) include exporting custom boards. The browser uses discrete steps and leaves Unity saves untouched.

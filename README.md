@@ -10,7 +10,7 @@ Gyroscope tilt-to-roll maze game for iOS/Android (Unity 6000.6, URP, VContainer,
 
 Open `artifacts/Beatitude.html` after the portable checks, or download and extract **beatitude-mazes** from a successful GitHub Code Quality run. To build just this file with .NET 8, run `dotnet run --project Tools/MazePreview/MazePreview.csproj -c Release`.
 
-Use the arrow keys, WASD, a tap or a swipe to move one cell. **Hint** marks the next steps and **Follow route** walks to the arch. Sound starts off. The file works offline and leaves saves and scores untouched. It shares the game's generator, crystal placement, solver, lantern and chimes. Use Unity to test rolling, tilt, surface forces and rendering. See the [playtest guide](Documentation/PLAYTEST.md#browser-walkthrough) to export other challenge codes.
+Use the arrow keys, WASD, a tap or a swipe to move one cell. **Hint** marks the next steps and **Follow route** walks to the arch. Enable **Route via crystals** for a full collection run. Sound starts off. The file works offline and leaves saves and scores untouched. It shares the game's generator, crystal placement, solver, lantern and chimes. Use Unity to test rolling, tilt, surface forces and rendering. See the [playtest guide](Documentation/PLAYTEST.md#browser-walkthrough) to export other challenge codes.
 
 ## Offline challenges
 
@@ -24,7 +24,9 @@ Choose **Watch replay** on results to review the latest run. Drag the timeline t
 
 ## Journey and sound
 
-Open the chapter name to turn the island map. Choose a recorded board to replay, check six mastery goals, or cycle through unlocked pearls and trails. In play, **Hint** shows the next four steps for five seconds. It marks the attempt as assisted, which keeps it out of ghost records and online standings.
+Open the chapter name to turn the island map. Choose a recorded board to replay, check six mastery goals, or cycle through unlocked pearls and trails.
+
+In play, **Hint** shows up to four steps for five seconds. The default route heads to the arch. Choose **Controls → Route via crystals** to visit every remaining crystal first. The dots update as you move, including after a plate or a portal. Changing the preference keeps the run eligible for ranking. Pressing **Hint** immediately marks the attempt as assisted, which keeps it out of ghost records and online standings.
 
 Choose **Compose a melody** on any island and tap the eight pads to cycle through five pentatonic notes and rests. Your melody alternates with the island's original theme in play. **Undo edits** restores the pattern you opened, **Original score** clears it, and **Back** saves changes.
 

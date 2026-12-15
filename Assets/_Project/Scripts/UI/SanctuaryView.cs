@@ -53,6 +53,7 @@ namespace Beatitude.UI
         private bool _showingChallenges;
         private ChallengePanel _challenges;
         private Label _pace;
+        private bool _showingHint;
         private int _lastTenth = -1;
         private bool _editingControls;
         private bool _busy;
@@ -114,7 +115,7 @@ namespace Beatitude.UI
             _shell.Q<Button>("path").clicked += () =>
             {
                 _plan.RequestHint();
-                _shell.Q<Label>("hint").text = "Follow the gold dots. Assisted runs are unranked.";
+                RefreshHint();
             };
             BindMix("music", "Music", gain => _settings.MusicVolume = gain);
             BindMix("effects", "Effects", gain => _settings.SfxVolume = gain);
@@ -144,6 +145,8 @@ namespace Beatitude.UI
                 _save.CurrentData.Settings.ShowGhost = evt.newValue);
             _shell.Q<Toggle>("show-full-void").RegisterValueChangedCallback(evt =>
                 _save.CurrentData.Settings.ShowFullVoid = evt.newValue);
+            _shell.Q<Toggle>("hint-via-crystals").RegisterValueChangedCallback(evt =>
+                _save.CurrentData.Settings.HintViaCrystals = evt.newValue);
             _shell.Q<Button>("play").clicked += () => Begin(false);
             _shell.Q<Button>("daily").clicked += () => Begin(true);
             _shell.Q<Button>("chapter").clicked += () => { _showingMap = true; ShowState(); };
@@ -485,9 +488,6 @@ namespace Beatitude.UI
             }
             _shell.Q<Button>("play").text = _progress.CurrentLevel == 0 ? "Play" : "Continue journey";
             RefreshHud();
-            _shell.Q<Label>("hint").text = _plan.Race.Assisted
-                ? "Assisted run   ·   Hints are available again."
-                : MovementGuide() + " " + FeatureGuide() + (_plan.Campaign ? "" : " Hints disable ranking.");
             _shell.Q<Label>("finished-maze").text = Title(_result.LevelIndex);
             var race = _plan.Race;
             string copy = "Copy   ·   " + race.Board?.Code;
@@ -542,6 +542,21 @@ namespace Beatitude.UI
             if (_shell == null) return;
             _shell.Q<Label>("maze-name").text = Title(_maze);
             _shell.Q<Label>("crystals").text = $"Crystals   {_pickups} / {_totalCrystals}";
+            RefreshHint();
+        }
+
+        private void RefreshHint()
+        {
+            _showingHint = _plan.HintActive;
+            var label = _shell.Q<Label>("hint");
+            if (_showingHint)
+                label.text = _plan.HintViaCrystals && _pickups < _totalCrystals
+                    ? "Follow the gold dots to collect crystals. This run is unranked."
+                    : "Follow the gold dots to the arch. This run is unranked.";
+            else
+                label.text = _plan.Race.Assisted
+                    ? "Assisted run   ·   Tap Hint to see the route again."
+                    : MovementGuide() + " " + FeatureGuide() + (_plan.Campaign ? "" : " Hints disable ranking.");
         }
 
         private void BindMix(string key, string title, Action<float> set)
@@ -583,6 +598,7 @@ namespace Beatitude.UI
             zone.SetValueWithoutNotify(_sensors.DeadZone);
             zone.label = $"Tilt dead zone  {_sensors.DeadZone:P0}";
             _shell.Q<Toggle>("show-ghost").SetValueWithoutNotify(_save.CurrentData.Settings.ShowGhost);
+            _shell.Q<Toggle>("hint-via-crystals").SetValueWithoutNotify(_plan.HintViaCrystals);
             RefreshVoidPreference();
             _shell.Q<Toggle>("diagnostics").SetValueWithoutNotify(_save.CurrentData.Analytics.AnalyticsConsentGranted);
             bool sampling = _calibration.CurrentPhase == CalibrationScreen.CalibrationPhase.SamplingCountdown;
@@ -613,6 +629,7 @@ namespace Beatitude.UI
             if (_screenSize.x != Screen.width || _screenSize.y != Screen.height || _safeArea != Screen.safeArea) FitScreen();
             if (_machine.IsInState<GameplayState>())
             {
+                if (_showingHint != _plan.HintActive) RefreshHint();
                 var race = _plan.Race;
                 int tenth = (int)(race.Elapsed * 10f);
                 if (tenth != _lastTenth)

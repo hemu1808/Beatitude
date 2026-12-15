@@ -25,6 +25,7 @@ let hint, timer, motion, frame, audio, pointer;
 let still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let reveal = false;
 const clips = {};
+const playing = new Set();
 const W = 1000, H = 918;
 const topY = 144, sideX = 116, span = W - 2 * sideX;
 let dx, dy;
@@ -42,6 +43,8 @@ function sound(name) {
   const cue = audio.createBufferSource();
   cue.buffer = clips[name];
   cue.connect(audio.destination);
+  playing.add(cue);
+  cue.onended = () => playing.delete(cue);
   cue.start();
 }
 
@@ -71,6 +74,7 @@ function glow(x,y,r,color) {
 function world(cell) {
   return [sideX + (cell%n + .5)*dx, topY + (n - Math.floor(cell/n) - .5)*dy];
 }
+const route = () => walk.route(byId('collect').checked);
 function sky() {
   const [upper,lower,hill] = palette;
   const wash = ctx.createLinearGradient(0,0,0,H);
@@ -216,7 +220,7 @@ function draw(now=performance.now()) {
   }
   if(hint && !won) {
     let prev=world(pearl);
-    for(const c of walk.route()) {
+    for(const c of route()) {
       const pos=world(c);
       for(const ratio of [.38,.65]) {
         const x=prev[0]+(pos[0]-prev[0])*ratio, y=prev[1]+(pos[1]-prev[1])*ratio;
@@ -240,7 +244,7 @@ function draw(now=performance.now()) {
     else motion=null;
   }
   orb(x,y,angle);
-  if (won) {
+  if (won && !motion) {
     ctx.fillStyle='#113a3adc'; ctx.beginPath(); ctx.roundRect(267,389,466,114,55);ctx.fill();
     ctx.font='46px Georgia';ctx.textAlign='center';ctx.fillStyle='#fff7e4';ctx.fillText('Arch reached',500,461);
   }
@@ -264,7 +268,7 @@ function refresh(message = '') {
   byId('full').disabled = still;
   const choices = Object.keys(directions).filter(dir => walk.linked(pearl,walk.neighbor(dir)));
   const position = 'Column ' + (pearl%n+1) + ', row ' + (Math.floor(pearl/n)+1) + ' from bottom.';
-  const first = hint && walk.route()[0];
+  const first = hint && route()[0];
   const hintText = hint ? ' Move ' + choices.find(d => walk.neighbor(d)===first) + ' next.' : '';
   canvas.setAttribute('aria-label', 'Maze. Move with arrow keys or WASD. ' + position);
   byId('message').textContent = won
@@ -349,12 +353,15 @@ byId('restart').onclick = () => choose(index);
 byId('auto').onclick = () => {
   if (walk.won) return choose(index+1);
   if (timer) pauseRoute();
-  else timer = setInterval(() => move(walk.route()[0]), 360);
+  else timer = setInterval(() => move(route()[0]), 360);
   refresh();
 };
 byId('hint').onclick = () => {
   hint = !hint;
   refresh();
+};
+byId('collect').onchange = event => {
+  refresh(event.target.checked ? 'Route set to collect all crystals.' : 'Route set to the arch.');
 };
 byId('sound').onclick = async event => {
   const button = event.currentTarget;
@@ -367,6 +374,7 @@ byId('sound').onclick = async event => {
       await audio.resume();
       sound('gem');
     } else {
+      for (const cue of playing) cue.stop();
       await audio.suspend();
     }
   } catch {

@@ -14,6 +14,7 @@ namespace Beatitude.Gameplay.Level
         private readonly ISaveService _save;
         private readonly DailySeedProvider _daily = new DailySeedProvider();
         private DateTime _date;
+        private float _hintUntil;
 
         public JourneyPlan(ISaveService save)
         {
@@ -25,8 +26,16 @@ namespace Beatitude.Gameplay.Level
         public bool ReducedMotion => _save.CurrentData.Settings.ReducedMotion;
         public bool UseLantern => !ReducedMotion && !_save.CurrentData.Settings.ShowFullVoid;
         public int Awards { get; set; }
-        public bool HintRequested { get; set; }
-        public void RequestHint() => HintRequested = true;
+        public bool HintViaCrystals => _save.CurrentData.Settings.HintViaCrystals;
+        public bool HintActive => Race.Elapsed < _hintUntil;
+
+        public void RequestHint()
+        {
+            // The player may cross the arch before the renderer's next tick.
+            Race.Assisted = true;
+            _hintUntil = Race.Elapsed + 5f;
+        }
+
         public MazeRace Race { get; }
         public MazeChallenge Challenge { get; private set; }
         public bool Campaign => !Daily && Challenge == null;
@@ -56,7 +65,7 @@ namespace Beatitude.Gameplay.Level
 
         public LevelData Create(int index, DifficultySettings settings)
         {
-            HintRequested = false;
+            _hintUntil = 0f;
             Awards = 0;
             if (Challenge != null) return LevelData.FromChallenge(Challenge);
             if (Daily)

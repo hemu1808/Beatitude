@@ -1,6 +1,6 @@
 # Beatitude — Master Engineering Roadmap & Production TODO
 
-> 12 December 2026. The [playtest guide](PLAYTEST.md) records the current implementation, validation evidence and open device gates. Earlier milestones below are historical.
+> 15 December 2026. The [playtest guide](PLAYTEST.md) records the current implementation, validation evidence and open device gates. Earlier milestones below are historical.
 
 > **Owner:** Project Lead & Engineering
 > **Last Updated:** 2026-12-02
@@ -190,10 +190,10 @@ Every new component must follow these production rules:
 
 #### Sprint 4 Checklist
 - [ ] Build 3D visualizers for `IceTile`, `SandTile`, `ConveyorTile`, `PortalTile`, `PressurePlateMechanism` (with glowing conduit lines), `MovingWallMechanism`, and `RotatingPlatformMechanism`.
-- [ ] Implement deterministic mechanic placement (`LevelFeatureGenerator`) that validates solvability via `MazeValidator` / `AStarPathfinder` before rendering.
+- [x] Share deterministic B1 mechanisms through `MazeFeatures` and place crystals reachable before the exit. Keep the five examples consistent across gameplay, diagrams and the [offline walkthrough](PLAYTEST.md#browser-walkthrough).
 - [x] Light four connected steps in *Obsidian Void* with `LanternField` and `VoidLantern`. Preserve a full view for accessibility. Device checks remain open.
-- [ ] Build diegetic golden light-mote hint pulse using `AStarPathfinder`.
-- [ ] Wire *Daily Sanctuary* (`DailySeedProvider` + streak tracking) and custom seed code entry.
+- [x] Pulse the gold hint dots along the arch route or the optional full collection route. `MazeSolver` and `CrystalRoute` use breadth-first search on equal-cost moves. Check the pulse and reduced motion on device.
+- [x] Wire the daily maze, UTC streak tracking and B1 challenge code entry.
 - [ ] Add PlayMode integration tests verifying special tile physics, portal teleportation, mechanism animation, and Daily Challenge persistence.
 
 ---

@@ -40,8 +40,9 @@ namespace Beatitude.Gameplay.Level
         private BiomeDefinition _activeBiome;
         private LevelData _activeLevelData;
         private readonly JourneyPlan _plan;
-        private float _hintUntil;
+        private bool _showingHint;
         private MazeCell _hintOrigin;
+        private bool _viaCrystals;
         private bool _loading;
         private bool _levelStarted;
         private bool _disposed;
@@ -115,17 +116,17 @@ namespace Beatitude.Gameplay.Level
                 if (_rendererFactory.ActiveRenderer is MeshMazeRenderer3D board)
                 {
                     board.TickGate();
-                    if (_plan.HintRequested || (_hintUntil > race.Elapsed && _hintOrigin != _playerController.CurrentCell))
+                    if (_plan.HintActive && (!_showingHint || _hintOrigin != _playerController.CurrentCell ||
+                        _viaCrystals != _plan.HintViaCrystals))
                     {
-                        if (_plan.HintRequested) _hintUntil = race.Elapsed + 5f;
-                        _plan.HintRequested = false;
-                        race.Assisted = true;
+                        _viaCrystals = _plan.HintViaCrystals;
                         _hintOrigin = _playerController.CurrentCell;
-                        board.Decor.Hint(_levelController.HintPath());
+                        board.Decor.Hint(_levelController.HintPath(_viaCrystals));
                     }
+                    _showingHint = _plan.HintActive;
                     board.Decor.Step(race.Elapsed, _playerController.WorldPosition, _levelController.Wind,
                         _levelController.HasActivePortal ? _levelController.Features.Portal : null,
-                        _plan.ReducedMotion, _plan.Mastery.Trail, race.Elapsed < _hintUntil);
+                        _plan.ReducedMotion, _plan.Mastery.Trail, _showingHint);
                     board.SetPearl(_playerController.WorldPosition, _playerController.CurrentCell, _plan.UseLantern);
                     if (race.ShowingGhost)
                     {
@@ -240,7 +241,7 @@ namespace Beatitude.Gameplay.Level
         private void ConfigureStage(MeshMazeRenderer3D board)
         {
             board.ResetFeatures();
-            _hintUntil = 0;
+            _showingHint = false;
             var features = _levelController.ConfigureFeatures(board.GetWorldPosition);
             if (features.Gate.HasValue)
             {

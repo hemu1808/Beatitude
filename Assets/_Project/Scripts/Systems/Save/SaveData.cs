@@ -138,6 +138,9 @@ namespace Beatitude.Systems.Save
         [JsonProperty("showFullVoid")]
         public bool ShowFullVoid { get; set; }
 
+        [JsonProperty("hintViaCrystals")]
+        public bool HintViaCrystals { get; set; }
+
         [JsonProperty("reducedMotion")]
         public bool ReducedMotion { get; set; }
 

@@ -32,9 +32,15 @@ export class Walkthrough {
     return (a === plate && b === wall) || (a === wall && b === plate);
   }
 
-  route() {
+  route(viaCrystals = false) {
     const steps = [];
-    const map = this.gateOpen ? this.board.afterGate : this.board.next;
+    let map = this.gateOpen ? this.board.afterGate : this.board.next;
+    if (viaCrystals) {
+      const layers = this.gateOpen || this.jumped ? this.board.afterTrigger : this.board.detours;
+      const remaining = this.board.crystals.reduce((mask, cell, index) =>
+        this.crystals.has(cell) ? mask | (1 << index) : mask, 0);
+      map = layers[remaining];
+    }
     let cell = this.pearl;
     while (cell !== this.board.goal && steps.length < 4) {
       cell = map[cell];
@@ -42,6 +48,7 @@ export class Walkthrough {
       // Stop at anything that will change the route on arrival.
       if (!this.jumped && this.board.portal?.[0] === cell) break;
       if (!this.gateOpen && this.board.gate?.[0] === cell) break;
+      if (viaCrystals && this.crystals.has(cell)) break;
     }
     return steps;
   }

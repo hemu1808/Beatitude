@@ -18,7 +18,7 @@ The five chapters repeat. Adaptive boards are capped at 12 cells per side for re
 
 ## Browser walkthrough
 
-Open `artifacts/Beatitude.html` after a portable run, or extract the **beatitude-mazes** artifact from Code Quality. The single file includes all five sample challenges, the route maps and audio cues. Use **Sound off** to turn the chimes on. Try the arrow keys, WASD, a tap on a connected cell or a swipe. **Hint** stays on until toggled. **Follow route** heads to the arch and skips optional detours. Pause it or move manually to explore. **Restart** resets the gate, portal, crystals and lantern memory.
+Open `artifacts/Beatitude.html` after a portable run, or extract the **beatitude-mazes** artifact from Code Quality. The single file includes all five sample challenges, the route maps and audio cues. Use **Sound off** to turn the chimes on. Try the arrow keys, WASD, a tap on a connected cell or a swipe. **Hint** stays on until toggled. **Follow route** heads to the arch. Enable **Route via crystals** to take the shortest route through all remaining crystals first. Pause it or move manually to explore. **Restart** resets the gate, portal, crystals and lantern memory.
 
 To export the two Garden scoring examples into one file, run this from the repository root with .NET 8.
 
@@ -38,13 +38,13 @@ Pause and choose **Controls → Show full Void maze**. Resume and check that all
 
 From Challenges, change Biome or Size and shuffle until you find a layout you like. The preview shows initial passages, gold crystal dots and special tiles before mechanisms activate. Compare the colored diamonds to the same positions in play and replay. Check that a violet portal has a solid entrance and a hollow landing, that the pair disappears after use and that both marks return on restart. Entering a valid code rebuilds the board including crystal placement. Check that a mistyped character disables Play and Copy, and that Shuffle recovers. Compare these fixtures on two installations.
 
-| Maze | Code | Size |
-|---|---|---|
-| Stone Sanctuary | B1-0000-7T80-5K | 5×5 |
-| Hanging Garden | B1-0002-5P19-EJ | 7×7 |
-| Crystal Cavern | B1-000D-RWJD-M4 | 8×8 |
-| Obsidian Void | B1-1GH1-Y9BD-3Z | 8×8 |
-| Cloud Citadel | B1-0006-1DMH-R0 | 9×9 |
+| Maze | Code | Size | Moves to arch | Moves via all crystals |
+|---|---|---|---:|---:|
+| Stone Sanctuary | B1-0000-7T80-5K | 5×5 | 10 | 24 |
+| Hanging Garden | B1-0002-5P19-EJ | 7×7 | 12 | 34 |
+| Crystal Cavern | B1-000D-RWJD-M4 | 8×8 | 22 | 54 |
+| Obsidian Void | B1-1GH1-Y9BD-3Z | 8×8 | 18 | 34 |
+| Cloud Citadel | B1-0006-1DMH-R0 | 9×9 | 58 | 84 |
 
 B1 encodes a signed seed, biome, size and crystal count with a checksum. A code shares only the board. It carries no time, movement, player identity or proof of a result.
 
@@ -53,6 +53,10 @@ B1 encodes a signed seed, biome, size and crystal count with a checksum. A code 
 The golden arch ends the run on contact. On earlier builds a crystal could spawn in a branch reached only by crossing the arch. On those layouts the December 15 fix moves each inaccessible crystal to the next available reachable cell in the original shuffle. Existing reachable crystals keep their cells and IDs. Codes, passages, mechanisms, ghost coordinates and finish times stay the same. Two builds on opposite sides of this fix can show different locations for those previously unreachable crystals.
 
 Try `B1-0000-00G0-0K` in Stone and collect both crystals before entering the arch. Then open `B1-0002-CC91-RY` in Garden. Step on the plate to reach the crystal just beyond the gate. Collect all three and finish. Check that the preview and the live board agree, and that restarting closes the gate and restores the same crystals.
+
+In Unity, choose **Controls → Route via crystals**. Close and reopen the app to check the preference. Play a sample challenge and press **Hint**. Follow the gold dots. At a pickup the next hint may turn back down the corridor. Check that the dots and text change to the arch after the last crystal. Pause mid-hint, then resume. Hints last five seconds of play and pressing again extends them. Reduce motion keeps the dots still. The route preference leaves scoring and par unchanged. Only asking for a hint marks the current attempt as assisted.
+
+### Personal bests and ranking
 
 Unassisted campaign, daily and practice finishes update an on-device list of ten recently completed layouts. Each keeps the fastest time, its move count and, for times up to three minutes, a compressed path sampled at 12 Hz. Longer times still qualify for records. These local gameplay records are separate from optional statistics. The Show best run setting controls visibility. It does not disable recording. Only an explicit Copy writes to the clipboard.
 
@@ -104,15 +108,16 @@ The first command checks GUIDs, UI references and portable tests, renders the sc
 
 ## Validation evidence
 
-- The portable suite passed 209 tests. An expanded .NET 8 harness passed 285 tests including those 209 and managed save, progression, analytics, audio and gameplay fixtures. This run uses cached Unity references outside the Unity player loop.
-- All six Node service tests, three audio analyzer tests and five walkthrough tests passed. The service accepts both original and extended final samples. The compiled C# client previously exchanged a 20-second weekly ghost and a progress snapshot over loopback, verified separate keys and rejected a stale write.
+- The portable suite passed 218 tests. An expanded .NET 8 harness passed 301 tests including those 218 and managed save, progression, analytics, audio and gameplay fixtures. This run uses cached Unity references outside the Unity player loop.
+- All six Node service tests, three audio analyzer tests and seven walkthrough tests passed. The service accepts both original and extended final samples. The compiled C# client previously exchanged a 20-second weekly ghost and a progress snapshot over loopback, verified separate keys and rejected a stale write.
 - Offline Chromium keyboard routes took 10, 12, 22, 18 and 58 moves on the five sample challenges. The two Garden scoring examples took 10 and 8. Additional checks covered pause, restart, automatic movement, backtracking through a used portal, simulated taps and swipes, reduced motion and 11 viewport sizes. Physical device checks remain open.
-- Static validation checked 317 asset GUIDs and 193 literal UI references. All ten biome sections passed. The full journey rendered at a sample peak of 0.379 and RMS of 0.080. The isolated effects peaked at 0.208 with RMS of 0.027.
+- Static validation checked 319 asset GUIDs and 194 literal UI references. All ten biome sections passed. The full journey rendered at a sample peak of 0.379 and RMS of 0.080. The isolated effects peaked at 0.208 with RMS of 0.027.
 - All twelve project assemblies compiled using Roslyn and installed Unity references. Both Stone shader stages compiled in linear and gamma modes with DXC against cached URP includes and D3D11 defines. Metal and mobile Vulkan variants remain unverified.
 - The lantern matched shortest-path distances for every pair of cells on three Void boards (5×5, 8×8 and 12×12). The managed visibility test allocated zero bytes after warmup. The Unity texture lifecycle and control tests await Editor execution.
 - The shortest-path checks exercise disconnected boards, tied routes, rectangular grids, the 400-cell stack limit, a 1,024-cell corridor and allocation after warmup. Before and after the search change, a local comparison produced identical passage and route data for 512 layouts across the four algorithms. Phone profiling remains open.
 - A managed sweep of Garden seeds 1–1000 at each size from 5 to 12 compared the efficiency bonus against the legal approach and exit routes. All 8,000 matched, including 230 shorter routes and 13 previously unreachable par targets.
 - Compared crystal placement to the previous build on 160,000 challenges covering five biomes, seeds 1–1000, sizes 5–12 and counts 2–5. The 40,225 affected challenges had 65,973 unreachable crystals. All became reachable and all 494,027 previously reachable crystals retained their IDs and positions. Six managed steering tests earned full collection bonuses, including one Garden route that needs the plate. A separate Chromium run collected every crystal on those six boards and the five sample challenges.
+- An independent forward search agreed with the crystal hint planner on 19,200 routes across 8,000 boards. Checks included 4,767 routes from positions after a gate opened or a portal fired. A .NET 8 allocation check measured zero bytes over 1,000 requests after building the route table. Managed steering and the browser walkthrough reached the arch with all crystals on each of the five samples. The Unity pulse, settings layout and on-device performance still need review.
 - Physics regressions cover four illegal diagonals at three step sizes. Five guided routes were traversed with feedback-controlled input and no teleport. A separate simulation steered through each sample challenge in 20 ms steps using the gameplay physics and mechanisms. Each cell change followed a live passage except the single intended Void jump. At three difficulty settings the first 50 campaign levels generated reachable exits and identical connections on a second generation.
 - Static browser layout previews approximate UXML and USS with the actual font and illustration. They do not prove Unity layout, focus or shader behavior.
 - Editor startup returned 198 before import. No current Unity Test Runner report, signed package, phone capture or profiler result exists. Both mobile player modules were absent. The Android build check stopped at the Editor test prerequisite.

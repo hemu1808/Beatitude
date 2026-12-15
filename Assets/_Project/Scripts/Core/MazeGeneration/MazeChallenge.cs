@@ -7,6 +7,7 @@ namespace Beatitude.Core.MazeGeneration
     public sealed class MazeChallenge
     {
         private const string Alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+        public const int MaxCrystals = 5;
 
         /// <summary>The five fixed B1 layouts in chapter order, shared with the offline walkthrough.</summary>
         public static readonly IReadOnlyList<string> Samples = Array.AsReadOnly(new[]
@@ -24,7 +25,7 @@ namespace Beatitude.Core.MazeGeneration
         {
             if (biome < 0 || biome > 4) throw new ArgumentOutOfRangeException(nameof(biome));
             if (size < 5 || size > 12) throw new ArgumentOutOfRangeException(nameof(size));
-            if (crystals < 2 || crystals > 5) throw new ArgumentOutOfRangeException(nameof(crystals));
+            if (crystals < 2 || crystals > MaxCrystals) throw new ArgumentOutOfRangeException(nameof(crystals));
             Seed = seed;
             Biome = biome;
             Size = size;

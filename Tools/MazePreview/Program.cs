@@ -51,8 +51,11 @@ static object BuildBoard(MazeChallenge challenge)
     int? Marker(MazeCell? cell) => cell.HasValue ? Id(cell.Value) : null;
     var start = grid.StartCell.GetOrElse(default);
     var goal = grid.EndCell.GetOrElse(default);
-    var crystals = loader.PlaceCrystals(grid, level, new CollectibleRegistry(), layout)
-        .Select(item => Id(item.Cell)).ToArray();
+    var items = loader.PlaceCrystals(grid, level, new CollectibleRegistry(), layout);
+    var crystals = items.Select(item => Id(item.Cell)).ToArray();
+    var collect = new CrystalRoute(grid, items, layout.Gate, layout.Portal);
+    int[][] Detours(bool activated) => Enumerable.Range(0, 1 << crystals.Length)
+        .Select(mask => cells.Select(c => Marker(collect.Next(c, mask, activated)) ?? -1).ToArray()).ToArray();
     var neighbors = cells.Select(c => grid.GetConnectedNeighbors(c).Select(n => Id(n.neighbor)).ToArray()).ToArray();
 
     int[] Routes() => cells.Select(cell =>
@@ -86,6 +89,7 @@ static object BuildBoard(MazeChallenge challenge)
     {
         code = challenge.Code, biome = challenge.Biome, size = grid.Width, start = Id(start), goal = Id(goal),
         crystals, neighbors, next, afterGate, gate, portal, light,
+        detours = Detours(false), afterTrigger = gate != null || portal != null ? Detours(true) : null,
         ice = Marker(layout.Ice), wind = Marker(layout.Wind?.pivot), sand = Marker(layout.Sand)
     };
 }

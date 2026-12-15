@@ -85,6 +85,44 @@ test('the pressure plate opens the gate in both directions for one attempt', () 
   assert.ok(!new Walkthrough(garden).linked(wall, plate));
 });
 
+test('the optional route takes every crystal, reroutes at pickups and keeps each step legal', () => {
+  const totals = boards.map(board => {
+    const run = new Walkthrough(board);
+    while (!run.won) {
+      assert.ok(run.moves < board.size ** 2 * 3, board.code);
+      const steps = run.route(true);
+      let here = run.pearl;
+      for (const cell of steps) {
+        assert.ok(run.linked(here, cell));
+        if (run.crystals.has(cell)) assert.equal(cell, steps.at(-1));
+        here = cell;
+      }
+      assert.ok(run.move(steps[0]));
+    }
+    assert.equal(run.crystals.size, 0);
+    return run.moves;
+  });
+  assert.deepEqual(totals, [24, 34, 54, 34, 84]);
+});
+
+test('switching to crystals after a gate or jump uses the current board state', () => {
+  for (const board of [boards[1], boards[3]]) {
+    const run = new Walkthrough(board);
+    while (!run.gateOpen && !run.jumped) {
+      assert.ok(run.moves < board.size ** 2);
+      assert.ok(run.move(run.route()[0]));
+    }
+    const initial = run.route();
+    assert.ok(run.route(true).length);
+    assert.deepEqual(run.route(), initial);
+    while (!run.won) {
+      assert.ok(run.moves < board.size ** 2 * 3);
+      assert.ok(run.move(run.route(true)[0]));
+    }
+    assert.equal(run.crystals.size, 0);
+  }
+});
+
 test('lantern follows corridors, remembers exploration and jumps only on first entry', () => {
   const maze = boards[3];
   for (const [cell, light] of maze.light.entries()) {

@@ -83,6 +83,44 @@ namespace Beatitude.Tests.EditMode.Scoring
         }
 
         [Test]
+        public void HintPreferenceAloneLeavesRankingIntactButARequestImmediatelyStopsRecording()
+        {
+            var save = new StubSaveService();
+            var plan = new JourneyPlan(save);
+            var level = plan.Create(0, DifficultySettings.CreateDefault());
+            plan.Race.Begin(level);
+            Assert.IsFalse(plan.HintViaCrystals);
+            save.CurrentData.Settings.HintViaCrystals = true;
+            Assert.IsFalse(plan.Race.Assisted);
+            plan.RequestHint();
+            plan.Race.Finish(5, 10, 4, 4);
+            Assert.IsTrue(plan.Race.Assisted);
+            Assert.IsNull(plan.Race.Finished);
+            Assert.IsEmpty(plan.Race.Recent);
+            plan.Race.Begin(plan.Create(0, DifficultySettings.CreateDefault()));
+            Assert.IsTrue(plan.HintViaCrystals);
+            Assert.IsFalse(plan.HintActive);
+            Assert.IsFalse(plan.Race.Assisted);
+        }
+
+        [Test]
+        public void HintUsesFiveSecondsOfPlayAndCanBeExtended()
+        {
+            var plan = new JourneyPlan(new StubSaveService());
+            plan.Race.Begin(plan.Create(0, DifficultySettings.CreateDefault()));
+            plan.Race.Sample(2, 0, 0);
+            plan.RequestHint();
+            plan.Race.Sample(6.99f, 0, 0);
+            Assert.IsTrue(plan.HintActive);
+            plan.RequestHint();
+            plan.Race.Sample(7.01f, 0, 0);
+            Assert.IsTrue(plan.HintActive);
+            plan.Race.Sample(12, 0, 0);
+            Assert.IsFalse(plan.HintActive);
+            Assert.IsTrue(plan.Race.Assisted);
+        }
+
+        [Test]
         public void LevelAudio_TracksActiveSurfacePanAndRestart()
         {
             using var sound = new FMODAudioService();
@@ -154,14 +192,11 @@ namespace Beatitude.Tests.EditMode.Scoring
             Assert.IsNull(level.Gate);
         }
 
-        [TestCase("B1-0000-7T80-5K")]
-        [TestCase("B1-0002-5P19-EJ")]
-        [TestCase("B1-000D-RWJD-M4")]
-        [TestCase("B1-1GH1-Y9BD-3Z")]
-        [TestCase("B1-0006-1DMH-R0")]
-        public void ChallengeCanBeSteeredToTheExitWithLiveMechanisms(string code)
+        [Test, Combinatorial]
+        public void ChallengeCanBeSteeredToTheExitWithLiveMechanisms(
+            [Values(0, 1, 2, 3, 4)] int chapter, [Values(false, true)] bool viaCrystals)
         {
-            Assert.IsTrue(MazeChallenge.TryParse(code, out var challenge));
+            Assert.IsTrue(MazeChallenge.TryParse(MazeChallenge.Samples[chapter], out var challenge));
             using var level = new LevelController();
             var player = new TestPearl();
             level.BindPlayer(player);
@@ -169,9 +204,9 @@ namespace Beatitude.Tests.EditMode.Scoring
             var features = level.ConfigureFeatures(TestPearl.World);
             Assert.AreSame(features, level.ConfigureFeatures(TestPearl.World));
             player.Body.BindMazeGrid(grid);
-            for (int step = 0; step < grid.CellCount && !level.IsCompleted; step++)
+            for (int step = 0; step < grid.CellCount * 3 && !level.IsCompleted; step++)
             {
-                var route = level.HintPath();
+                var route = level.HintPath(viaCrystals);
                 Assert.AreEqual(player.CurrentCell, route[0]);
                 SteerTo(level, player, route[1]);
             }
@@ -181,6 +216,7 @@ namespace Beatitude.Tests.EditMode.Scoring
             Assert.AreEqual(features.Ice.HasValue, player.Slid);
             Assert.AreEqual(features.Sand.HasValue, player.Slowed);
             if (features.Gate.HasValue) Assert.IsTrue(level.Gate.IsActive);
+            if (viaCrystals) Assert.AreEqual(challenge.Crystals, level.Collectibles.CollectedCount);
         }
 
         // Each route visits every crystal in one run. The last board needs its plate to reach cell 14.

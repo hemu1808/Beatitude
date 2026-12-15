@@ -334,6 +334,10 @@ namespace Beatitude.Tests.PlayMode
             Assert.IsFalse(fullView.value);
             fullView.value = true;
             Assert.IsFalse(root.Resolve<JourneyPlan>().UseLantern);
+            var crystalRoute = screens.Q<Toggle>("hint-via-crystals");
+            Assert.IsFalse(crystalRoute.value);
+            crystalRoute.value = true;
+            Assert.IsTrue(root.Resolve<JourneyPlan>().HintViaCrystals);
             Submit(screens, "back");
             yield return null;
             Assert.AreEqual(.45f, root.Resolve<ISettingsService>().MusicVolume, .001f);
@@ -360,7 +364,10 @@ namespace Beatitude.Tests.PlayMode
             yield return null;
             var race = root.Resolve<JourneyPlan>().Race;
             Assert.AreEqual(Beatitude.Core.MazeGeneration.WeeklyMaze.For(DateTime.UtcNow).Code, race.Board.Code);
+            Assert.IsFalse(race.Assisted);
             Submit(screens, "path");
+            Assert.IsTrue(race.Assisted);
+            StringAssert.Contains("crystals", screens.Q<Label>("hint").text);
             yield return null;
             yield return null;
             Assert.IsTrue(race.Assisted);

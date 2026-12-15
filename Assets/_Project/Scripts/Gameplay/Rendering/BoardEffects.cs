@@ -79,12 +79,12 @@ namespace Beatitude.Gameplay.Rendering
             }
             if (hint && _route != null)
             {
-                for (int i = 1; i < Math.Min(5, _route.Count); i++)
+                for (int i = 1; i < Math.Min(LanternField.Reach + 1, _route.Count); i++)
                 {
                     var p = Center(_route[i]);
                     var d = (p - Center(_route[i - 1])) * .5f;
-                    Jewel(p - d, .096f);
-                    Jewel(p, .13f - .012f * i);
+                    Jewel(p - d, .096f, time, i - .5f, still);
+                    Jewel(p, .13f - .012f * i, time, i, still);
                 }
             }
 
@@ -118,12 +118,15 @@ namespace Beatitude.Gameplay.Rendering
                 Diamond(center + Vector3.up * .004f, Vector3.forward * .1f, Vector3.right * .1f, Color.white);
         }
 
-        private void Jewel(Vector3 p, float size)
+        private void Jewel(Vector3 p, float size, float time, float distance, bool still)
         {
+            // A single crest travels away from the pearl. Reduced motion keeps each mark steady.
+            float pulse = still ? 0 : .5f + .5f * Mathf.Cos(2 * Mathf.PI * (.8f * time - .2f * distance));
+            size *= 1 + .18f * pulse;
             p.y = .064f;
             Diamond(p, Vector3.forward * size, Vector3.right * size, new Color(.15f,.12f,.21f));
             Diamond(p + Vector3.up * .007f, Vector3.forward * (size * .72f), Vector3.right * (size * .72f),
-                new Color(1,.78f,.17f));
+                Color.Lerp(new Color(1,.78f,.17f), new Color(1,.98f,.68f), pulse));
         }
 
         private void Wake(float time, Vector3 position, int trail)

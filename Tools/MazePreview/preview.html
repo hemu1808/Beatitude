@@ -36,7 +36,7 @@ dd i{display:inline-block;width:12px;height:12px;background:#df9229;transform:ro
 #auto:hover{background:#1b6b63}
 #restart{min-width:44px;padding:8px 13px}
 #message{font-size:14px;margin-top:16px;min-height:3em;color:var(--ink)}
-#vision{display:block;font-size:14px;font-weight:600;margin-top:6px}
+.option{display:block;font-size:14px;font-weight:600;margin-top:6px;cursor:pointer}
 [hidden]{display:none!important}
 input[type=checkbox]{width:17px;height:17px;vertical-align:middle;accent-color:var(--ink)}
 .stage{position:relative;overflow:hidden;isolation:isolate;border-radius:22px;box-shadow:inset 0 0 0 1px #302e191c;min-width:0}
@@ -60,7 +60,7 @@ aside{display:contents}.chapter{order:1;padding:0 4px}h1{order:2;max-width:none;
 #guide{order:3;max-width:none;margin:0 4px 12px;min-height:0;font-size:14px}
 .stage{order:4;border-radius:16px}#code{bottom:9px;font-size:10px}
 dl{order:5;margin:0 0 11px;justify-content:space-between;border-top:none;padding:11px 5px;gap:0}
-dd{font-size:23px}dd i{width:10px;height:10px}.controls{order:6}#vision{order:7}#message{order:8;min-height:0;margin:8px 4px 0}
+dd{font-size:23px}dd i{width:10px;height:10px}.controls{order:6}.option{order:7}#message{order:8;min-height:0;margin:8px 4px 0}
 .navigation{order:9;padding-top:8px;margin:10px 0 0}#stops{gap:0}
 footer{font-size:12px;padding:10px 4px;display:block}footer p:last-child{text-align:left}
 }
@@ -75,7 +75,7 @@ h1{font-size:30px;margin:2px 0 6px;max-width:none}
 #guide{font-size:13px;margin:0;min-height:0;max-width:none}
 dl{margin:6px 0;padding:4px 0;justify-content:space-between}
 dt{font-size:10px;letter-spacing:.8px}dd{font-size:20px;margin:0}
-#vision,#message{margin:4px 0 0;min-height:0;font-size:12px}
+.option,#message{margin:4px 0 0;min-height:0;font-size:12px}
 .navigation{border:0;padding-top:0;margin-top:6px}#stops{gap:0}
 #code{bottom:8px;font-size:10px}
 }
@@ -110,7 +110,8 @@ dt{font-size:10px;letter-spacing:.8px}dd{font-size:20px;margin:0}
       <button id="hint" aria-pressed="false">Hint</button>
       <button id="restart">Restart</button>
     </div>
-    <label id="vision" hidden><input type="checkbox" id="full"> Show full Void maze</label>
+    <label class="option"><input type="checkbox" id="collect"> Route via crystals</label>
+    <label class="option" id="vision" hidden><input type="checkbox" id="full"> Show full Void maze</label>
     <p id="message" aria-live="polite"></p>
     <nav class="navigation" aria-label="Board navigation">
       <button id="prev">← Back</button>

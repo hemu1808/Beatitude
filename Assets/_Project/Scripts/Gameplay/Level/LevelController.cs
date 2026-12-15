@@ -27,6 +27,9 @@ namespace Beatitude.Gameplay.Level
         private readonly MazeSolver _solver;
         private readonly MazeDifficultyAnalyzer _difficultyAnalyzer;
         private readonly CollectibleRegistry _collectibleRegistry;
+        private IReadOnlyList<ICollectible> _crystals;
+        private CrystalRoute _crystalRoute;
+        private readonly List<MazeCell> _crystalHint = new List<MazeCell>(LanternField.Reach + 1);
         private readonly ComboMultiplier _combo;
         private readonly IceTile _iceTile = new IceTile();
         private readonly SandTile _sandTile = new SandTile();
@@ -143,7 +146,9 @@ namespace Beatitude.Gameplay.Level
             _featuresBound = false;
             Gate = null;
             Wind = null;
-            _loader.PlaceCrystals(_currentGrid, _currentLevelData, _collectibleRegistry, Features);
+            _crystalRoute = null;
+            _crystalHint.Clear();
+            _crystals = _loader.PlaceCrystals(_currentGrid, _currentLevelData, _collectibleRegistry, Features);
 
             _combo.ResetAll();
             _elapsedTimeSeconds = 0f;
@@ -318,9 +323,17 @@ namespace Beatitude.Gameplay.Level
         }
 
         /// <summary>Use live gate connectivity. Stop the preview at an unspent jump, then reroute on landing.</summary>
-        public IReadOnlyList<MazeCell> HintPath()
+        public IReadOnlyList<MazeCell> HintPath(bool viaCrystals = false)
         {
             if (_currentGrid == null || _isCompleted) return Array.Empty<MazeCell>();
+            if (viaCrystals && _crystals.Count <= MazeChallenge.MaxCrystals)
+            {
+                // Defer planning until the first request. Positions and pickup flags stay live.
+                _crystalRoute ??= new CrystalRoute(_currentGrid, _crystals, Features.Gate, Features.Portal);
+                bool activated = Gate?.IsActive == true || (Features.Portal.HasValue && !HasActivePortal);
+                _crystalRoute.Hint(_lastPlayerCell, activated, _crystalHint);
+                if (_crystalHint.Count > 1) return _crystalHint;
+            }
             var goal = _currentGrid.EndCell.GetOrElse(_lastPlayerCell);
             var path = _solver.SolveFrom(_currentGrid, _lastPlayerCell, goal).GetOrElse(null);
             if (path == null) return Array.Empty<MazeCell>();
