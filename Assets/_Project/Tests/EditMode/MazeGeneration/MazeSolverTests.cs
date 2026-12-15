@@ -122,6 +122,70 @@ namespace Beatitude.Tests.EditMode.MazeGeneration
         }
 
         [Test]
+        public void SolveFrom_HandlesMissingPathsAndOutOfBoundsCells()
+        {
+            var grid = new MazeGrid(3, 2);
+            var start = new MazeCell(0, 0);
+            var end = new MazeCell(2, 1);
+            Assert.AreEqual(1, _solver.GetPathLength(grid, end, end));
+            Assert.AreEqual(0, _solver.GetPathLength(grid, start, end));
+            Assert.IsTrue(_solver.SolveFrom(grid, start, end).IsNone);
+            // Both invalid coordinates would alias a valid linear index.
+            Assert.AreEqual(0, _solver.GetPathLength(grid, new MazeCell(-1, 1), end));
+            Assert.IsTrue(_solver.SolveFrom(grid, start, new MazeCell(3, 0)).IsNone);
+        }
+
+        [Test]
+        public void SolveFrom_PreservesTieOrderAndPreviouslyReturnedPaths()
+        {
+            var grid = new MazeGrid(2, 2);
+            var start = new MazeCell(0, 0);
+            var north = new MazeCell(0, 1);
+            var east = new MazeCell(1, 0);
+            var end = new MazeCell(1, 1);
+            grid.Connect(start, east);
+            grid.Connect(east, end);
+            var first = _solver.SolveFrom(grid, start, end).GetOrElse(null);
+            grid.Connect(start, north);
+            grid.Connect(north, end);
+            var second = _solver.SolveFrom(grid, start, end).GetOrElse(null);
+            CollectionAssert.AreEqual(new[] { start, north, end }, second);
+            CollectionAssert.AreEqual(new[] { start, east, end }, first);
+        }
+
+        [TestCase(12, 5)]
+        [TestCase(20, 20)]
+        [TestCase(21, 20)]
+        [TestCase(1, 1024)]
+        public void Solve_TraversesLongAndRectangularBoards(int width, int height)
+        {
+            var grid = new MazeGrid(width, height);
+            var cells = Enumerable.Range(0, width * height)
+                .Select(i => new MazeCell(i / width % 2 == 0 ? i % width : width - 1 - i % width, i / width))
+                .ToArray();
+            for (int i = 1; i < cells.Length; i++) grid.Connect(cells[i], cells[i - 1]);
+            grid.SetStart(cells.First());
+            grid.SetEnd(cells.Last());
+            Assert.AreEqual(cells.Length, _solver.GetOptimalLength(grid));
+            CollectionAssert.AreEqual(cells, _solver.Solve(grid).GetOrElse(null));
+        }
+
+#if NET8_0_OR_GREATER
+        [Test]
+        public void QueryingPar_DoesNotAllocateAfterWarmup()
+        {
+            var grid = CreateAndGenerate(12, 12, new RecursiveBacktrackerAlgorithm());
+            int par = _solver.GetOptimalLength(grid);
+            int total = 0;
+            long start = System.GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 100; i++) total += _solver.GetOptimalLength(grid);
+            long allocated = System.GC.GetAllocatedBytesForCurrentThread() - start;
+            Assert.AreEqual(par * 100, total);
+            Assert.AreEqual(0, allocated);
+        }
+#endif
+
+        [Test]
         public void Solve_LargerMaze_FindsPath()
         {
             var grid = CreateAndGenerate(10, 10, new RecursiveBacktrackerAlgorithm());

@@ -70,7 +70,9 @@ namespace Beatitude.Core.MazeGeneration
         /// </summary>
         public override int GetHashCode()
         {
-            return CellA.GetHashCode() ^ CellB.GetHashCode();
+            // Endpoints are ordered in the constructor. A plain XOR cancels the
+            // shared row or column of adjacent cells, piling edges into a few buckets.
+            return unchecked((CellA.GetHashCode() * 31) ^ CellB.GetHashCode());
         }
 
         /// <summary>

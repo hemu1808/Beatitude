@@ -240,8 +240,7 @@ namespace Beatitude.Gameplay.Level
                     // Consume the jump once so the return route and all crystals stay accessible.
                     _portals.Remove(cell);
                     CollectAt(cell);
-                    int skipped = _solver.SolveFrom(_currentGrid, cell, portal.DestinationCell)
-                        .Match(path => path.Count - 1, () => 0);
+                    int skipped = Math.Max(0, _solver.GetPathLength(_currentGrid, cell, portal.DestinationCell) - 1);
                     _optimalLength = Math.Max(1, _optimalLength - skipped);
                     cell = portal.DestinationCell;
                     _lastPlayerCell = cell;
@@ -296,9 +295,9 @@ namespace Beatitude.Gameplay.Level
             foreach (var portal in _portals.Values)
             {
                 var first = _solver.SolveFrom(_currentGrid, _lastPlayerCell, portal.SourceCell).GetOrElse(null);
-                var last = _solver.SolveFrom(_currentGrid, portal.DestinationCell, goal).GetOrElse(null);
-                if (first == null || last == null) continue;
-                if (first.Count + last.Count - 1 < path.Count) return first;
+                int last = _solver.GetPathLength(_currentGrid, portal.DestinationCell, goal);
+                if (first == null || last == 0) continue;
+                if (first.Count + last - 1 < path.Count) return first;
                 foreach (var cell in path) if (cell == portal.SourceCell) return first;
             }
             return path;
@@ -308,12 +307,12 @@ namespace Beatitude.Gameplay.Level
         {
             // A passage back toward the start cannot shorten the approach to its own switch.
             var cell = plate.TriggerCell;
-            var approach = _solver.SolveFrom(_currentGrid, _currentGrid.StartCell.GetOrElse(cell), cell).GetOrElse(null);
+            int approach = _solver.GetPathLength(_currentGrid, _currentGrid.StartCell.GetOrElse(cell), cell);
             plate.Activate();
             _audioService?.PlayOneShot(AudioEvents.Collect_Key);
-            var onward = _solver.SolveFrom(_currentGrid, cell, _currentGrid.EndCell.GetOrElse(cell)).GetOrElse(null);
-            if (approach != null && onward != null)
-                _optimalLength = Math.Min(_optimalLength, approach.Count + onward.Count - 2);
+            int onward = _solver.GetPathLength(_currentGrid, cell, _currentGrid.EndCell.GetOrElse(cell));
+            if (approach > 0 && onward > 0)
+                _optimalLength = Math.Min(_optimalLength, approach + onward - 2);
         }
 
         private void Contact(MazeCell cell, PearlSurface surface)

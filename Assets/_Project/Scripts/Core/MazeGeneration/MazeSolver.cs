@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Beatitude.Core.Utilities;
 
@@ -32,12 +33,13 @@ namespace Beatitude.Core.MazeGeneration
         /// <returns>The number of cells in the path, or 0 if unsolvable.</returns>
         public int GetOptimalLength(MazeGrid grid)
         {
-            var pathOpt = Solve(grid);
-            return pathOpt.Match(
-                onSome: path => path.Count,
-                onNone: () => 0
-            );
+            if (grid.StartCell.IsNone || grid.EndCell.IsNone) return 0;
+            return GetPathLength(grid, grid.StartCell.GetOrElse(default), grid.EndCell.GetOrElse(default));
         }
+
+        /// <summary>Count cells, including both endpoints. Return zero for unreachable endpoints.</summary>
+        public int GetPathLength(MazeGrid grid, MazeCell from, MazeCell to) =>
+            Search(grid, from, to, false, out _);
 
         /// <summary>
         /// Solves the maze between arbitrary start and end cells.
@@ -48,52 +50,60 @@ namespace Beatitude.Core.MazeGeneration
         /// <returns>The optimal path if one exists, otherwise None.</returns>
         public Option<IReadOnlyList<MazeCell>> SolveFrom(MazeGrid grid, MazeCell from, MazeCell to)
         {
-            var queue = new Queue<MazeCell>();
-            var parentMap = new Dictionary<MazeCell, MazeCell>();
+            return Search(grid, from, to, true, out var path) == 0
+                ? Option<IReadOnlyList<MazeCell>>.None
+                : Option<IReadOnlyList<MazeCell>>.Some(path);
+        }
 
-            queue.Enqueue(from);
-            parentMap[from] = from;
+        private static int Search(MazeGrid grid, MazeCell from, MazeCell to, bool includePath, out MazeCell[] path)
+        {
+            path = null;
+            if (!grid.IsInBounds(from.X, from.Y) || !grid.IsInBounds(to.X, to.Y)) return 0;
 
-            bool found = false;
-
-            while (queue.Count > 0)
+            // Bound stack use to 3,200 bytes. Larger custom grids use heap storage.
+            int count = grid.CellCount;
+            Span<int> work = count <= 400 ? stackalloc int[count * 2] : new int[checked(count * 2)];
+            var parents = work.Slice(0, count);
+            var queue = work.Slice(count);
+            parents.Fill(-1);
+            int width = grid.Width;
+            int start = from.Y * width + from.X;
+            int goal = to.Y * width + to.X;
+            parents[start] = start;
+            queue[0] = start;
+            int head = 0, tail = 1;
+            while (head < tail)
             {
-                var current = queue.Dequeue();
-
-                if (current.Equals(to))
+                int index = queue[head++];
+                if (index == goal) break;
+                var current = new MazeCell(index % width, index / width);
+                // Match the neighbor order used when the original B1 layouts were generated.
+                foreach (var direction in DirectionExtensions.All())
                 {
-                    found = true;
-                    break;
+                    var offset = direction.ToVector();
+                    var next = new MazeCell(current.X + offset.X, current.Y + offset.Y);
+                    if (!grid.IsInBounds(next.X, next.Y)) continue;
+                    int neighbor = next.Y * width + next.X;
+                    if (parents[neighbor] != -1 || !grid.IsConnected(current, next)) continue;
+                    parents[neighbor] = index;
+                    queue[tail++] = neighbor;
                 }
+            }
 
-                var neighbors = grid.GetConnectedNeighbors(current);
-                foreach (var neighborTuple in neighbors)
+            if (parents[goal] == -1) return 0;
+            int length = 1;
+            for (int i = goal; i != start; i = parents[i]) length++;
+            if (includePath)
+            {
+                path = new MazeCell[length];
+                int index = goal;
+                for (int i = length - 1; i >= 0; i--)
                 {
-                    var neighbor = neighborTuple.neighbor;
-                    if (!parentMap.ContainsKey(neighbor))
-                    {
-                        parentMap[neighbor] = current;
-                        queue.Enqueue(neighbor);
-                    }
+                    path[i] = new MazeCell(index % width, index / width);
+                    index = parents[index];
                 }
             }
-
-            if (!found)
-            {
-                return Option<IReadOnlyList<MazeCell>>.None;
-            }
-
-            var path = new List<MazeCell>();
-            var currentTrace = to;
-            while (!currentTrace.Equals(from))
-            {
-                path.Add(currentTrace);
-                currentTrace = parentMap[currentTrace];
-            }
-            path.Add(from);
-            path.Reverse();
-
-            return Option<IReadOnlyList<MazeCell>>.Some(path);
+            return length;
         }
     }
 }
