@@ -40,6 +40,10 @@ Unassisted campaign, daily and practice finishes update an on-device list of ten
 
 Verify replay after relaunch, pause and restart. Check the pace ring disappears when the best time elapses, hides for reduced motion and jumps across portals. A failed save must block Race again until retry succeeds. A campaign or daily rematch uses practice mode. It must never award another campaign clear or daily credit.
 
+## Garden gate scoring
+
+Try `B1-0000-6WH0-FN` in Challenges. The plate opens a gate toward the start. The shortest legal route takes 10 moves because you must reach the plate first. Then try `B1-0000-01H0-2Q`. That gate cuts the route from 10 to 8 moves. Revisit each plate and confirm that par stays the same. Check Hint on both sides of the opening.
+
 ## Reviewing a run
 
 Finish the same layout twice, with a slower second time. Results should compare the slower run with the prior best. Open **Challenges → Watch best** before restarting the app and confirm the faster run plays on its own. Check again after relaunch. At 0.5× speed, scrub through the finish. A last jump must wait for the recorded time, including when the finish falls between two 12 Hz samples. Earlier saves retain their original path and duration.
@@ -82,11 +86,12 @@ The first command checks GUIDs, UI references and portable tests, renders the sc
 
 ## Validation evidence
 
-- The portable suite passed 188 tests. An expanded .NET 8 harness passed 247 tests including those 188 and managed save, progression, analytics, audio and gameplay fixtures. This run uses cached Unity references outside the Unity player loop.
+- The portable suite passed 188 tests. An expanded .NET 8 harness passed 252 tests including those 188 and managed save, progression, analytics, audio and gameplay fixtures. This run uses cached Unity references outside the Unity player loop.
 - All six Node service tests and three audio analyzer tests passed. The service accepts both original and extended final samples. The compiled C# client previously exchanged a 20-second weekly ghost and a progress snapshot over loopback, verified separate keys and rejected a stale write.
 - Static validation checked 315 asset GUIDs and 193 literal UI references. All ten biome sections passed. The full journey rendered at a sample peak of 0.379 and RMS of 0.080. The isolated effects peaked at 0.208 with RMS of 0.027.
 - All twelve project assemblies compiled using Roslyn and installed Unity references. Both Stone shader stages compiled in linear and gamma modes with DXC against cached URP includes and D3D11 defines. Metal and mobile Vulkan variants remain unverified.
 - The lantern matched shortest-path distances for every pair of cells on three Void boards (5×5, 8×8 and 12×12). The managed visibility test allocated zero bytes after warmup. The Unity texture lifecycle and control tests await Editor execution.
+- A managed sweep of Garden seeds 1–1000 at each size from 5 to 12 compared the efficiency bonus against the legal approach and exit routes. All 8,000 matched, including 230 shorter routes and 13 previously unreachable par targets.
 - Physics regressions cover four illegal diagonals at three step sizes. Five guided routes were traversed with feedback-controlled input and no teleport. At three difficulty settings the first 50 campaign levels generated reachable exits and identical connections on a second generation.
 - Static browser layout previews approximate UXML and USS with the actual font and illustration. They do not prove Unity layout, focus or shader behavior.
 - Editor startup returned 198 before import. No current Unity Test Runner report, signed package, phone capture or profiler result exists. Both mobile player modules were absent. The Android build check stopped at the Editor test prerequisite.

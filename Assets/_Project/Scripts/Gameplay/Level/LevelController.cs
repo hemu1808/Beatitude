@@ -204,6 +204,7 @@ namespace Beatitude.Gameplay.Level
                 return Option<ScoreRecord>.None;
             }
 
+            _lastPlayerCell = cell;
             _movesUsed++;
             bool onWind = false;
 
@@ -214,15 +215,8 @@ namespace Beatitude.Gameplay.Level
                     onWind = true;
                     _audioService?.PlayOneShot(AudioEvents.World_ConveyorHum);
                 }
-                if (_mechanisms[i] is PressurePlateMechanism plate)
-                {
-                    if (plate.EvaluatePlayerCell(cell))
-                    {
-                        _audioService?.PlayOneShot(AudioEvents.Collect_Key);
-                        // The grid now includes the passage opened by this plate.
-                        _optimalLength = Math.Max(0, _solver.GetOptimalLength(_currentGrid) - 1);
-                    }
-                }
+                if (_mechanisms[i] is PressurePlateMechanism plate && !plate.IsActive && plate.TriggerCell == cell)
+                    OpenGate(plate);
             }
 
             if (_player != null)
@@ -310,6 +304,18 @@ namespace Beatitude.Gameplay.Level
             return path;
         }
 
+        private void OpenGate(PressurePlateMechanism plate)
+        {
+            // A passage back toward the start cannot shorten the approach to its own switch.
+            var cell = plate.TriggerCell;
+            var approach = _solver.SolveFrom(_currentGrid, _currentGrid.StartCell.GetOrElse(cell), cell).GetOrElse(null);
+            plate.Activate();
+            _audioService?.PlayOneShot(AudioEvents.Collect_Key);
+            var onward = _solver.SolveFrom(_currentGrid, cell, _currentGrid.EndCell.GetOrElse(cell)).GetOrElse(null);
+            if (approach != null && onward != null)
+                _optimalLength = Math.Min(_optimalLength, approach.Count + onward.Count - 2);
+        }
+
         private void Contact(MazeCell cell, PearlSurface surface)
         {
             _audioService?.SetGlobalParameter(AudioEvents.Param_Surface, (float)surface);
@@ -340,7 +346,6 @@ namespace Beatitude.Gameplay.Level
             var cell = new MazeCell(evt.CellX, evt.CellY);
             if (cell != _lastPlayerCell)
             {
-                _lastPlayerCell = cell;
                 OnPlayerEnteredCell(cell);
             }
         }

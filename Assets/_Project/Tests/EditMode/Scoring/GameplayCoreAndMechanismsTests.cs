@@ -8,6 +8,7 @@ using Beatitude.Infrastructure.Stubs;
 using Beatitude.Core.MazeGeneration;
 using Beatitude.Core.MazeGeneration.Algorithms;
 using Beatitude.Core.Pathfinding;
+using Beatitude.Core.Scoring;
 using Beatitude.Core.Utilities;
 using Beatitude.Gameplay.Level;
 using Beatitude.Gameplay.Mechanisms;
@@ -124,6 +125,46 @@ namespace Beatitude.Tests.EditMode.Scoring
             wind.Tick(1.7f);
             wind.Tick(.5f);
             Assert.AreEqual(Direction.North, wind.CurrentOrientation);
+        }
+
+        [Test]
+        public void DirectCellEntryUpdatesTheHintOrigin()
+        {
+            using var level = new LevelController();
+            level.StartLevel(new JourneyPlan(null).Create(0, DifficultySettings.CreateDefault()));
+            var next = level.HintPath()[1];
+            level.OnPlayerEnteredCell(next);
+            Assert.AreEqual(next, level.HintPath()[0]);
+        }
+
+        // Seed 882 opens a passage back towards the start. Seed 6 opens a legal shortcut.
+        [TestCase(5, 882, 10, 8)]
+        [TestCase(6, 163, 12, 10)]
+        [TestCase(6, 391, 14, 12)]
+        [TestCase(5, 6, 8, 8)]
+        public void GardenPar_RequiresThePlateBeforeUsingItsGate(int size, int seed, int legal, int open)
+        {
+            using var level = new LevelController();
+            var grid = level.StartLevel(new LevelData
+                { Width = size, Height = size, Seed = seed, Biome = BiomeType.Garden });
+            var solver = new MazeSolver();
+            var route = solver.Solve(grid).GetOrElse(null);
+            var (plate, wall) = LevelLoader.GardenGate(grid, route).Value;
+            var gate = new MovingWallMechanism("gate", grid, plate, wall);
+            level.RegisterMechanism(new PressurePlateMechanism("plate", plate, new IMechanism[] { gate }));
+
+            int moves = 0;
+            while (route[moves] != plate) level.OnPlayerEnteredCell(route[++moves]);
+            Assert.IsTrue(grid.IsConnected(plate, wall));
+            Assert.AreEqual(open, solver.GetOptimalLength(grid) - 1);
+            var rest = solver.SolveFrom(grid, plate, route[route.Count - 1]).GetOrElse(null);
+            Assert.AreEqual(legal, moves + rest.Count - 1);
+            // A detour after activation also catches an overly generous par.
+            level.OnPlayerEnteredCell(route[moves - 1]);
+            level.OnPlayerEnteredCell(plate);
+            for (int i = 1; i < rest.Count - 1; i++) level.OnPlayerEnteredCell(rest[i]);
+            var score = level.OnPlayerEnteredCell(rest[rest.Count - 1]).GetOrElse(default);
+            Assert.AreEqual(ScoreCalculator.MaxEfficiencyBonus * legal / (legal + 2), score.EfficiencyBonus, .001f);
         }
 
         [Test]
