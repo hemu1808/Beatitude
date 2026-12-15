@@ -64,7 +64,11 @@ Unity -batchmode -projectPath . -executeMethod Beatitude.EditorTools.BeatitudePr
 
 ## Tests
 
-With the .NET 8 SDK, run `dotnet test .github/build/tests/Beatitude.Core.Tests.csproj -c Release` to exercise the portable maze, state, scoring and utility tests. The Unity Test Runner also includes a PlayMode journey through the production Main scene and a relaunch using an isolated save directory.
+With the .NET 8 SDK, run `dotnet test .github/build/tests/Beatitude.Core.Tests.csproj -c Release` to exercise the portable maze, state, scoring and utility tests.
+
+On Windows, after importing this checkout in Unity, run `./Tools/test-managed.ps1` in PowerShell. It recompiles the project and runs the portable suite plus managed gameplay, input, audio and save tests without starting the Editor. See [Windows checks](Documentation/PLAYTEST.md#reproducible-checks-on-windows) for prerequisites and reports.
+
+Run `./Tools/validate-beatitude.ps1` with a licensed Editor for the full Unity EditMode and PlayMode suites. These include a journey through the production Main scene and a relaunch using an isolated save directory.
 
 ## Adding assets outside the editor
 

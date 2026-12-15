@@ -4,6 +4,8 @@
 
 ## December playtest update
 
+On Windows, `./Tools/test-managed.ps1` rebuilds all 12 assemblies from the current sources using locally imported package references. The [managed run](Documentation/PLAYTEST.md#reproducible-checks-on-windows) passed 318 tests including the 218 portable tests. Unity EditMode, PlayMode and mobile checks remain separate.
+
 The optional **Route via crystals** setting guides players through all remaining pickups before the arch. The game and offline walkthrough share the route planner. A hint request immediately excludes the attempt from ranking. The saved preference alone leaves it eligible.
 
 Crystal placement keeps the original B1 shuffle and moves only crystals that required crossing the finish. A Garden plate can open access before the arch. See [crystal detours](Documentation/PLAYTEST.md#crystal-detours) for compatibility and test boards.

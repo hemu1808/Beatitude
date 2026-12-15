@@ -7,10 +7,24 @@
     <Fixtures>../../../Assets/_Project/Tests/EditMode</Fixtures>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Beatitude.Core.csproj" />
+    <ProjectReference Include="../Beatitude.Core.csproj" Condition="'$(BeatitudeManagedDir)' == ''" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="NUnit" Version="3.14.0" />
     <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
+  </ItemGroup>
+  <!-- test-managed.ps1 compiles the assembly definitions into an isolated local directory. -->
+  <ItemGroup Condition="'$(BeatitudeManagedDir)' != ''">
+    <Reference Include="$(BeatitudeManagedDir)/Beatitude.*.dll"
+               Exclude="$(BeatitudeManagedDir)/Beatitude.Tests.*.dll;$(BeatitudeManagedDir)/Beatitude.EditorTools.dll" />
+    <Reference Include="$(BeatitudeEngineDir)/UnityEngine.CoreModule.dll;$(BeatitudeJson)" />
+    <Reference Include="../../../Library/ScriptAssemblies/MessagePipe.dll" />
+    <Reference Include="../../../Library/ScriptAssemblies/VContainer.dll" />
+    <Reference Include="../../../Library/ScriptAssemblies/UniTask.dll" />
+    <Compile Include="$(Fixtures)/Audio/FMODAudioServiceTests.cs;$(Fixtures)/Audio/MusicParameterControllerTests.cs" />
+    <Compile Include="$(Fixtures)/Difficulty/AdaptiveDifficultyAndAccessibilityTests.cs" />
+    <Compile Include="$(Fixtures)/Input/InputRouterTests.cs;$(Fixtures)/Input/SensorSmoothingFilterTests.cs" />
+    <Compile Include="$(Fixtures)/Systems/SaveAndMigrationTests.cs;$(Fixtures)/Systems/AnalyticsAndProgressionTests.cs" />
+    <Compile Include="$(Fixtures)/Scoring/GameplayCoreAndMechanismsTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="$(Fixtures)/GameState/*.cs" />
