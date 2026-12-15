@@ -125,7 +125,7 @@ namespace Beatitude.UI
             }
 
             message.text = "Practice leaves your journey and daily streak unchanged.";
-            _diagram = new MazeDiagram(_choice);
+            _diagram = new MazeDiagram(_choice, showCrystals: true);
             _preview.MarkDirtyRepaint();
             _root.Q<Label>("preview-title").text = _chapters[_choice.Biome];
             _root.Q<Label>("preview-stats").text = $"{_choice.Size}×{_choice.Size}   ·   {_choice.Crystals} crystals";

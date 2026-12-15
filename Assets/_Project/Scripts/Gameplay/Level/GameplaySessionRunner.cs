@@ -6,8 +6,6 @@ using Beatitude.Core.GameState.States;
 using Beatitude.Core.MazeGeneration;
 using Beatitude.Gameplay.Camera;
 using Beatitude.Gameplay.Player;
-using Beatitude.Gameplay.Mechanisms;
-using Beatitude.Gameplay.Tiles.SpecialTiles;
 using Beatitude.Gameplay.Rendering;
 using Beatitude.Infrastructure.Events;
 using Beatitude.Systems.Progression;
@@ -42,7 +40,6 @@ namespace Beatitude.Gameplay.Level
         private BiomeDefinition _activeBiome;
         private LevelData _activeLevelData;
         private readonly JourneyPlan _plan;
-        private RotatingPlatformMechanism _wind;
         private float _hintUntil;
         private MazeCell _hintOrigin;
         private bool _loading;
@@ -126,7 +123,8 @@ namespace Beatitude.Gameplay.Level
                         _hintOrigin = _playerController.CurrentCell;
                         board.Decor.Hint(_levelController.HintPath());
                     }
-                    board.Decor.Step(race.Elapsed, _playerController.WorldPosition, _wind,
+                    board.Decor.Step(race.Elapsed, _playerController.WorldPosition, _levelController.Wind,
+                        _levelController.HasActivePortal ? _levelController.Features.Portal : null,
                         _plan.ReducedMotion, _plan.Mastery.Trail, race.Elapsed < _hintUntil);
                     board.SetPearl(_playerController.WorldPosition, _playerController.CurrentCell, _plan.UseLantern);
                     if (race.ShowingGhost)
@@ -198,7 +196,7 @@ namespace Beatitude.Gameplay.Level
             }
 
             if (renderer is MeshMazeRenderer3D stage)
-                ConfigureStage(stage, grid, biomeType);
+                ConfigureStage(stage);
             await renderer.RenderAsync(grid, _activeBiome);
             if (_disposed || cancellationToken.IsCancellationRequested) return;
 
@@ -239,53 +237,22 @@ namespace Beatitude.Gameplay.Level
             }
         }
 
-        private void ConfigureStage(MeshMazeRenderer3D board, MazeGrid grid, BiomeType biome)
+        private void ConfigureStage(MeshMazeRenderer3D board)
         {
             board.ResetFeatures();
             _hintUntil = 0;
-            _wind = null;
-            if (biome == BiomeType.Stone) return;
-            var path = new MazeSolver().Solve(grid).GetOrElse(null);
-            if (path == null || path.Count < 6) return;
-            int middle = path.Count / 2;
-            var tile = path[middle];
-            switch (biome)
+            var features = _levelController.ConfigureFeatures(board.GetWorldPosition);
+            if (features.Gate.HasValue)
             {
-                case BiomeType.Garden:
-                    var opening = LevelLoader.GardenGate(grid, path);
-                    if (opening.HasValue)
-                    {
-                        var (trigger, wall) = opening.Value;
-                        var gate = new MovingWallMechanism("vine", grid, trigger, wall);
-                        var plate = new PressurePlateMechanism("sun", trigger, new IMechanism[] { gate }, tickLinked: false);
-                        _levelController.RegisterMechanism(plate);
-                        _levelController.RegisterMechanism(gate);
-                        board.SetGate(trigger, wall, gate);
-                    }
-                    break;
-                case BiomeType.Crystal:
-                    _levelController.RegisterIceCell(tile);
-                    board.Mark(tile, new Color(0.27f, 0.85f, 0.98f));
-                    break;
-                case BiomeType.Void:
-                    var destination = path[middle + 2];
-                    _levelController.RegisterPortal(new PortalTile(tile, destination, board.GetWorldPosition(destination)));
-                    board.Mark(tile, new Color(0.77f, 0.48f, 1f));
-                    board.Mark(destination, new Color(0.77f, 0.48f, 1f));
-                    break;
-                case BiomeType.Cloud:
-                    foreach (var edge in grid.GetConnectedNeighbors(tile))
-                        if (edge.neighbor == path[middle + 1])
-                        {
-                            _wind = RotatingPlatformMechanism.Wind(grid, tile, edge.dir);
-                            _levelController.RegisterMechanism(_wind);
-                            break;
-                        }
-                    board.Mark(tile, new Color(0.26f, 0.69f, 0.68f));
-                    _levelController.RegisterSandCell(path[middle + 2]);
-                    board.Mark(path[middle + 2], new Color(0.91f, 0.64f, 0.32f));
-                    break;
+                var (trigger, wall) = features.Gate.Value;
+                board.SetGate(trigger, wall, _levelController.Gate);
             }
+            if (features.Ice is MazeCell ice)
+                board.Mark(ice, new Color(0.27f, 0.85f, 0.98f));
+            if (features.Wind.HasValue)
+                board.Mark(features.Wind.Value.pivot, new Color(0.26f, 0.69f, 0.68f));
+            if (features.Sand is MazeCell sand)
+                board.Mark(sand, new Color(0.91f, 0.64f, 0.32f));
         }
 
         private void OnGameStateChanged(GameStateChangedEvent evt)

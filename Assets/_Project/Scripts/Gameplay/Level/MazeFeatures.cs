@@ -1,0 +1,45 @@
+using Beatitude.Core.MazeGeneration;
+using Beatitude.Core.Utilities;
+
+namespace Beatitude.Gameplay.Level
+{
+    /// <summary>Initial B1 mechanism positions shared by gameplay, challenge cards and replay diagrams.</summary>
+    public sealed class MazeFeatures
+    {
+        public (MazeCell plate, MazeCell wall)? Gate { get; }
+        public MazeCell? Ice { get; }
+        public (MazeCell entry, MazeCell landing)? Portal { get; }
+        public (MazeCell pivot, Direction direction)? Wind { get; }
+        public MazeCell? Sand { get; }
+
+        public MazeFeatures(MazeGrid grid, BiomeType biome)
+        {
+            if (biome == BiomeType.Stone) return;
+            var path = new MazeSolver().Solve(grid).GetOrElse(null);
+            if (path == null || path.Count < 6) return;
+            int middle = path.Count / 2;
+            var tile = path[middle];
+            switch (biome)
+            {
+                case BiomeType.Garden:
+                    Gate = LevelLoader.GardenGate(grid, path);
+                    break;
+                case BiomeType.Crystal:
+                    Ice = tile;
+                    break;
+                case BiomeType.Void:
+                    Portal = (tile, path[middle + 2]);
+                    break;
+                case BiomeType.Cloud:
+                    foreach (var edge in grid.GetConnectedNeighbors(tile))
+                    {
+                        if (edge.neighbor != path[middle + 1]) continue;
+                        Wind = (tile, edge.dir);
+                        break;
+                    }
+                    Sand = path[middle + 2];
+                    break;
+            }
+        }
+    }
+}

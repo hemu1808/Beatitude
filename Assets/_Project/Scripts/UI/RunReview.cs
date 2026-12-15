@@ -16,7 +16,7 @@ namespace Beatitude.UI
         private MazeDiagram _diagram;
         private GhostTrack _main, _other;
         private ReplayClock _clock;
-        private float _opensAt, _mainEnd, _otherEnd;
+        private float _opensAt, _jumpsAt, _mainEnd, _otherEnd;
         private int _tenth = -1;
         private static readonly Color Teal = new Color(.015f, .46f, .42f);
         private static readonly Color Plum = new Color(.62f,.24f,.49f);
@@ -56,6 +56,7 @@ namespace Beatitude.UI
             _otherEnd = _other == null ? 0 : comparison.Seconds;
             _diagram = new MazeDiagram(board);
             _opensAt = Mathf.Min(_diagram.GateTime(_main), _diagram.GateTime(_other));
+            _jumpsAt = Mathf.Min(_diagram.LandingTime(_main), _diagram.LandingTime(_other));
             _clock = new ReplayClock(Mathf.Max(_mainEnd, _otherEnd), !still);
             _tenth = -1;
             _title.text = worlds[board.Biome];
@@ -101,7 +102,7 @@ namespace Beatitude.UI
         {
             if (_clock == null) return;
             var painter = context.painter2D;
-            if (!_diagram.Draw(painter, _canvas.contentRect, _clock.Cursor >= _opensAt)) return;
+            if (!_diagram.Draw(painter, _canvas.contentRect, _clock.Cursor >= _opensAt, _clock.Cursor >= _jumpsAt)) return;
             if (_other != null) _diagram.Trace(painter, _other, Mathf.Min(_otherEnd, _clock.Cursor), Plum, true);
             _diagram.Trace(painter, _main, Mathf.Min(_mainEnd, _clock.Cursor), Teal, false);
         }

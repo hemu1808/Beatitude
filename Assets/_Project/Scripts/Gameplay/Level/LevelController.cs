@@ -26,7 +26,6 @@ namespace Beatitude.Gameplay.Level
         private readonly LevelCompleteEvaluator _evaluator;
         private readonly MazeSolver _solver;
         private readonly MazeDifficultyAnalyzer _difficultyAnalyzer;
-        private readonly CollectibleSpawner _collectibleSpawner;
         private readonly CollectibleRegistry _collectibleRegistry;
         private readonly ComboMultiplier _combo;
         private readonly IceTile _iceTile = new IceTile();
@@ -60,6 +59,10 @@ namespace Beatitude.Gameplay.Level
         public IReadOnlyList<IMechanism> Mechanisms => _mechanisms;
         public float ElapsedTimeSeconds => _elapsedTimeSeconds;
         public bool IsCompleted => _isCompleted;
+        public bool HasActivePortal => _portals.Count > 0;
+        public MazeFeatures Features { get; private set; }
+        public MovingWallMechanism Gate { get; private set; }
+        public RotatingPlatformMechanism Wind { get; private set; }
 
         public LevelController(
             IProgressionService progressionService = null,
@@ -74,7 +77,6 @@ namespace Beatitude.Gameplay.Level
             _evaluator = new LevelCompleteEvaluator();
             _solver = new MazeSolver();
             _difficultyAnalyzer = new MazeDifficultyAnalyzer(_solver);
-            _collectibleSpawner = new CollectibleSpawner();
             _collectibleRegistry = new CollectibleRegistry();
             _combo = new ComboMultiplier();
             _progressionService = progressionService;
@@ -131,17 +133,15 @@ namespace Beatitude.Gameplay.Level
                 _currentLevelData.TargetTimeSeconds = 12f + _optimalLength * 1.45f + _currentLevelData.CollectibleCount * 2f;
             }
             _player?.SetSurfaceModifiers(1f, 1f);
-            _collectibleRegistry.Clear();
             _portals.Clear();
             _conveyors.Clear();
             _iceCells.Clear();
             _sandCells.Clear();
             _mechanisms.Clear();
-            _collectibleSpawner.Spawn(
-                _currentGrid,
-                _collectibleRegistry,
-                new SeededRandom(_currentLevelData.Seed ^ 0x5A5A),
-                _currentLevelData.CollectibleCount);
+            Features = null;
+            Gate = null;
+            Wind = null;
+            _loader.PlaceCrystals(_currentGrid, _currentLevelData, _collectibleRegistry);
 
             _combo.ResetAll();
             _elapsedTimeSeconds = 0f;
@@ -171,6 +171,36 @@ namespace Beatitude.Gameplay.Level
             });
 
             return _currentGrid;
+        }
+
+        /// <summary>Bind B1 mechanics once after the board can resolve a portal landing in world space.</summary>
+        public MazeFeatures ConfigureFeatures(Func<MazeCell, UnityEngine.Vector3> worldPosition)
+        {
+            if (Features != null) return Features;
+            if (_currentGrid == null) throw new InvalidOperationException("Start the maze before placing mechanisms.");
+            var features = new MazeFeatures(_currentGrid, _currentLevelData.Biome);
+            if (features.Gate.HasValue)
+            {
+                var (trigger, wall) = features.Gate.Value;
+                Gate = new MovingWallMechanism("vine", _currentGrid, trigger, wall);
+                RegisterMechanism(new PressurePlateMechanism("sun", trigger, new IMechanism[] { Gate }, tickLinked: false));
+                RegisterMechanism(Gate);
+            }
+            if (features.Ice is MazeCell ice) RegisterIceCell(ice);
+            if (features.Portal.HasValue)
+            {
+                var (entry, landing) = features.Portal.Value;
+                RegisterPortal(new PortalTile(entry, landing, worldPosition(landing)));
+            }
+            if (features.Wind.HasValue)
+            {
+                var (pivot, direction) = features.Wind.Value;
+                Wind = RotatingPlatformMechanism.Wind(_currentGrid, pivot, direction);
+                RegisterMechanism(Wind);
+            }
+            if (features.Sand is MazeCell sand) RegisterSandCell(sand);
+            Features = features;
+            return features;
         }
 
         /// <summary>

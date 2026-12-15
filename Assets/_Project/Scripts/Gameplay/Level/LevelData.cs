@@ -3,6 +3,9 @@ using Beatitude.Core.MazeGeneration;
 
 namespace Beatitude.Gameplay.Level
 {
+    /// <summary>Stable IDs shared by B1 codes, saves, biome presets and the audio engine.</summary>
+    public enum BiomeType { Stone = 0, Garden = 1, Crystal = 2, Void = 3, Cloud = 4 }
+
     /// <summary>
     /// Serializable configuration for a single playable maze level.
     /// </summary>

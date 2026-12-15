@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Beatitude.Core.Collectibles;
 using Beatitude.Core.MazeGeneration;
 using Beatitude.Core.Utilities;
 using Beatitude.Gameplay.Level;
@@ -12,21 +13,24 @@ namespace Beatitude.UI
     {
         private readonly int _size;
         private readonly List<(Vector2 from, Vector2 to)> _walls = new List<(Vector2, Vector2)>();
-        private readonly (MazeCell plate, MazeCell wall)? _gate;
+        private readonly MazeFeatures _features;
+        private readonly IReadOnlyList<ICollectible> _crystals;
         private readonly MazeCell _start, _end;
         private float _step;
         private Vector2 _origin;
         private static readonly Color Stone = new Color(.07f,.28f,.27f);
         private static readonly Color Gold = new Color(.88f,.44f,.07f);
 
-        public MazeDiagram(MazeChallenge board)
+        public MazeDiagram(MazeChallenge board, bool showCrystals = false)
         {
-            var grid = new LevelLoader().BuildMaze(LevelData.FromChallenge(board));
+            var loader = new LevelLoader();
+            var level = LevelData.FromChallenge(board);
+            var grid = loader.BuildMaze(level);
+            _features = new MazeFeatures(grid, level.Biome);
+            if (showCrystals) _crystals = loader.PlaceCrystals(grid, level, new CollectibleRegistry());
             _size = grid.Width;
             _start = grid.StartCell.GetOrElse(default);
             _end = grid.EndCell.GetOrElse(default);
-            if (board.Biome == (int)BiomeType.Garden)
-                _gate = LevelLoader.GardenGate(grid, new MazeSolver().Solve(grid).GetOrElse(null));
             foreach (var cell in grid.GetAllCells())
             {
                 var p = new Vector2(cell.X, _size - 1 - cell.Y);
@@ -39,15 +43,22 @@ namespace Beatitude.UI
             _walls.Add((new Vector2(0, _size), new Vector2(_size, _size)));
         }
 
-        private bool GateEdge(MazeCell a, MazeCell b) => _gate.HasValue &&
-            ((_gate.Value.plate == a && _gate.Value.wall == b) || (_gate.Value.plate == b && _gate.Value.wall == a));
+        private bool GateEdge(MazeCell a, MazeCell b)
+        {
+            if (!_features.Gate.HasValue) return false;
+            var (plate, wall) = _features.Gate.Value;
+            return (plate == a && wall == b) || (plate == b && wall == a);
+        }
 
         public float GateTime(GhostTrack track) =>
-            track != null && _gate.HasValue ? track.FirstVisit(_gate.Value.plate) : float.PositiveInfinity;
+            track != null && _features.Gate.HasValue ? track.FirstVisit(_features.Gate.Value.plate) : float.PositiveInfinity;
+
+        public float LandingTime(GhostTrack track) =>
+            track != null && _features.Portal.HasValue ? track.FirstVisit(_features.Portal.Value.landing) : float.PositiveInfinity;
 
         private Vector2 Point(float x, float y) => _origin + _step * new Vector2(x + .5f, _size - .5f - y);
 
-        public bool Draw(Painter2D painter, Rect rect, bool opened = false)
+        public bool Draw(Painter2D painter, Rect rect, bool opened = false, bool jumped = false)
         {
             _step = (Mathf.Min(rect.width, rect.height) - 6) / _size;
             if (!(_step > 0)) return false;
@@ -61,9 +72,9 @@ namespace Beatitude.UI
                 painter.LineTo(_origin + segment.to * _step);
             }
             painter.Stroke();
-            if (_gate.HasValue && !opened)
+            if (_features.Gate.HasValue && !opened)
             {
-                var (plate, wall) = _gate.Value;
+                var (plate, wall) = _features.Gate.Value;
                 Vector2 a = Point(plate.X, plate.Y), b = Point(wall.X, wall.Y);
                 Vector2 half = Vector2.Perpendicular(a - b) * .5f;
                 painter.strokeColor = Gold;
@@ -71,6 +82,27 @@ namespace Beatitude.UI
                 painter.MoveTo((a + b) * .5f - half);
                 painter.LineTo((a + b) * .5f + half);
                 painter.Stroke();
+                Diamond(painter, plate, Gold);
+            }
+            if (_features.Portal.HasValue && !jumped)
+            {
+                var (entry, landing) = _features.Portal.Value;
+                var violet = new Color(.49f, .25f, .73f);
+                Diamond(painter, entry, violet);
+                Diamond(painter, landing, violet);
+                Dot(painter, Point(landing.X, landing.Y), _step * .13f, Color.white);
+            }
+            if (_features.Ice is MazeCell ice) Diamond(painter, ice, new Color(.14f,.55f,.93f));
+            if (_features.Wind.HasValue) Diamond(painter, _features.Wind.Value.pivot, new Color(.02f,.54f,.55f));
+            if (_features.Sand is MazeCell sand) Diamond(painter, sand, Gold);
+            if (_crystals != null)
+            {
+                foreach (var item in _crystals)
+                {
+                    var p = Point(item.Cell.X, item.Cell.Y);
+                    Dot(painter, p, _step * .19f, Color.white);
+                    Dot(painter, p, _step * .13f, Gold);
+                }
             }
             Dot(painter, Point(_start.X, _start.Y), _step * .29f, new Color(0,.6f,.61f));
             Dot(painter, Point(_end.X, _end.Y), _step * .29f, Gold);
@@ -101,6 +133,20 @@ namespace Beatitude.UI
             float radius = _step * (ring ? .39f : .265f);
             Dot(painter, position, radius, color);
             Dot(painter, position, radius * (ring ? .74f : .34f), Color.white);
+        }
+
+        private void Diamond(Painter2D painter, MazeCell cell, Color color)
+        {
+            var p = Point(cell.X, cell.Y);
+            float r = _step * .35f;
+            painter.fillColor = color;
+            painter.BeginPath();
+            painter.MoveTo(p + Vector2.up * r);
+            painter.LineTo(p + Vector2.right * r);
+            painter.LineTo(p + Vector2.down * r);
+            painter.LineTo(p + Vector2.left * r);
+            painter.ClosePath();
+            painter.Fill();
         }
 
         private static void Dot(Painter2D painter, Vector2 point, float radius, Color color)

@@ -4,28 +4,6 @@ using UnityEngine;
 namespace Beatitude.Gameplay.Level
 {
     /// <summary>
-    /// Discrete biome themes matching the FMOD "Biome" parameter (0..4).
-    /// Each biome pairs a Monument Valley color palette shift with a signature maze algorithm.
-    /// </summary>
-    public enum BiomeType
-    {
-        /// <summary>Biome 1 — Warm parchment, sand, and terracotta clay. Algorithm: RecursiveBacktracker.</summary>
-        Stone = 0,
-
-        /// <summary>Biome 2 — Lush sage greens and blossom pinks. Algorithm: Prims (organic branching).</summary>
-        Garden = 1,
-
-        /// <summary>Biome 3 — Glacial blues and amethyst purples. Algorithm: Wilsons (unbiased crystalline).</summary>
-        Crystal = 2,
-
-        /// <summary>Biome 4 — Dark inverted obsidian and gold palette. Algorithm: Kruskals (sparse).</summary>
-        Void = 3,
-
-        /// <summary>Biome 5 — Ethereal whites and soft sky pastels. Algorithm: RecursiveBacktracker + impossible geometry.</summary>
-        Cloud = 4
-    }
-
-    /// <summary>
     /// Complete color palette for a biome following the Monument Valley art direction spec.
     /// </summary>
     [Serializable]

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Beatitude.Core.Collectibles;
 using Beatitude.Core.MazeGeneration;
 using Beatitude.Core.MazeGeneration.Algorithms;
 using Beatitude.Core.Utilities;
@@ -5,11 +7,19 @@ using Beatitude.Core.Utilities;
 namespace Beatitude.Gameplay.Level
 {
     /// <summary>
-    /// Builds a deterministic <see cref="MazeGrid"/> and <see cref="BiomeDefinition"/> from a <see cref="LevelData"/> descriptor.
+    /// Builds a deterministic maze and its pickups from a level descriptor.
     /// Selects the canonical <see cref="IMazeAlgorithm"/> associated with the level's <see cref="BiomeType"/>.
     /// </summary>
     public sealed class LevelLoader
     {
+        private readonly CollectibleSpawner _spawner = new CollectibleSpawner();
+
+        public IReadOnlyList<ICollectible> PlaceCrystals(MazeGrid grid, LevelData level, CollectibleRegistry registry)
+        {
+            registry.Clear();
+            return _spawner.Spawn(grid, registry, new SeededRandom(level.Seed ^ 0x5A5A), level.CollectibleCount);
+        }
+
         /// <summary>
         /// Resolves the <see cref="IMazeAlgorithm"/> strategy for <paramref name="biome"/>.
         /// </summary>
@@ -28,7 +38,7 @@ namespace Beatitude.Gameplay.Level
 
         /// <summary>Shared by the live Garden and replay view. Keep B1 placement deterministic.</summary>
         public static (MazeCell plate, MazeCell wall)? GardenGate(MazeGrid grid,
-            System.Collections.Generic.IReadOnlyList<MazeCell> path)
+            IReadOnlyList<MazeCell> path)
         {
             if (path == null || path.Count < 6) return null;
             for (int i = 2; i < path.Count - 1; i++)

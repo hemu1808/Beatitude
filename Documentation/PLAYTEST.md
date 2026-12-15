@@ -24,7 +24,7 @@ Pause and choose **Controls → Show full Void maze**. Resume and check that all
 
 ## Offline challenges and ghosts
 
-From Challenges, change Biome or Size and shuffle until you find a layout you like. The preview shows the initial passages before mechanisms activate. Entering a valid code rebuilds the board including crystal placement. Check that a mistyped character disables Play and Copy, and that Shuffle recovers. Compare these fixtures on two installations.
+From Challenges, change Biome or Size and shuffle until you find a layout you like. The preview shows initial passages, gold crystal dots and special tiles before mechanisms activate. Compare the colored diamonds to the same positions in play and replay. Check that a violet portal has a solid entrance and a hollow landing, that the pair disappears after use and that both marks return on restart. Entering a valid code rebuilds the board including crystal placement. Check that a mistyped character disables Play and Copy, and that Shuffle recovers. Compare these fixtures on two installations.
 
 | Maze | Code | Size |
 |---|---|---|
@@ -86,14 +86,14 @@ The first command checks GUIDs, UI references and portable tests, renders the sc
 
 ## Validation evidence
 
-- The portable suite passed 195 tests. An expanded .NET 8 harness passed 259 tests including those 195 and managed save, progression, analytics, audio and gameplay fixtures. This run uses cached Unity references outside the Unity player loop.
+- The portable suite passed 201 tests. An expanded .NET 8 harness passed 271 tests including those 201 and managed save, progression, analytics, audio and gameplay fixtures. This run uses cached Unity references outside the Unity player loop.
 - All six Node service tests and three audio analyzer tests passed. The service accepts both original and extended final samples. The compiled C# client previously exchanged a 20-second weekly ghost and a progress snapshot over loopback, verified separate keys and rejected a stale write.
-- Static validation checked 315 asset GUIDs and 193 literal UI references. All ten biome sections passed. The full journey rendered at a sample peak of 0.379 and RMS of 0.080. The isolated effects peaked at 0.208 with RMS of 0.027.
+- Static validation checked 317 asset GUIDs and 193 literal UI references. All ten biome sections passed. The full journey rendered at a sample peak of 0.379 and RMS of 0.080. The isolated effects peaked at 0.208 with RMS of 0.027.
 - All twelve project assemblies compiled using Roslyn and installed Unity references. Both Stone shader stages compiled in linear and gamma modes with DXC against cached URP includes and D3D11 defines. Metal and mobile Vulkan variants remain unverified.
 - The lantern matched shortest-path distances for every pair of cells on three Void boards (5×5, 8×8 and 12×12). The managed visibility test allocated zero bytes after warmup. The Unity texture lifecycle and control tests await Editor execution.
 - The shortest-path checks exercise disconnected boards, tied routes, rectangular grids, the 400-cell stack limit, a 1,024-cell corridor and allocation after warmup. Before and after the search change, a local comparison produced identical passage and route data for 512 layouts across the four algorithms. Phone profiling remains open.
 - A managed sweep of Garden seeds 1–1000 at each size from 5 to 12 compared the efficiency bonus against the legal approach and exit routes. All 8,000 matched, including 230 shorter routes and 13 previously unreachable par targets.
-- Physics regressions cover four illegal diagonals at three step sizes. Five guided routes were traversed with feedback-controlled input and no teleport. At three difficulty settings the first 50 campaign levels generated reachable exits and identical connections on a second generation.
+- Physics regressions cover four illegal diagonals at three step sizes. Five guided routes were traversed with feedback-controlled input and no teleport. A separate simulation steered through each sample challenge in 20 ms steps using the gameplay physics and mechanisms. Each cell change followed a live passage except the single intended Void jump. At three difficulty settings the first 50 campaign levels generated reachable exits and identical connections on a second generation.
 - Static browser layout previews approximate UXML and USS with the actual font and illustration. They do not prove Unity layout, focus or shader behavior.
 - Editor startup returned 198 before import. No current Unity Test Runner report, signed package, phone capture or profiler result exists. Both mobile player modules were absent. The Android build check stopped at the Editor test prerequisite.
 

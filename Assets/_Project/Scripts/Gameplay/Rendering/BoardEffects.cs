@@ -50,8 +50,8 @@ namespace Beatitude.Gameplay.Rendering
 
         public void Hint(IReadOnlyList<MazeCell> path) => _route = path;
 
-        public void Step(float time, Vector3 pearl, RotatingPlatformMechanism wind, bool still,
-            int trail, bool hint)
+        public void Step(float time, Vector3 pearl, RotatingPlatformMechanism wind,
+            (MazeCell entry, MazeCell landing)? portal, bool still, int trail, bool hint)
         {
             _points.Clear();
             _colors.Clear();
@@ -59,6 +59,13 @@ namespace Beatitude.Gameplay.Rendering
             Atmosphere(still ? 0 : time, still);
             if (!still && trail > 0) Wake(time, _root.transform.InverseTransformPoint(pearl), trail);
             else for (int i = 0; i < _times.Length; i++) _times[i] = -10;
+            if (portal.HasValue)
+            {
+                var (entry, landing) = portal.Value;
+                float phase = still ? .5f : Mathf.Repeat(time * .64f, 1);
+                Portal(Center(entry), true, 1 - phase);
+                Portal(Center(landing), false, phase);
+            }
             if (wind != null)
             {
                 var pivot = Center(wind.Pivot);
@@ -90,6 +97,26 @@ namespace Beatitude.Gameplay.Rendering
         }
 
         private static Vector3 Center(MazeCell cell) => new Vector3(cell.X, .042f, cell.Y);
+
+        private void Portal(Vector3 center, bool entry, float phase)
+        {
+            // Motion flows inward at the entrance and outward on landing. The center
+            // stays solid only at the entrance, so the pair is readable when still.
+            var violet = new Color(.76f, .48f, 1);
+            Diamond(center, Vector3.forward * .4f, Vector3.right * .4f, violet);
+            center.y += .004f;
+            Diamond(center, Vector3.forward * .32f, Vector3.right * .32f, new Color(.18f, .10f, .30f));
+            center.y += .004f;
+            float radius = .17f + .11f * phase;
+            float strength = Mathf.Sin(phase * Mathf.PI);
+            var ring = Color.Lerp(new Color(.18f, .10f, .30f), violet, strength);
+            Diamond(center, Vector3.forward * radius, Vector3.right * radius, ring);
+            center.y += .004f;
+            Diamond(center, Vector3.forward * (radius - .045f), Vector3.right * (radius - .045f),
+                new Color(.18f, .10f, .30f));
+            if (entry)
+                Diamond(center + Vector3.up * .004f, Vector3.forward * .1f, Vector3.right * .1f, Color.white);
+        }
 
         private void Jewel(Vector3 p, float size)
         {

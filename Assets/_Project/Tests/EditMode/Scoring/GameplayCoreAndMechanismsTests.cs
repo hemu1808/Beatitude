@@ -128,6 +128,101 @@ namespace Beatitude.Tests.EditMode.Scoring
         }
 
         [Test]
+        public void RemakingAChallengeRestoresItsPortalAndClearsOldMechanisms()
+        {
+            using var level = new LevelController();
+            var player = new TestPearl();
+            level.BindPlayer(player);
+            MazeChallenge.TryParse("B1-1GH1-Y9BD-3Z", out var challenge);
+            var board = LevelData.FromChallenge(challenge);
+            level.StartLevel(board);
+            var pair = level.ConfigureFeatures(TestPearl.World).Portal.Value;
+            level.OnPlayerEnteredCell(pair.entry);
+            Assert.IsFalse(level.HasActivePortal);
+            Assert.AreEqual(pair.landing, player.CurrentCell);
+            Assert.AreEqual(pair.landing, level.HintPath()[0]);
+            level.Tick(1f);
+            level.OnPlayerEnteredCell(pair.entry);
+            Assert.AreEqual(1, player.Jumps);
+            Assert.AreEqual(pair.entry, level.HintPath()[0]);
+            level.StartLevel(board);
+            Assert.AreEqual(pair, level.ConfigureFeatures(TestPearl.World).Portal.Value);
+            Assert.IsTrue(level.HasActivePortal);
+            level.StartLevel(new LevelData());
+            Assert.IsFalse(level.HasActivePortal);
+            Assert.IsNull(level.Wind);
+            Assert.IsNull(level.Gate);
+        }
+
+        [TestCase("B1-0000-7T80-5K")]
+        [TestCase("B1-0002-5P19-EJ")]
+        [TestCase("B1-000D-RWJD-M4")]
+        [TestCase("B1-1GH1-Y9BD-3Z")]
+        [TestCase("B1-0006-1DMH-R0")]
+        public void ChallengeCanBeSteeredToTheExitWithLiveMechanisms(string code)
+        {
+            Assert.IsTrue(MazeChallenge.TryParse(code, out var challenge));
+            using var level = new LevelController();
+            var player = new TestPearl();
+            level.BindPlayer(player);
+            var grid = level.StartLevel(LevelData.FromChallenge(challenge));
+            var features = level.ConfigureFeatures(TestPearl.World);
+            Assert.AreSame(features, level.ConfigureFeatures(TestPearl.World));
+            player.Body.BindMazeGrid(grid);
+            var previous = player.CurrentCell;
+            for (int step = 0; step < grid.CellCount && !level.IsCompleted; step++)
+            {
+                var route = level.HintPath();
+                Assert.AreEqual(previous, route[0]);
+                var goal = new Vector2(route[1].X, route[1].Y);
+                for (int tick = 0; tick < 160 && !level.IsCompleted; tick++)
+                {
+                    level.Tick(.02f);
+                    var delta = goal - player.Body.Position;
+                    if (delta.magnitude < .05f) break;
+                    var input = Vector2.ClampMagnitude(delta * 4 - player.Body.Velocity * .75f, 1);
+                    player.Body.Step(input, .02f);
+                    var entered = player.CurrentCell;
+                    if (previous == entered) continue;
+                    Assert.IsTrue(grid.IsConnected(previous, entered));
+                    level.OnPlayerEnteredCell(entered);
+                    previous = player.CurrentCell;
+                    if (entered != previous) break; // The live portal changed the next target.
+                }
+            }
+            Assert.IsTrue(level.IsCompleted);
+            Assert.AreEqual(grid.EndCell.GetOrElse(default), player.CurrentCell);
+            Assert.AreEqual(features.Portal.HasValue ? 1 : 0, player.Jumps);
+            Assert.AreEqual(features.Ice.HasValue, player.Slid);
+            Assert.AreEqual(features.Sand.HasValue, player.Slowed);
+            if (features.Gate.HasValue) Assert.IsTrue(level.Gate.IsActive);
+        }
+
+        private sealed class TestPearl : IPlayerController
+        {
+            public readonly PlayerPhysicsBody Body = new PlayerPhysicsBody();
+            public int Jumps { get; private set; }
+            public bool Slid { get; private set; }
+            public bool Slowed { get; private set; }
+            public MazeCell CurrentCell => new MazeCell(Mathf.RoundToInt(Body.Position.x), Mathf.RoundToInt(Body.Position.y));
+            public float Speed => Body.Speed;
+            public static Vector3 World(MazeCell cell) => new Vector3(cell.X, 0, cell.Y);
+            public Vector3 WorldPosition => new Vector3(Body.Position.x, 0, Body.Position.y);
+            public void TeleportTo(Vector3 target, MazeCell cell)
+            {
+                Jumps++;
+                Body.ResetAt(new Vector2(target.x, target.z));
+            }
+            public void ApplyExternalForce(Vector2 force) => Body.AddImpulse(force);
+            public void SetSurfaceModifiers(float friction, float drag)
+            {
+                Slid |= drag < 1;
+                Slowed |= drag > 1;
+                Body.SetSurfaceModifiers(friction, drag);
+            }
+        }
+
+        [Test]
         public void DirectCellEntryUpdatesTheHintOrigin()
         {
             using var level = new LevelController();
