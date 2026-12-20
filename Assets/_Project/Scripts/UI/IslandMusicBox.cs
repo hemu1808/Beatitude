@@ -10,7 +10,7 @@ namespace Beatitude.UI
         private static readonly string[] Keys = { "·", "Do", "Re", "Mi", "Sol", "La" };
         private readonly ISaveService _save;
         private readonly SanctuaryChimes _sound;
-        private readonly Button _open;
+        private readonly Button _open, _theme;
         private readonly VisualElement _panel;
         private readonly ScrollView _scroll;
         private readonly Label _caption;
@@ -40,6 +40,12 @@ namespace Beatitude.UI
                 _steps[i] = button;
                 row.Add(button);
             }
+            _theme = root.Q<Button>("island-theme");
+            _theme.clicked += () =>
+            {
+                string theme = Data.UnlockedTheme(_world);
+                if (theme != null) Change(theme);
+            };
             root.Q<Button>("clear-music").clicked += () => Change(null);
             root.Q<Button>("undo-music").clicked += () => Change(_original);
         }
@@ -90,6 +96,10 @@ namespace Beatitude.UI
             string notes = Data.Melody(_world);
             _open.text = IsOpen ? "Close music box" : notes == null ? "Compose a melody" : "Edit island melody";
             if (!IsOpen) return;
+            string theme = Data.UnlockedTheme(_world);
+            _theme.SetEnabled(theme != null && theme != notes);
+            _theme.text = theme == null ? "Clear a maze here to unlock its theme"
+                : theme == notes ? "Island theme loaded" : "Use island theme";
             var settings = _save.CurrentData.Settings;
             _caption.text = settings.MusicVolume == 0 || settings.MasterVolume == 0
                 ? "Music is muted. Raise Sound and Music in Controls."

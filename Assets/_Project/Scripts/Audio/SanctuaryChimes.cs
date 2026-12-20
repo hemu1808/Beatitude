@@ -52,11 +52,13 @@ namespace Beatitude.Audio
             if (old != null)
             {
                 next.Biome = old.Biome;
+                next.RestoreArrangement(old);
                 next.Master = old.Master;
                 next.Music = old.Music;
                 next.Effects = old.Effects;
                 next.Presence = old.Presence;
                 next.Speed = old.Speed;
+                next.WallSlide = old.WallSlide;
                 next.Surface = old.Surface;
                 next.Pan = old.Pan;
                 next.Progress = old.Progress;
@@ -92,6 +94,7 @@ namespace Beatitude.Audio
                     break;
                 case AudioEvents.Param_Tension: _score.Tension = value; break;
                 case AudioEvents.Param_Speed: _score.Speed = value; break;
+                case AudioEvents.Param_WallSlide: _score.WallSlide = value; break;
                 case AudioEvents.Param_Surface: _score.Surface = (PearlSurface)(int)value; break;
                 case AudioEvents.Param_Pan: _score.Pan = value; break;
                 case AudioEvents.Param_Progress: _score.Progress = value; break;

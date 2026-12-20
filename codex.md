@@ -1,6 +1,25 @@
 # Beatitude — Living Engineering Dossier
 
-> 15 December 2026. [Internal playtest handoff](Documentation/PLAYTEST.md) supersedes the earlier readiness assessment. Unity import and mobile verification remain blocked.
+> 19 December 2026. [Internal playtest handoff](Documentation/PLAYTEST.md) supersedes the earlier readiness assessment. Unity import and mobile verification remain blocked.
+
+## Implementation ledger — 19 December 2026, island themes and shared tiles
+
+- **Music** — `SanctuaryScore` reveals five-note island themes as crystals are collected. The plate changes the sustained interval and the arch completes the phrase. `IslandMusicBox` offers each unlocked theme as an editable starting point. Existing biome flags unlock prior clears without changing a saved composition. The optional FMOD banks are unchanged.
+- **Presentation** — `MazeFeatures.HasFloorMarker` drives crystal offsets on the isometric board and in the diagram. Pickup cells, B1 seeds, routes and rankings are unchanged. No save migration or new data collection.
+- **Checks** — [Playtest evidence](Documentation/PLAYTEST.md#validation-evidence) includes all 358 managed tests, a 16,000-board sweep, platform-symbol builds and audio checks. Inspect the shared tiles on a phone and verify the composer in PlayMode when the Editor is licensed.
+
+## Implementation ledger — 19 December 2026, campaign and persistence
+
+- **Gameplay** — `MazeRace` records clock metadata. `PlayerVisuals` and the ghost display interpolate positions. `TiltPreview` displays live input in Controls. Sliding drives a separate built-in sound. `CampaignSelector` evaluates seven layouts after the guided opening. Retry and assistance history damp difficulty increases.
+- **Storage** — `LocalSaveService` queues detached snapshots and `LevelHistory` reuses unchanged pages. Journeys with more than 512 scores or times require the local v3 envelope and adjacent `save.history` folder. Existing v1/v2 journeys load. Cloud transfers retain v2 and the server size limit. No new analytics, deployment or competitive verification.
+- **Evidence** — See [playtest results](Documentation/PLAYTEST.md#validation-evidence) for 353 managed tests, platform symbol compilation, stress measurements and route comparisons. Editor and device validation are pending. Profile snapshot copying, campaign preparation and UI response on mobile.
+
+## Implementation ledger — 19 December 2026
+
+- **Goal and decisions.** `GameplaySessionRunner` now drives `LevelController`, wind, `PlayerController` and ghost recording on a single 50 Hz clock. The final cell counts before completion. `PlayerPhysicsBody` resolves sustained wall pressure and emits impacts on new contact. `Gameplay/Input`, `ProjectLifetimeScope` and `SanctuaryView` apply calibrated tilt, restore smoothing, limit diagonal input and capture board drags.
+- **Routes and performance.** `CrystalRoute` derives full-collection par from the existing reverse search. `LevelCompletedEvent` carries the efficiency target separately from the direct Compass target. `MazeDifficultyAnalyzer` computes all branch depths from one traversal seeded by the solution.
+- **Data and deployment.** No new data collection, service changes, save migration, B1 code change or deployment. Existing times, scores and ghosts remain intact. New full-collection scores and finish times can differ from older builds. Mixed-version races remain casual. Time targets are unchanged.
+- **Evidence and remaining work.** Updated managed fixtures, scene tests and playtest instructions. [Validation evidence](Documentation/PLAYTEST.md#validation-evidence) covers 332 managed tests, 16 Node tests, 16,000 routes and the allocation comparison. A licensed Editor and phones are still needed for scene and device checks.
 
 ## December playtest update
 

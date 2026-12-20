@@ -65,7 +65,15 @@ namespace Beatitude.Core.Difficulty
             float timeRatio = result.TimeRatio;
 
             // 1. Proportional time error signal
-            if (timeRatio < 1.0f)
+            if (result.Assisted || result.Retries >= 2)
+            {
+                // A fast finish after guidance or repeated restarts is not a new speed streak.
+                _masteryStreak = 0;
+                if (timeRatio > 2f) rawSignal -= .08f;
+                if (result.Assisted && _tracker.AssistedClears >= 2) rawSignal -= .025f;
+                if (result.Retries >= 2) rawSignal -= .04f;
+            }
+            else if (timeRatio < 1.0f)
             {
                 // Beat target time -> positive signal scaled by how fast they solved it
                 float speedMargin = MathExtensions.Clamp01(1.0f - timeRatio);
@@ -92,7 +100,7 @@ namespace Beatitude.Core.Difficulty
             }
 
             // 3. Collectible completion bonus
-            if (result.FoundAllCollectibles)
+            if (result.FoundAllCollectibles && !result.Assisted && result.Retries < 2)
             {
                 rawSignal += 0.05f;
             }
@@ -106,7 +114,7 @@ namespace Beatitude.Core.Difficulty
             if (_tracker.Count >= 2)
             {
                 float trendTimeRatio = _tracker.AverageTimeRatio;
-                if (trendTimeRatio < 0.85f && _tracker.FullCollectibleClearRate >= 0.5f)
+                if (_tracker.AssistedClears == 0 && trendTimeRatio < 0.85f && _tracker.FullCollectibleClearRate >= 0.5f)
                 {
                     rawSignal += 0.015f;
                 }
@@ -120,6 +128,7 @@ namespace Beatitude.Core.Difficulty
             float dampedDelta = rawSignal - (DerivativeDamping * (rawSignal - _previousDelta));
             dampedDelta = MathExtensions.Clamp(dampedDelta, -MaxStepDownPerLevel, MaxStepUpPerLevel);
 
+            if (result.Assisted || result.Retries >= 2) dampedDelta = Math.Min(0f, dampedDelta);
             _previousDelta = dampedDelta;
             _normalizedDifficulty = MathExtensions.Clamp(_normalizedDifficulty + dampedDelta, MinDifficulty, MaxDifficulty);
             _currentSettings = BuildSettingsFromScore(_normalizedDifficulty);

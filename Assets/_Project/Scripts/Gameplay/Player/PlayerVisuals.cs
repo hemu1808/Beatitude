@@ -17,11 +17,35 @@ namespace Beatitude.Gameplay.Player
         private Material _pearlMaterial;
         private Transform _marble;
 
-        public void Roll(Vector3 motion)
+        private Vector3 _from, _to;
+        private Quaternion _previousRoll = Quaternion.identity, _roll = Quaternion.identity;
+
+        public void RecordStep(Vector3 from, Vector3 to, bool roll)
         {
-            if (_marble == null || motion.sqrMagnitude < 0.0000001f) return;
-            var axis = Vector3.Cross(Vector3.up, motion);
-            _marble.Rotate(axis.normalized, motion.magnitude * Mathf.Rad2Deg / PlayerPhysicsBody.PearlRadius, Space.World);
+            _from = from;
+            _to = to;
+            _previousRoll = _roll;
+            Vector3 motion = to - from;
+            if (!roll || motion.sqrMagnitude < .0000001f) return;
+            float angle = motion.magnitude * Mathf.Rad2Deg / PlayerPhysicsBody.PearlRadius;
+            _roll = (Quaternion.AngleAxis(angle, Vector3.Cross(Vector3.up, motion).normalized) * _roll).normalized;
+        }
+
+        public Vector3 Present(float blend)
+        {
+            Vector3 position = Vector3.Lerp(_from, _to, blend);
+            if (_marble != null)
+                _marble.SetPositionAndRotation(position + Vector3.up * .28f,
+                    Quaternion.Slerp(_previousRoll, _roll, blend));
+            return position;
+        }
+
+        // Portal jumps, restarts and pauses must never blend across a discontinuity.
+        public void Snap(Vector3 position)
+        {
+            _from = _to = position;
+            _previousRoll = _roll;
+            Present(1f);
         }
 
         public void ShowMarble(BiomeColorPalette palette, int skin = 0)
@@ -44,6 +68,7 @@ namespace Beatitude.Gameplay.Player
                 _pearlMaterial.SetFloat("_Pearl", 1f);
                 pearl.GetComponent<MeshRenderer>().sharedMaterial = _pearlMaterial;
             }
+            Snap(transform.position);
             _pearlMaterial.SetColor("_Tint", skin switch
             {
                 1 => new Color(.15f, .95f, .63f),

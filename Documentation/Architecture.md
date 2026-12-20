@@ -1,59 +1,47 @@
-# Beatitude Architecture Document
+# Beatitude architecture
 
-## Project Overview
-Beatitude is a puzzle/maze game built with Unity. It emphasizes a clean, modular architecture separating pure logic from Unity-specific components.
+## Current runtime
 
-## Architecture Layers
+Use [ProjectVersion.txt](../ProjectSettings/ProjectVersion.txt) and [manifest.json](../Packages/manifest.json) to reproduce the development environment. This revision uses Unity 6000.6.10f1, URP 17.6.0, Input System 1.20.1, VContainer 1.19.0, MessagePipe 1.8.2 and UniTask 2.5.11. The active Sanctuary interface uses UI Toolkit. Its UXML and USS live in `Assets/_Project/Resources/Sanctuary`.
 
-```text
-  ┌─────────────────────────────────────────┐
-  │              UI Layer                   │
-  │  Screens, Components, ScreenNavigator   │
-  ├─────────────────────────────────────────┤
-  │           Gameplay Layer                │
-  │  Player, Input, Camera, Rendering       │
-  ├─────────────────────────────────────────┤
-  │         Infrastructure Layer            │
-  │  DI, Events, Bootstrapper, Extensions   │
-  ├─────────────────────────────────────────┤
-  │           Systems Layer                 │
-  │  Save, Analytics, Settings, Progression │
-  ├─────────────────────────────────────────┤
-  │            Audio Layer                  │
-  │  FMOD Service, Music Controller         │
-  ├─────────────────────────────────────────┤
-  │            Core Layer                   │
-  │  MazeGen, GameState, Scoring, Utils     │
-  │  *** PURE C# — NO UNITY ENGINE ***      │
-  └─────────────────────────────────────────┘
-```
+### Ownership
 
-## Dependency Rules
-- **Core Layer:** References nothing. It contains pure C# logic (e.g., maze generation algorithms, generic state machines, math utils). It has no dependency on `UnityEngine`.
-- **Systems Layer:** References Core. Contains higher-level managers like Save/Load and progression that might use basic Unity constructs (like `Application.persistentDataPath`).
-- **Infrastructure Layer:** References Core + Systems. Handles Dependency Injection (VContainer), messaging (MessagePipe), bootstrapping, and custom extensions.
-- **Gameplay Layer:** References Core + Infrastructure. Contains the actual Unity Monobehaviours, input handling, and rendering logic.
-- **UI Layer:** References everything (Core, Gameplay, Infrastructure, Systems). Handles user interfaces, screens, HUD, and navigation.
-- **Audio Layer:** References Core + Infrastructure. Manages game audio, FMOD integration, or Unity Audio integrations.
+| Area | Entry points and responsibilities |
+|---|---|
+| Core | Pure C# maze generation, routes, scoring, adaptive difficulty, race clock, ghost encoding and procedural sound. Keep Unity types out of this assembly. |
+| Infrastructure | `ProjectLifetimeScope` registers services, MessagePipe brokers and state transitions. Boot awaits load and campaign preparation before applying settings. The results transition awaits persistence. |
+| Systems | `LocalSaveService` owns local generations. `MigrationService` validates the journey model. `ProgressionService` tracks campaign records. `JourneyClient` handles optional server transfers. |
+| Gameplay | `JourneyPlan` selects the mode and board. `GameplaySessionRunner` connects the input, player, level, renderer, adaptive engine and race. `MazeRace` handles recording, replay and personal bests. |
+| UI | `SanctuaryView` binds the screen tree and routes actions. `TiltPreview` draws calibrated input using the same provider as gameplay. |
+| Audio | `MusicParameterController` consumes gameplay events. `SanctuaryChimes` plays the built-in procedural score and pearl effects. The optional live FMOD integration uses separate event mappings. |
 
-## Decision Log
-- **VContainer over Zenject:** VContainer is chosen for its performance, reliance on source generators rather than heavy reflection, and being more idiomatic for modern C# development in Unity.
-- **MessagePipe:** Chosen for being zero-allocation and strongly typed, providing an efficient publish/subscribe system for events and commands across the application.
-- **Result<T,E> Pattern:** Used to avoid exceptions for normal control flow in the Core layer, ensuring pure methods and deterministic outcomes.
-- **Custom LCG (Linear Congruential Generator):** Used for PRNG to guarantee consistent reproducibility of maze generation across all platforms, decoupled from `UnityEngine.Random`.
+Assembly definition files under `Assets/_Project` specify compile-time dependencies. See [the input pipeline](GyroPipeline.md) for sensor conventions and [the playtest guide](PLAYTEST.md) for current checks.
 
-## Technology Stack
+### Simulation and presentation
 
-| Component               | Technology / Package                               |
-|-------------------------|----------------------------------------------------|
-| Engine                  | Unity 2022.3.20f1 (LTS)                            |
-| Scripting Backend       | IL2CPP / .NET Standard 2.1                         |
-| Dependency Injection    | VContainer (v1.19.0)                               |
-| Event Messaging         | MessagePipe (v1.8.1)                               |
-| Asynchronous Operations | UniTask (v2.5.11)                                  |
-| UI System               | Unity UI (uGUI) & TextMeshPro                      |
-| Input                   | Unity Input System (v1.7.0)                        |
-| CI/CD                   | GitHub Actions (game-ci)                           |
+`GameplaySessionRunner.FixedTick` advances the level clock, mechanisms and player in order. Each tick is 20 ms. Crossing the arch records the final position once with the integer completion tick. New personal bests store the clock version and tick count alongside seconds. Legacy runs keep their original duration. The renderer interpolates the visible marble and ghost between ticks. Collision detection, scoring and recording use simulation state.
+
+The direct route sets Compass par. When all crystals are collected, efficiency uses the shortest legal collection route, including one-use portals and plate state. Holding a wall suppresses extra impact events. Tangential speed controls a separate continuous sound.
+
+### Music and shared tiles
+
+The procedural score tracks revealed notes and Garden plate state from the existing arrival, pickup, gate and completion cues. The audio callback plays the island answer on its own beat clock. A biome clear unlocks the theme through `Mastery.Biomes`. The player can copy it to the eight composer pads without a new save field. No audio callback changes gameplay state.
+
+`MazeFeatures.HasFloorMarker` tells both the isometric renderer and the map when to offset a crystal. The original cell remains authoritative for collisions, route planning, challenge codes and replay.
+
+### Campaign generation
+
+The first five boards are fixed. Later campaign boards use a deterministic ranking of seven seeds within the chapter size limit. Route length, forks, turns, branch depth, crystal detours and mechanisms contribute to rank. Hints and retries temper the difficulty adjustment on completion. The selected board code, retries and hint history travel with the current level at save time. Daily boards and challenges retain their own seeds.
+
+### Persistence and compatibility
+
+Each save freezes a detached copy before queueing work. The worker validates the existing generation, writes any new history pages, replaces the primary file and keeps up to three backups. It removes pages only after checking references in the remaining generations. Single-threaded WebGL runs the same operations synchronously.
+
+Local journeys with more than 512 scores or 512 times use a version 3 envelope. The most recent range stays inline. Older ranges use immutable pages in the adjacent `save.history` directory. Keep that directory with the primary and backups. The live model still holds all records. Local reads also support previous v1 and v2 saves. Cloud transfer uses the complete v2 journey and rejects oversized uploads. Online results remain player-reported.
+
+## Historical implementation notes
+
+The phase records below describe earlier designs and completion checks. Use the runtime description above for current entry points, dependencies, storage and timing.
 
 ## Phase 0 Completion Summary
 Phase 0 sets up the foundational framework for Beatitude. This includes configuring the Unity package manifest, establishing standard assembly definitions for layered architecture, laying out Git configuration, creating GitHub Actions pipelines for tests and builds across iOS and Android, and solidifying this architectural documentation.

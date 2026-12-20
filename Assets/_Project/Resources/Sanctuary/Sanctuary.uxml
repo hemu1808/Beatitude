@@ -130,6 +130,7 @@
                         <ui:Label text="EIGHT BEATS" class="eyebrow" />
                         <ui:Label name="music-message" class="small-note" />
                         <ui:VisualElement name="beats" />
+                        <ui:Button name="island-theme" text="Use island theme" class="code-button" />
                         <ui:VisualElement class="menu-actions">
                             <ui:Button name="undo-music" text="Undo edits" class="secondary" />
                             <ui:Button name="clear-music" text="Original score" class="secondary" />
@@ -188,6 +189,13 @@
                     <ui:Label name="input-guide" class="body" />
                     <ui:Button name="input-mode" class="secondary" />
                     <ui:Button name="calibrate" text="Calibrate tilt" class="secondary" />
+                    <ui:VisualElement name="tilt-preview" class="tilt-preview hidden" picking-mode="Ignore">
+                        <ui:VisualElement name="tilt-dial" class="tilt-dial" picking-mode="Ignore" />
+                        <ui:VisualElement class="tilt-readout" picking-mode="Ignore">
+                            <ui:Label text="Live tilt" class="eyebrow" picking-mode="Ignore" />
+                            <ui:Label name="tilt-direction" class="body" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
                     <ui:Slider name="sensitivity" label="Sensitivity" low-value="0.3" high-value="2" class="preference" />
                     <ui:Slider name="dead-zone" label="Tilt dead zone" low-value="0" high-value="0.3" class="preference" />
                     <ui:Slider name="volume" label="Sound" low-value="0" high-value="1" class="preference" />

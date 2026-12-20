@@ -71,19 +71,22 @@ namespace Beatitude.Core.Difficulty
         public int Retries { get; }
         public int CollectiblesFound { get; }
         public int TotalCollectibles { get; }
+        public bool Assisted { get; }
 
         public LevelResult(
             float completionTimeSeconds,
             float targetTimeSeconds,
             int retries,
             int collectiblesFound,
-            int totalCollectibles)
+            int totalCollectibles,
+            bool assisted = false)
         {
             CompletionTimeSeconds = Math.Max(0.1f, completionTimeSeconds);
             TargetTimeSeconds = Math.Max(1.0f, targetTimeSeconds);
             Retries = Math.Max(0, retries);
             CollectiblesFound = Math.Max(0, collectiblesFound);
             TotalCollectibles = Math.Max(0, totalCollectibles);
+            Assisted = assisted;
         }
 
         public bool FoundAllCollectibles => TotalCollectibles > 0 && CollectiblesFound >= TotalCollectibles;

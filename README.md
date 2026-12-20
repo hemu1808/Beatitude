@@ -18,15 +18,25 @@ Open **Challenges** to generate a board or paste a code. Try **B1-1GH1-Y9BD-3Z**
 
 In Obsidian Void the pearl reveals corridors up to four steps away. Explored paths stay dim and the arch remains visible. Choose **Controls → Show full Void maze** to see the whole board. Reduce motion also enables the full view.
 
+The race clock advances with the pearl at 50 steps per second. For a quick clear, aim for the direct par. Collect every crystal and the efficiency bonus uses the shortest legal route through all of them. Try **B1-0000-7T80-5K** for a 10-move direct route and a 24-move crystal route. Compass still requires an unassisted clear at direct par.
+
 Use **Race your time** after a clear to replay the same board with a white and violet ring following your fastest run. Use **Controls → Show best run** to hide it. **Reduce motion** also hides the ring. Playing by code or racing again leaves campaign progress, adaptive difficulty and daily streaks unchanged.
 
 Choose **Watch replay** on results to review the latest run. Drag the timeline to seek or switch between 0.5×, 1× and 2×. When two recordings are available, the teal pearl shows your last run and the plum ring shows the rival or previous best. In Challenges, **Watch best** plays the saved record even after a slower rematch. The most recent ten boards keep their best runs across launches. Comparisons use the current session.
+
+Open **Controls** with gyro or accelerometer selected. Calibrate at a comfortable angle, then tilt each way. The dot and direction label show the steering signal. Return to neutral and check that the label reads **Centered**.
+
+After the first five boards, the campaign chooses layouts based on route complexity and your recent play. Hints and repeated restarts keep a fast finish from immediately raising difficulty.
+
+**Backing up a long journey** — Copy the entire save directory, including `save.history` and the three backup slots when present. Once either scores or times exceed 512 records, older builds cannot read the new local format. See [data and compatibility](Documentation/PLAYTEST.md#data-and-compatibility).
 
 ## Journey and sound
 
 Open the chapter name to turn the island map. Choose a recorded board to replay, check six mastery goals, or cycle through unlocked pearls and trails.
 
 In play, **Hint** shows up to four steps for five seconds. The default route heads to the arch. Choose **Controls → Route via crystals** to visit every remaining crystal first. The dots update as you move, including after a plate or a portal. Changing the preference keeps the run eligible for ranking. Pressing **Hint** immediately marks the attempt as assisted, which keeps it out of ghost records and online standings.
+
+Each crystal adds notes to an island theme. The Garden pressure plate changes the harmony. Reaching the arch completes the phrase and unlocks **Use island theme** in that island's music box. Previous clears count too. Loading a theme is optional, and **Undo edits** restores your own tune while the box is open.
 
 Choose **Compose a melody** on any island and tap the eight pads to cycle through five pentatonic notes and rests. Your melody alternates with the island's original theme in play. **Undo edits** restores the pattern you opened, **Original score** clears it, and **Back** saves changes.
 

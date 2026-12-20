@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -7,13 +8,14 @@ using System.Threading.Tasks;
 using Beatitude.Core.Utilities;
 using Cysharp.Threading.Tasks;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace Beatitude.Systems.Save
 {
     /// <summary>
-    /// Enterprise local save service featuring:
-    /// - Thread-safe asynchronous I/O serialized via <see cref="SemaphoreSlim"/>
+    /// Local save service with ordered background transactions.
+    /// Each save captures a detached snapshot before the first await.
     /// - Atomic write-temp-then-move transaction protocol (<c>save.tmp.json</c> → <c>save.json</c>)
     /// - Rolling 3-backup retention (<c>save.backup1..3.json</c>) with automatic corrupt-file fallback recovery
     /// - Forward schema version migration via <see cref="MigrationService"/>
@@ -29,13 +31,17 @@ namespace Beatitude.Systems.Save
         // Deterministic key derivation salt for local save envelope authentication
         private static readonly byte[] KeySalt = Encoding.UTF8.GetBytes("Beatitude.Monument.SaveSalt.v2");
 
-        private readonly SemaphoreSlim _ioLock = new SemaphoreSlim(1, 1);
+        private readonly object _queue = new object();
+#if !UNITY_WEBGL || UNITY_EDITOR
+        private Task _tail = Task.CompletedTask;
+#endif
         private readonly MigrationService _migrationService;
         private readonly string _saveDirectory;
+        private readonly LevelHistory _history;
         private readonly byte[] _aesKey;
         private readonly byte[] _hmacKey;
 
-        private SaveData _currentData = new SaveData();
+        private volatile SaveData _currentData = new SaveData();
         private bool _enableEncryption;
         private bool _disposed;
 
@@ -74,14 +80,33 @@ namespace Beatitude.Systems.Save
             using var kdf = new Rfc2898DeriveBytes(passphrase ?? "Beatitude", KeySalt, 1000, HashAlgorithmName.SHA256);
             _aesKey = kdf.GetBytes(32);  // 256-bit AES key
             _hmacKey = kdf.GetBytes(32); // 256-bit HMAC key
+            _history = new LevelHistory(_saveDirectory, EncryptPayload, DecryptPayload);
+        }
+
+        // Chaining work under a short lock fixes the order before scheduling. No disk access,
+        // serialization or validation runs on the player thread on threaded platforms.
+        private Task<T> Enqueue<T>(Func<T> operation)
+        {
+            lock (_queue)
+            {
+                if (_disposed) throw new ObjectDisposedException(nameof(LocalSaveService));
+#if UNITY_WEBGL && !UNITY_EDITOR
+                // The single-threaded web player has no worker pool.
+                try { return Task.FromResult(operation()); }
+                catch (Exception error) { return Task.FromException<T>(error); }
+#else
+                var next = _tail.ContinueWith(_ => operation(), CancellationToken.None,
+                    TaskContinuationOptions.None, TaskScheduler.Default);
+                _tail = next;
+                return next;
+#endif
+            }
         }
 
         /// <inheritdoc />
-        public Task<bool> HasSaveDataAsync()
-        {
-            return Task.FromResult(File.Exists(SaveFilePath) || File.Exists(GetBackupPath(1)) ||
-                File.Exists(GetBackupPath(2)) || File.Exists(GetBackupPath(3)));
-        }
+        public Task<bool> HasSaveDataAsync() => Enqueue(() =>
+            File.Exists(SaveFilePath) || File.Exists(GetBackupPath(1)) ||
+            File.Exists(GetBackupPath(2)) || File.Exists(GetBackupPath(3)));
 
         /// <inheritdoc />
         public async Task LoadAsync()
@@ -106,32 +131,36 @@ namespace Beatitude.Systems.Save
         /// <inheritdoc />
         public async UniTask<Result<SaveData, SaveError>> LoadResultAsync()
         {
-            await _ioLock.WaitAsync();
-            try
+            return await Enqueue(() =>
             {
                 var result = FindReadableSave(out _);
                 if (result.IsSuccess) _currentData = result.Value;
                 else if (result.Error == SaveError.FileNotFound) _currentData = new SaveData();
                 return result;
-            }
-            finally
-            {
-                _ioLock.Release();
-            }
+            });
         }
 
         /// <inheritdoc />
         public async UniTask<Result<SaveError>> SaveResultAsync(SaveData data)
         {
-            if (data == null || !data.HasRequiredSections())
+            if (data == null) return Result<SaveError>.Fail(SaveError.InvalidData);
+            var snapshot = data.Snapshot();
+            bool encrypt = _enableEncryption;
+            return await Enqueue(() =>
             {
-                return Result<SaveError>.Fail(SaveError.InvalidData);
-            }
+                var result = WriteSnapshot(snapshot, encrypt);
+                // Publish in queue order. Never replace live edits with the older frozen copy.
+                if (result.IsSuccess) _currentData = data;
+                return result;
+            });
+        }
 
-            await _ioLock.WaitAsync();
+        private Result<SaveError> WriteSnapshot(SaveData data, bool encrypt)
+        {
             try
             {
                 if (data.Version > SaveDataVersion.Current) return Result<SaveError>.Fail(SaveError.NewerVersion);
+                if (!data.HasRequiredSections()) return Result<SaveError>.Fail(SaveError.InvalidData);
                 // Check the on-disk generation even when a caller writes before the first load.
                 var existing = FindReadableSave(out bool primaryReadable);
                 if (existing.IsFailure && existing.Error != SaveError.FileNotFound)
@@ -144,8 +173,8 @@ namespace Beatitude.Systems.Save
 
                 data.Version = SaveDataVersion.Current;
 
-                string json = JsonConvert.SerializeObject(data, Formatting.Indented);
-                string payloadToWrite = _enableEncryption ? EncryptPayload(json) : json;
+                string json = _history.Serialize(data, encrypt);
+                string payloadToWrite = encrypt ? EncryptPayload(json) : json;
 
                 string tempPath = Path.Combine(_saveDirectory, TempFileName);
 
@@ -161,44 +190,53 @@ namespace Beatitude.Systems.Save
                 {
                     File.Move(tempPath, SaveFilePath);
                 }
-                _currentData = data;
+                PruneUnreferencedHistory();
                 return Result<SaveError>.Ok();
             }
             catch (Exception)
             {
                 return Result<SaveError>.Fail(SaveError.IoError);
             }
-            finally
-            {
-                _ioLock.Release();
-            }
         }
 
         /// <inheritdoc />
-        public async Task DeleteSaveAsync()
+        public Task DeleteSaveAsync() => Enqueue(() =>
         {
-            await _ioLock.WaitAsync();
+            File.Delete(SaveFilePath);
+            for (int i = 1; i <= MaxBackupCount; i++) File.Delete(GetBackupPath(i));
+            File.Delete(Path.Combine(_saveDirectory, TempFileName));
+            _history.ForgetPages();
+            _history.Prune(new HashSet<string>());
+            _currentData = new SaveData();
+            return true;
+        });
+
+        private void PruneUnreferencedHistory()
+        {
+            if (!Directory.Exists(Path.Combine(_saveDirectory, "save.history"))) return;
             try
             {
-                if (File.Exists(SaveFilePath))
+                var retained = new HashSet<string>();
+                for (int slot = 0; slot <= MaxBackupCount; slot++)
                 {
-                    File.Delete(SaveFilePath);
-                }
-
-                for (int i = 1; i <= MaxBackupCount; i++)
-                {
-                    string backupPath = GetBackupPath(i);
-                    if (File.Exists(backupPath))
+                    string path = slot == 0 ? SaveFilePath : GetBackupPath(slot);
+                    if (!File.Exists(path)) continue;
+                    string payload = File.ReadAllText(path, Encoding.UTF8);
+                    string json = payload.StartsWith(EncryptedEnvelopePrefix, StringComparison.Ordinal)
+                        ? DecryptPayload(payload) : payload;
+                    var root = JObject.Parse(json, new JsonLoadSettings
+                        { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
+                    if (LevelHistory.IsManifest(root) && root["history"] is JObject pages)
                     {
-                        File.Delete(backupPath);
+                        foreach (var page in pages.Properties()) retained.Add((string)page.Value);
                     }
+                    else if (!_migrationService.MigrateAndDeserialize(json).IsSuccess) return;
                 }
-
-                _currentData = new SaveData();
+                _history.Prune(retained);
             }
-            finally
+            catch (Exception)
             {
-                _ioLock.Release();
+                // The primary already committed. Retain extra pages if any backup cannot be inspected.
             }
         }
 
@@ -224,6 +262,7 @@ namespace Beatitude.Systems.Save
 
         private Result<SaveData, SaveError> TryLoadAndMigrateFromFile(string path)
         {
+            _history.ForgetPages();
             try
             {
                 string rawContent = File.ReadAllText(path, Encoding.UTF8);
@@ -241,7 +280,19 @@ namespace Beatitude.Systems.Save
                     return Result<SaveData, SaveError>.Fail(SaveError.DeserializationFailed);
                 }
 
-                return _migrationService.MigrateAndDeserialize(json);
+                var result = _migrationService.MigrateAndDeserialize(json);
+                if (result.IsSuccess || result.Error != SaveError.NewerVersion) return result;
+
+                // Recognize only our local history envelope. All other future files remain protected.
+                var root = JObject.Parse(json, new JsonLoadSettings
+                    { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
+                if (!LevelHistory.IsManifest(root)) return result;
+                if (!(root["journey"] is JObject journey)) throw new InvalidDataException();
+                var restored = _migrationService.MigrateAndDeserialize(journey.ToString(Formatting.None));
+                if (restored.IsFailure) return restored;
+                _history.Restore(root, restored.Value,
+                    rawContent.StartsWith(EncryptedEnvelopePrefix, StringComparison.Ordinal));
+                return restored;
             }
             catch (FileNotFoundException)
             {
@@ -380,9 +431,8 @@ namespace Beatitude.Systems.Save
         /// <inheritdoc />
         public void Dispose()
         {
-            if (_disposed) return;
-            _disposed = true;
-            _ioLock.Dispose();
+            // Already accepted transactions own their snapshots and finish without blocking shutdown.
+            lock (_queue) _disposed = true;
         }
     }
 }

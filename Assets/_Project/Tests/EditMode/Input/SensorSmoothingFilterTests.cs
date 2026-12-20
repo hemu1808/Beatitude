@@ -10,6 +10,52 @@ namespace Beatitude.Tests.EditMode.Input
     [TestFixture]
     public sealed class SensorSmoothingFilterTests
     {
+        // sin(10°), cos(10°) encode a 20° rotation without depending on a physical sensor.
+        private const float Sin = .17364818f, Cos = .98480775f;
+
+        [TestCase(1, 0, 0, 0, 1)]
+        [TestCase(-1, 0, 0, 0, -1)]
+        [TestCase(0, 1, 0, 1, 0)]
+        [TestCase(0, -1, 0, -1, 0)]
+        [TestCase(0, 0, 1, 0, 0)]
+        [TestCase(0, 0, -1, 0, 0)]
+        public void CalibratedTilt_UsesTheTwoScreenAxes(int x, int y, int z, int right, int up)
+        {
+            var calibrator = new GyroCalibrator();
+            var neutral = new Quaternion(Sin, 0, 0, Cos);
+            calibrator.CalibrateImmediate(neutral);
+            var settings = new SensorSettings { MaxTiltAngleDegrees = 40, DeadZone = 0, ResponseCurveExponent = 1 };
+            using var gyro = new GyroscopeInputProvider(calibrator, new SensorSmoothingFilter(), settings);
+            var tilt = gyro.ProcessAttitudeSample(neutral * new Quaternion(x * Sin, y * Sin, z * Sin, Cos));
+            Assert.AreEqual(right * .5f, tilt.x, .0001f);
+            Assert.AreEqual(up * .5f, tilt.y, .0001f);
+        }
+
+        [Test]
+        public void RecenterAndInvalidSamples_ClearPreviousSteering()
+        {
+            var calibrator = new GyroCalibrator(2);
+            var settings = new SensorSettings { Sensitivity = 2f };
+            using var gyro = new GyroscopeInputProvider(calibrator, new SensorSmoothingFilter(.1f), settings);
+            var angled = new Quaternion(Sin, 0, 0, Cos) * new Quaternion(0, Sin, 0, Cos);
+            var diagonal = gyro.ProcessAttitudeSample(angled);
+            Assert.AreEqual(1f, diagonal.magnitude, .0001f);
+            Assert.Greater(diagonal.x, 0);
+            Assert.Greater(diagonal.y, 0);
+
+            calibrator.StartCalibration();
+            calibrator.AddCalibrationSample(angled);
+            calibrator.AddCalibrationSample(angled);
+            calibrator.FinishCalibration();
+            Assert.AreEqual(Vector2.zero, gyro.ProcessAttitudeSample(angled));
+            Assert.Greater(gyro.ProcessAttitudeSample(Quaternion.identity).magnitude, 0);
+            Assert.AreEqual(Vector2.zero, gyro.ProcessAttitudeSample(default));
+            Assert.AreEqual(Vector2.zero, gyro.ProcessAttitudeSample(angled));
+            Assert.AreEqual(Vector2.zero, gyro.ProcessAttitudeSample(new Quaternion(float.NaN, 0, 0, 1)));
+            calibrator.Reset();
+            Assert.AreEqual(Vector2.zero, gyro.ProcessAttitudeSample(Quaternion.identity));
+        }
+
         [Test]
         public void Filter_FirstCall_ReturnsRawInput()
         {

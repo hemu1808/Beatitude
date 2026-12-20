@@ -24,6 +24,13 @@ namespace Beatitude.Gameplay.Input
         private readonly List<Quaternion> _samples = new List<Quaternion>();
         private readonly int _requiredSamples;
         private bool _isCollecting;
+        internal int Revision { get; private set; }
+
+        internal static bool IsUsable(Quaternion attitude)
+        {
+            float lengthSquared = Quaternion.Dot(attitude, attitude);
+            return lengthSquared > 0.5f && lengthSquared < 1.5f;
+        }
 
         /// <summary>Whether calibration has been completed.</summary>
         public bool IsCalibrated { get; private set; }
@@ -68,15 +75,13 @@ namespace Beatitude.Gameplay.Input
             if (!_isCollecting) return false;
 
             // A newly enabled sensor can report a zero quaternion before its first reading.
-            float lengthSquared = Quaternion.Dot(attitude, attitude);
-            if (!(lengthSquared > 0.5f && lengthSquared < 1.5f)) return false;
+            if (!IsUsable(attitude)) return false;
             _samples.Add(attitude);
             return _samples.Count >= _requiredSamples;
         }
 
         /// <summary>
-        /// Completes calibration by averaging all collected samples.
-        /// Uses the last sample as reference (most stable reading when user taps).
+        /// Completes calibration by averaging up to ten recent samples.
         /// After this call, IsCalibrated is true and ApplyCalibration works.
         /// </summary>
         public void FinishCalibration()
@@ -102,12 +107,7 @@ namespace Beatitude.Gameplay.Input
                 sum += qv;
             }
             sum /= averageCount;
-            _referenceAttitude = new Quaternion(sum.x, sum.y, sum.z, sum.w).normalized;
-            _inverseReference = Quaternion.Inverse(_referenceAttitude);
-
-            IsCalibrated = true;
-            _isCollecting = false;
-            _samples.Clear();
+            CalibrateImmediate(new Quaternion(sum.x, sum.y, sum.z, sum.w).normalized);
         }
 
         /// <summary>
@@ -127,8 +127,12 @@ namespace Beatitude.Gameplay.Input
         /// </summary>
         public void CalibrateImmediate(Quaternion attitude)
         {
-            _referenceAttitude = attitude;
-            _inverseReference = Quaternion.Inverse(attitude);
+            if (!IsUsable(attitude)) return;
+            var q = attitude.normalized;
+            _referenceAttitude = q;
+            // The inverse of a unit quaternion is its conjugate.
+            _inverseReference = new Quaternion(-q.x, -q.y, -q.z, q.w);
+            Revision++;
             IsCalibrated = true;
             _isCollecting = false;
             _samples.Clear();
@@ -139,6 +143,7 @@ namespace Beatitude.Gameplay.Input
         {
             _referenceAttitude = Quaternion.identity;
             _inverseReference = Quaternion.identity;
+            Revision++;
             IsCalibrated = false;
             _isCollecting = false;
             _samples.Clear();

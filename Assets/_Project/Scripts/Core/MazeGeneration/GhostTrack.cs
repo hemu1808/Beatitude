@@ -2,6 +2,23 @@ using System;
 
 namespace Beatitude.Core.MazeGeneration
 {
+    /// <summary>Timing contract for new personal bests. Older ghosts keep their recorded duration.</summary>
+    public static class RaceClock
+    {
+        public const int Version = 1;
+        public const int StepsPerSecond = 50;
+        public const float StepSeconds = 1f / StepsPerSecond;
+
+        public static float Seconds(int ticks) => ticks / (float)StepsPerSecond;
+
+        // Render one step behind the simulation. Never extrapolate during a stall.
+        public static float Blend(double now, double lastStep) =>
+            (float)Math.Max(0d, Math.Min(1d, (now - lastStep) * StepsPerSecond));
+
+        public static float PresentationSeconds(int ticks, float blend) =>
+            Math.Max(0f, (ticks - 1 + blend) / StepsPerSecond);
+    }
+
     /// <summary>Position samples in board coordinates. Playback never drives the simulation.</summary>
     public sealed class GhostTrack
     {

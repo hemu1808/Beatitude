@@ -30,6 +30,7 @@ namespace Beatitude.Tests.PlayMode
         private string _directory;
         private Keyboard _keyboard;
         private AttitudeSensor _attitude;
+        private Touchscreen _touchscreen;
 
         [SetUp]
         public void CreateSaveDirectory()
@@ -59,10 +60,13 @@ namespace Beatitude.Tests.PlayMode
             Assert.That(board.GeneratedFloorMesh.vertexCount, Is.GreaterThan(0));
             var player = Object.FindAnyObjectByType<PlayerController>();
             var level = Object.FindAnyObjectByType<GameplayLifetimeScope>().Container.Resolve<LevelController>();
+            Assert.AreEqual(LevelController.StepSeconds, Time.fixedDeltaTime, .000001f);
+            int initialTicks = level.ElapsedTicks;
             var start = player.WorldPosition;
             InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.D));
             for (int i = 0; i < 6; ++i) yield return new WaitForFixedUpdate();
             Assert.That(Vector3.Distance(player.WorldPosition, start), Is.GreaterThan(0.001f));
+            Assert.AreEqual(initialTicks + 6, level.ElapsedTicks);
 
             Submit(screens, "pause");
             var pausedPosition = player.WorldPosition;
@@ -86,8 +90,10 @@ namespace Beatitude.Tests.PlayMode
             InputSystem.QueueStateEvent(_keyboard, heading);
             for (int i = 0; i < 70 && !level.IsCompleted; i++) yield return new WaitForFixedUpdate();
             InputSystem.QueueStateEvent(_keyboard, new KeyboardState());
-            yield return null;
+            yield return WaitForPage(screens, "result");
             Assert.That(machine.IsInState<LevelCompleteState>());
+            Assert.AreEqual(level.ElapsedTicks / 50f, root.Resolve<JourneyPlan>().Race.Finished.Seconds);
+            Assert.AreEqual(level.ElapsedTicks, root.Resolve<JourneyPlan>().Race.Finished.CompletionTicks);
             Assert.That(screens.Q("result").ClassListContains("hidden"), Is.False);
             Submit(screens, "continue");
             yield return null;
@@ -103,7 +109,7 @@ namespace Beatitude.Tests.PlayMode
         public IEnumerator Controls_ApplyDuringPlayFitAShortPanelAndPersistAcrossLaunch()
         {
             _keyboard = InputSystem.AddDevice<Keyboard>();
-            File.WriteAllText(Path.Combine(_directory, "save.json"), "{\"version\":2,\"progression\":{\"currentLevel\":0},\"settings\":{\"inputMode\":\"Keyboard\"}}");
+            File.WriteAllText(Path.Combine(_directory, "save.json"), "{\"version\":2,\"progression\":{\"currentLevel\":0},\"settings\":{\"inputMode\":\"Keyboard\",\"gyroSmoothing\":0.7}}");
             yield return LoadMain();
             var root = Object.FindAnyObjectByType<ProjectLifetimeScope>().Container;
             var screens = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
@@ -111,6 +117,7 @@ namespace Beatitude.Tests.PlayMode
             Submit(screens, "pause");
             Submit(screens, "pause-controls");
 
+            Assert.AreEqual(.7f, root.Resolve<SensorSmoothingFilter>().Alpha, .0001f);
             var controls = screens.Q("controls");
             controls.style.height = 300;
             yield return null;
@@ -131,11 +138,53 @@ namespace Beatitude.Tests.PlayMode
             camera.AddTrauma(0.8f);
             Assert.AreEqual(0f, camera.ShakeModel.Trauma);
             Submit(screens, "back");
+            yield return WaitForPage(screens, "pause-page");
             Assert.That(root.Resolve<IGameStateMachine>().IsInState<PausedState>());
             yield return LoadMain();
             var reloaded = Object.FindAnyObjectByType<ProjectLifetimeScope>().Container;
             Assert.That(reloaded.Resolve<ISettingsService>().ReducedMotion);
             Assert.AreEqual(1.7f, reloaded.Resolve<SensorSettings>().Sensitivity, 0.001f);
+        }
+
+        [UnityTest]
+        public IEnumerator TouchSteering_StartsOnlyOnTheBoardAndCancelsOnPause()
+        {
+            _touchscreen = InputSystem.AddDevice<Touchscreen>();
+            File.WriteAllText(Path.Combine(_directory, "save.json"),
+                "{'version':2,'settings':{'inputMode':'Touch Joystick'}}");
+            yield return LoadMain();
+            var screens = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+            var root = Object.FindAnyObjectByType<ProjectLifetimeScope>().Container;
+            var touch = (TouchJoystickInputProvider)root.Resolve<InputRouter>().ActiveProvider;
+            Submit(screens, "play");
+            yield return null;
+            yield return null;
+
+            IEnumerator SendTouch(int id, UnityEngine.InputSystem.TouchPhase phase, Vector2 position)
+            {
+                InputSystem.QueueStateEvent(_touchscreen, new TouchState
+                    { touchId = id, phase = phase, position = position });
+                yield return null;
+                yield return null;
+            }
+
+            var size = screens.panel.visualTree.contentRect.size;
+            var hint = screens.Q<Button>("path").worldBound.center;
+            var button = new Vector2(hint.x / size.x * Screen.width, (1f - hint.y / size.y) * Screen.height);
+            var center = new Vector2(Screen.width, Screen.height) * .5f;
+            yield return SendTouch(1, UnityEngine.InputSystem.TouchPhase.Began, button);
+            yield return SendTouch(1, UnityEngine.InputSystem.TouchPhase.Moved, center);
+            Assert.IsFalse(touch.IsDragging);
+            yield return SendTouch(1, UnityEngine.InputSystem.TouchPhase.Ended, center);
+            yield return SendTouch(2, UnityEngine.InputSystem.TouchPhase.Began, center);
+            yield return SendTouch(2, UnityEngine.InputSystem.TouchPhase.Moved, center + Vector2.up * 30);
+            Assert.IsTrue(touch.IsDragging);
+            Assert.Greater(touch.GetTiltVector().y, 0f);
+            Submit(screens, "pause");
+            yield return null;
+            Assert.IsFalse(touch.IsDragging);
+            Assert.AreEqual(Vector2.zero, touch.GetTiltVector());
+            yield return SendTouch(2, UnityEngine.InputSystem.TouchPhase.Ended, center);
         }
 
         [UnityTest]
@@ -152,6 +201,7 @@ namespace Beatitude.Tests.PlayMode
             Assert.That(screens.Q<Button>("back").enabledSelf, Is.False);
             Submit(screens, "calibrate");
             Submit(screens, "cancel-journey");
+            yield return WaitForPage(screens, "menu");
             Assert.That(machine.IsInState<MainMenuState>());
             Assert.That(screens.Q("controls").ClassListContains("hidden"));
             Submit(screens, "menu-controls");
@@ -162,6 +212,7 @@ namespace Beatitude.Tests.PlayMode
             for (int i = 0; i < choices && !(router.ActiveProvider is GyroscopeInputProvider); i++) Submit(screens, "input-mode");
             Assert.That(_attitude.enabled);
             Submit(screens, "back");
+            yield return WaitForPage(screens, "menu");
             Submit(screens, "play");
             Submit(screens, "calibrate");
             var play = screens.Q<Button>("back");
@@ -170,7 +221,16 @@ namespace Beatitude.Tests.PlayMode
                 InputSystem.QueueDeltaStateEvent(_attitude.attitude, Quaternion.Euler(5f + 0.01f * i, 0f, 0f));
                 yield return null;
             }
+            Assert.IsFalse(screens.Q("tilt-preview").ClassListContains("hidden"));
+            Assert.AreEqual("Centered", screens.Q<Label>("tilt-direction").text);
+            for (int i = 0; i < 6; i++)
+            {
+                InputSystem.QueueDeltaStateEvent(_attitude.attitude, Quaternion.Euler(5f, 24f, 0f));
+                yield return null;
+            }
+            Assert.AreNotEqual("Centered", screens.Q<Label>("tilt-direction").text);
             Submit(screens, "back");
+            yield return WaitForPage(screens, "hud");
             Assert.That(machine.IsInState<GameplayState>());
         }
 
@@ -187,9 +247,14 @@ namespace Beatitude.Tests.PlayMode
             Assert.That(screens.Q("load-error").ClassListContains("hidden"), Is.False);
             StringAssert.Contains("newer version", screens.Q<Label>("load-message").text);
             Submit(screens, "retry-load");
+            var retry = screens.Q<Button>("retry-load");
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (!retry.enabledSelf && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.IsTrue(retry.enabledSelf);
             Assert.AreEqual(future, File.ReadAllText(path));
             File.WriteAllText(path, "{\"version\":2,\"progression\":{\"currentLevel\":6}}");
             Submit(screens, "retry-load");
+            yield return WaitForPage(screens, "menu");
             Assert.That(root.Resolve<IGameStateMachine>().IsInState<MainMenuState>());
             Assert.AreEqual(6, root.Resolve<IProgressionService>().CurrentLevel);
         }
@@ -204,7 +269,9 @@ namespace Beatitude.Tests.PlayMode
             var screens = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
             Submit(screens, "play");
             yield return null;
-            var level = Object.FindAnyObjectByType<GameplayLifetimeScope>().Container.Resolve<LevelController>();
+            var scope = Object.FindAnyObjectByType<GameplayLifetimeScope>().Container;
+            var level = scope.Resolve<LevelController>();
+            var simulation = scope.Resolve<IFixedTickable>();
             var route = new Beatitude.Core.MazeGeneration.MazeSolver().Solve(level.CurrentGrid).GetOrElse(null);
             var player = Object.FindAnyObjectByType<PlayerController>();
             for (int i = 1; i < route.Count && !level.IsCompleted; i++)
@@ -215,11 +282,11 @@ namespace Beatitude.Tests.PlayMode
                     Vector2 remaining = goal - player.PhysicsBody.Position;
                     if (remaining.magnitude < 0.025f) break;
                     player.ApplyExternalForce(Vector2.ClampMagnitude(remaining * 3f - player.PhysicsBody.Velocity, 0.3f));
-                    player.StepPhysics(0.02f);
+                    simulation.FixedTick();
                 }
                 Assert.AreEqual(route[i], player.CurrentCell);
             }
-            yield return null;
+            yield return WaitForPage(screens, "result");
             Assert.AreEqual(10, player.MovesCount);
             Assert.IsTrue(level.IsCompleted);
             StringAssert.Contains("Par 10", screens.Q<Label>("result-stats").text);
@@ -279,7 +346,7 @@ namespace Beatitude.Tests.PlayMode
             // Leave a measurable trace even on a fast headless player.
             yield return new WaitForSeconds(0.4f);
             level.OnPlayerEnteredCell(level.CurrentGrid.EndCell.GetOrElse(default));
-            yield return null;
+            yield return WaitForPage(screens, "result");
             Assert.IsTrue(root.Resolve<IGameStateMachine>().IsInState<LevelCompleteState>());
             Assert.AreEqual(8, root.Resolve<IProgressionService>().CurrentLevel);
             Submit(screens, "review-result");
@@ -339,7 +406,7 @@ namespace Beatitude.Tests.PlayMode
             crystalRoute.value = true;
             Assert.IsTrue(root.Resolve<JourneyPlan>().HintViaCrystals);
             Submit(screens, "back");
-            yield return null;
+            yield return WaitForPage(screens, "menu");
             Assert.AreEqual(.45f, root.Resolve<ISettingsService>().MusicVolume, .001f);
             Assert.AreEqual(.28f, root.Resolve<ISettingsService>().SfxVolume, .001f);
             Submit(screens, "chapter");
@@ -348,15 +415,24 @@ namespace Beatitude.Tests.PlayMode
             Assert.AreEqual(6, screens.Q("medals").childCount);
 #if !FMOD_LIVE
             Submit(screens, "open-music");
+            Assert.IsFalse(screens.Q<Button>("island-theme").enabledSelf);
             Submit(screens, "beat-0");
             Submit(screens, "beat-3");
-            Assert.AreEqual("10010000", root.Resolve<JourneyPlan>().Mastery.Melody(1));
+            var mastery = root.Resolve<JourneyPlan>().Mastery;
+            Assert.AreEqual("10010000", mastery.Melody(1));
+            mastery.Award(new Beatitude.Core.MazeGeneration.MazeChallenge(33, 1, 7, 3), -1, false, false, false, false);
+            Submit(screens, "open-music");
+            Submit(screens, "open-music");
+            Submit(screens, "island-theme");
+            Assert.AreEqual(mastery.UnlockedTheme(1), mastery.Melody(1));
             Submit(screens, "undo-music");
+            Assert.AreEqual("10010000", mastery.Melody(1));
+            Submit(screens, "clear-music");
             Assert.IsNull(root.Resolve<JourneyPlan>().Mastery.Melody(1));
             Submit(screens, "beat-1");
 #endif
             Submit(screens, "close-map");
-            yield return null;
+            yield return WaitForPage(screens, "menu");
             Submit(screens, "challenges");
             Submit(screens, "open-online");
             Assert.IsFalse(screens.Q<Button>("post-week").enabledSelf);
@@ -373,7 +449,7 @@ namespace Beatitude.Tests.PlayMode
             Assert.IsTrue(race.Assisted);
             var level = Object.FindAnyObjectByType<GameplayLifetimeScope>().Container.Resolve<LevelController>();
             level.OnPlayerEnteredCell(level.CurrentGrid.EndCell.GetOrElse(default));
-            yield return null;
+            yield return WaitForPage(screens, "result");
             Assert.IsNull(race.Finished);
             Assert.AreEqual(0, root.Resolve<IProgressionService>().CurrentLevel);
             StringAssert.Contains("Unranked", screens.Q<Label>("personal-best").text);
@@ -387,7 +463,21 @@ namespace Beatitude.Tests.PlayMode
                 yield return SceneManager.LoadSceneAsync("Main");
             }
             yield return null;
-            yield return null;
+            var machine = Object.FindAnyObjectByType<ProjectLifetimeScope>().Container.Resolve<IGameStateMachine>();
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (!machine.IsInState<MainMenuState>() &&
+                !(machine.CurrentState is BootState boot && boot.LoadError != null) &&
+                Time.realtimeSinceStartup < deadline) yield return null;
+            var screens = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+            yield return WaitForPage(screens, machine.IsInState<MainMenuState>() ? "menu" : "load-error");
+        }
+
+        private static IEnumerator WaitForPage(VisualElement screens, string name)
+        {
+            var page = screens.Q(name);
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (page.ClassListContains("hidden") && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.IsFalse(page.ClassListContains("hidden"), name);
         }
 
         private static void Submit(VisualElement screens, string name)
@@ -404,6 +494,7 @@ namespace Beatitude.Tests.PlayMode
         {
             if (_keyboard != null && _keyboard.added) InputSystem.RemoveDevice(_keyboard);
             if (_attitude != null && _attitude.added) InputSystem.RemoveDevice(_attitude);
+            if (_touchscreen != null && _touchscreen.added) InputSystem.RemoveDevice(_touchscreen);
             var main = SceneManager.GetSceneByName("Main");
             if (main.isLoaded)
             {

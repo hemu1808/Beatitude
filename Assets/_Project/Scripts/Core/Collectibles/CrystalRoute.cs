@@ -17,6 +17,9 @@ namespace Beatitude.Core.Collectibles
         private readonly int[] _pickup;
         private readonly MazeCell? _trigger;
 
+        /// <summary>Moves from the original start through all pickups to the exit, or -1 if unreachable.</summary>
+        public int FullCollectionMoves { get; }
+
         public CrystalRoute(MazeGrid grid, IReadOnlyList<ICollectible> items,
             (MazeCell plate, MazeCell wall)? gate = null,
             (MazeCell entry, MazeCell landing)? portal = null)
@@ -38,7 +41,9 @@ namespace Beatitude.Core.Collectibles
             for (int i = 0; i < items.Count; i++) _pickup[Id(items[i].Cell)] = 1 << i;
             _next = new int[checked(_nodes * (1 << items.Count))];
             Array.Fill(_next, -1);
-            Solve(IncomingSteps(grid, gate, portal), Id(grid.EndCell.GetOrElse(default)));
+            int start = grid.StartCell.IsNone ? -1 : Id(grid.StartCell.GetOrElse(default)) +
+                ((1 << items.Count) - 1) * _nodes;
+            FullCollectionMoves = Solve(IncomingSteps(grid, gate, portal), Id(grid.EndCell.GetOrElse(default)), start);
         }
 
         private List<(int from, int aim, int pickups)>[] IncomingSteps(MazeGrid grid,
@@ -74,7 +79,7 @@ namespace Beatitude.Core.Collectibles
             return incoming;
         }
 
-        private void Solve(List<(int from, int aim, int pickups)>[] incoming, int exit)
+        private int Solve(List<(int from, int aim, int pickups)>[] incoming, int exit, int start)
         {
             // Reverse breadth-first search. Only the exit with no crystals left is a finish.
             var queue = new Queue<int>();
@@ -83,9 +88,18 @@ namespace Beatitude.Core.Collectibles
                 _next[goal] = exit;
                 queue.Enqueue(goal);
             }
+            // Count breadth-first layers without allocating a distance table for every pickup mask.
+            int distance = -1, inLayer = 0, par = -1;
             while (queue.Count > 0)
             {
+                if (inLayer == 0)
+                {
+                    distance++;
+                    inLayer = queue.Count;
+                }
+                inLayer--;
                 int state = queue.Dequeue();
+                if (state == start) par = distance;
                 int remaining = state / _nodes;
                 var edges = incoming[state % _nodes];
                 if (edges == null) continue;
@@ -106,6 +120,7 @@ namespace Beatitude.Core.Collectibles
                     }
                 }
             }
+            return par;
         }
 
         private int Id(MazeCell cell) => cell.Y * _width + cell.X;

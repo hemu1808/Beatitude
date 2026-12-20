@@ -10,6 +10,7 @@ namespace Beatitude.Core.Sound
         private readonly float _dt, _slew, _level;
         private uint _seed = 479823u;
         private float _ice, _sand, _wind, _pan, _rumble, _grain, _dust;
+        private float _slide, _slideTarget;
         private float _rollPhase, _glidePhase, _gustPhase, _leftAir, _rightAir;
         private float _iceTarget, _sandTarget, _windTarget, _panTarget, _airRate;
 
@@ -21,8 +22,9 @@ namespace Beatitude.Core.Sound
             _level = (float)Math.Sqrt(rate / 48000f);
         }
 
-        public void SetContact(PearlSurface surface, float pan, int biome)
+        public void SetContact(PearlSurface surface, float pan, int biome, float slide)
         {
+            _slideTarget = slide;
             _panTarget = pan >= -1 && pan <= 1 ? pan : 0;
             _iceTarget = surface == PearlSurface.Ice ? 1 : 0;
             _sandTarget = surface == PearlSurface.Sand ? 1 : 0;
@@ -49,6 +51,7 @@ namespace Beatitude.Core.Sound
             _sand = SanctuaryScore.Smooth(_sand, _sandTarget, _slew);
             _wind = SanctuaryScore.Smooth(_wind, _windTarget, _slew);
             _pan = SanctuaryScore.Smooth(_pan, _panTarget, _slew);
+            _slide = SanctuaryScore.Smooth(_slide, _slideTarget, _slew);
 
             // Two separate air streams keep the room audible around centered notes.
             float white = Noise();
@@ -69,7 +72,9 @@ namespace Beatitude.Core.Sound
             float glide = Wave(ref _glidePhase, 510f + 405f * speed + 4f * contact);
             float texture = stone + (brush - stone) * _sand + (air - stone) * _wind
                 + (.018f * _dust - stone) * _ice;
-            float rolling = speed * (_level * texture + .021f * glide * _ice);
+            // Mix a quiet, continuous high-frequency scrape through the effects bus only.
+            float scrape = (_dust - _grain) * (.024f + .005f * contact) * _slide;
+            float rolling = speed * (_level * (texture + scrape) + .021f * glide * _ice);
             sl += rolling * (1 - .65f * _pan);
             sr += rolling * (1 + .65f * _pan);
         }

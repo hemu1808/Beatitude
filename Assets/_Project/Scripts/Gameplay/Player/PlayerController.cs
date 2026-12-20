@@ -23,6 +23,7 @@ namespace Beatitude.Gameplay.Player
         private readonly PlayerPhysicsBody _physics = new PlayerPhysicsBody();
         private IMotionInputProvider _input;
         private bool _wasRolling;
+        private float _lastSlide;
         private IAudioService _audio;
         private IPublisher<PlayerPositionChangedEvent> _positionPublisher;
         private IPublisher<WallCollisionEvent> _collisionPublisher;
@@ -69,16 +70,29 @@ namespace Beatitude.Gameplay.Player
             _collisionPublisher = collisionPublisher;
         }
 
+        // The controller and collision events always expose the authoritative physics position.
+        public Vector3 Present(float blend) =>
+            _visuals != null && ActiveRenderMode == RenderMode.Mode3D
+                ? _visuals.Present(blend) : WorldPosition;
+
+        private void OnDisable()
+        {
+            _visuals?.Snap(transform.position);
+            SetSlide(0f);
+        }
+
+        private void SetSlide(float slide)
+        {
+            if (_lastSlide == slide) return;
+            _lastSlide = slide;
+            _audio?.SetGlobalParameter(AudioEvents.Param_WallSlide, slide);
+        }
+
         private void Awake()
         {
             _visuals = GetComponent<PlayerVisuals>();
             _rigidbody2D = GetComponent<Rigidbody2D>();
             _physics.ResetAt(new Vector2(transform.position.x, transform.position.y));
-        }
-
-        private void FixedUpdate()
-        {
-            StepPhysics(Time.fixedDeltaTime);
         }
 
         /// <summary>
@@ -121,7 +135,7 @@ namespace Beatitude.Gameplay.Player
             if (ActiveRenderMode == RenderMode.Mode3D)
             {
                 worldPos = new Vector3(nextPos.x, transform.position.y, nextPos.y);
-                if (_preferences?.ReducedMotion != true) _visuals?.Roll(worldPos - transform.position);
+                _visuals?.RecordStep(transform.position, worldPos, _preferences?.ReducedMotion != true);
                 transform.position = worldPos;
             }
             else
@@ -148,6 +162,7 @@ namespace Beatitude.Gameplay.Player
                 _movesCount++;
             }
 
+            SetSlide(_physics.WallSlideSpeed / _physics.MaxSpeed);
             if (hitWall && impactSpeed > 0.25f)
             {
                 _collisionPublisher?.Publish(new WallCollisionEvent
@@ -186,8 +201,10 @@ namespace Beatitude.Gameplay.Player
                 ? new Vector2(worldPosition.x, worldPosition.z)
                 : new Vector2(worldPosition.x, worldPosition.y);
 
+            SetSlide(0f);
             _physics.ResetAt(physicsPos);
             transform.position = worldPosition;
+            _visuals?.Snap(worldPosition);
             _currentCell = cell;
         }
 

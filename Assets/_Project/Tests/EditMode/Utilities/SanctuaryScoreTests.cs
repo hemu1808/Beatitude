@@ -60,6 +60,75 @@ namespace Beatitude.Tests.EditMode.Utilities
         }
 
         [Test]
+        public void IslandThemesHaveFiveNotesAndDistinctEightBeatPatterns()
+        {
+            var themes = new System.Collections.Generic.HashSet<string>();
+            for (int biome = 0; biome < 5; biome++)
+            {
+                string theme = SanctuaryScore.IslandTheme(biome);
+                Assert.IsTrue(SanctuaryScore.IsMelody(theme));
+                Assert.AreEqual(5, theme.Replace("0", "").Length);
+                Assert.IsTrue(themes.Add(theme));
+            }
+            Assert.IsNull(SanctuaryScore.IslandTheme(5));
+        }
+
+        private static float[] MusicOnly(params Strike[] cues)
+        {
+            var score = new SanctuaryScore(8000) { Biome = 1, Effects = 0 };
+            score.Play(Strike.Arrive);
+            foreach (var cue in cues) score.Play(cue);
+            var samples = new float[8 * 8000];
+            score.Render(samples, 1);
+            return samples;
+        }
+
+        [Test]
+        public void PickupsRevealTheAnswerAndTheArchResolvesEvenAShortcut()
+        {
+            var previous = MusicOnly();
+            var pickups = new Strike[5];
+            for (int i = 0; i < pickups.Length; i++)
+            {
+                pickups[i] = i == 4 ? Strike.FullSet : Strike.Gem;
+                var next = MusicOnly(pickups[..(i + 1)]);
+                Assert.IsFalse(previous.AsSpan().SequenceEqual(next.AsSpan()));
+                previous = next;
+            }
+            Assert.IsTrue(previous.AsSpan().SequenceEqual(MusicOnly(Strike.Resolve).AsSpan()));
+        }
+
+        [Test]
+        public void PlateChangesTheMusicAndRestartClearsBothPlateAndCrystals()
+        {
+            var fresh = MusicOnly();
+            Assert.IsFalse(fresh.AsSpan().SequenceEqual(MusicOnly(Strike.Turn).AsSpan()));
+            var reset = MusicOnly(Strike.Turn, Strike.Gem, Strike.Arrive);
+            Assert.IsTrue(fresh.AsSpan().SequenceEqual(reset.AsSpan()));
+        }
+
+        [Test]
+        public void ThemeDoesNotReplaceTheComposerPreviewOrLeakThroughMute()
+        {
+            var original = new SanctuaryScore(8000) { Effects = 0 };
+            var finished = new SanctuaryScore(8000) { Effects = 0 };
+            finished.Play(Strike.Arrive);
+            finished.Play(Strike.FullSet);
+            finished.Play(Strike.Turn);
+            original.SetMelody("10000000", true);
+            finished.SetMelody("10000000", true);
+            var a = new float[8000];
+            var b = new float[8000];
+            original.Render(a, 1);
+            finished.Render(b, 1);
+            Assert.IsTrue(a.AsSpan().SequenceEqual(b.AsSpan()));
+            var restored = new SanctuaryScore(8000) { Effects = 0, Music = 0 };
+            restored.RestoreArrangement(finished);
+            restored.Render(b, 1);
+            Assert.IsFalse(Array.Exists(b, x => x != 0));
+        }
+
+        [Test]
         public void CallbackSizeDoesNotChangeTheScore()
         {
             var one = new SanctuaryScore(16000);
@@ -148,6 +217,23 @@ namespace Beatitude.Tests.EditMode.Utilities
                 right += audio[i + 1] * audio[i + 1];
             }
             Assert.Greater(pan > 0 ? right : left, 2 * (pan > 0 ? left : right));
+        }
+
+        [TestCase(0f, 1f, false)]
+        [TestCase(1f, 0f, false)]
+        [TestCase(.8f, 1f, true)]
+        public void WallSlide_OnlyChangesAudibleMovingEffects(float speed, float effects, bool audible)
+        {
+            var rolling = new SanctuaryScore(48000) { Speed = speed, Effects = effects, Presence = 1 };
+            var sliding = new SanctuaryScore(48000) { Speed = speed, Effects = effects, Presence = 1, WallSlide = 1 };
+            var a = new float[12000];
+            var b = new float[a.Length];
+            rolling.Render(a, 2);
+            sliding.Render(b, 2);
+            double energy = 0;
+            for (int i = 0; i < a.Length; i++) energy += Math.Pow(a[i] - b[i], 2);
+            if (audible) Assert.Greater(energy, .001);
+            else Assert.AreEqual(0, energy);
         }
 
         [Test]

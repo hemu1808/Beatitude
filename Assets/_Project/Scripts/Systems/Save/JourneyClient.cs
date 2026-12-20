@@ -111,11 +111,13 @@ namespace Beatitude.Systems.Save
 
         public async Task Backup(SaveData data, int revision, CancellationToken token)
         {
-            var snapshot = JObject.FromObject(data);
+            var snapshot = JObject.FromObject(data.Snapshot());
             snapshot.Remove("analytics");
             snapshot.Remove("settings");
             snapshot.Remove("leaderboard");
             var body = new JObject { ["revision"] = revision, ["save"] = snapshot };
+            if (Encoding.UTF8.GetByteCount(body.ToString(Formatting.None)) > 512 * 1024)
+                throw new IOException("This journey exceeds the server’s 512 KB transfer limit. Keep the local copy until a larger backup is supported.");
             var response = await Send("save", HttpMethod.Put, body, true, token);
             if ((int?)response["revision"] != revision + 1) throw new InvalidDataException();
         }

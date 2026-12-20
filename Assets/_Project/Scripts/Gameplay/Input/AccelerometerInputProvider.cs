@@ -89,10 +89,7 @@ namespace Beatitude.Gameplay.Input
 
             Vector2 smoothed = _filter.Filter(rawTilt);
             smoothed = ApplyDeadZone(smoothed, _settings.DeadZone);
-            smoothed *= _settings.Sensitivity;
-            return new Vector2(
-                Mathf.Clamp(smoothed.x, -1f, 1f),
-                Mathf.Clamp(smoothed.y, -1f, 1f));
+            return _settings.ApplySensitivity(smoothed);
         }
 
         private static Vector3 ReadGravity()

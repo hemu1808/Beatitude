@@ -12,6 +12,10 @@ namespace Beatitude.Gameplay.Level
         public (MazeCell pivot, Direction direction)? Wind { get; }
         public MazeCell? Sand { get; }
 
+        // Presentation only. Shared B1 boards must keep exactly the same pickup and trigger cells.
+        public bool HasFloorMarker(MazeCell cell) => cell == Gate?.plate || cell == Ice ||
+            cell == Portal?.entry || cell == Portal?.landing || cell == Wind?.pivot || cell == Sand;
+
         public MazeFeatures(MazeGrid grid, BiomeType biome)
         {
             if (biome == BiomeType.Stone) return;

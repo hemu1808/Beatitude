@@ -29,6 +29,8 @@ namespace Beatitude.Gameplay.Level
         private readonly CollectibleRegistry _collectibleRegistry;
         private IReadOnlyList<ICollectible> _crystals;
         private CrystalRoute _crystalRoute;
+        private CrystalRoute CollectionRoute => _crystalRoute ??=
+            new CrystalRoute(_currentGrid, _crystals, Features.Gate, Features.Portal);
         private readonly List<MazeCell> _crystalHint = new List<MazeCell>(LanternField.Reach + 1);
         private readonly ComboMultiplier _combo;
         private readonly IceTile _iceTile = new IceTile();
@@ -51,17 +53,21 @@ namespace Beatitude.Gameplay.Level
         private MazeGrid _currentGrid;
         private MazeCell _lastPlayerCell = new MazeCell(-1, -1);
         private int _optimalLength;
-        private float _elapsedTimeSeconds;
         private int _movesUsed;
         private bool _featuresBound;
         private bool _isCompleted;
         private bool _disposed;
 
+        // Matches the project's fixed timestep. Derive elapsed time from the tick count to avoid drift.
+        public const float SecondsPerMove = 1.45f;
+        public const int StepsPerSecond = RaceClock.StepsPerSecond;
+        public const float StepSeconds = RaceClock.StepSeconds;
+        public int ElapsedTicks { get; private set; }
         public MazeGrid CurrentGrid => _currentGrid;
         public CollectibleRegistry Collectibles => _collectibleRegistry;
         public ComboMultiplier Combo => _combo;
         public IReadOnlyList<IMechanism> Mechanisms => _mechanisms;
-        public float ElapsedTimeSeconds => _elapsedTimeSeconds;
+        public float ElapsedTimeSeconds => RaceClock.Seconds(ElapsedTicks);
         public bool IsCompleted => _isCompleted;
         public bool HasActivePortal => _portals.Count > 0;
         public MazeFeatures Features { get; private set; }
@@ -130,11 +136,12 @@ namespace Beatitude.Gameplay.Level
         {
             _currentLevelData = levelData ?? new LevelData();
             _currentGrid = _loader.BuildMaze(_currentLevelData);
-            _optimalLength = Math.Max(0, _solver.GetOptimalLength(_currentGrid) - 1);
+            var metrics = _difficultyAnalyzer.Analyze(_currentGrid);
+            _optimalLength = Math.Max(0, metrics.OptimalPathLength - 1);
 
             if (_currentLevelData.RouteTiming)
             {
-                _currentLevelData.TargetTimeSeconds = 12f + _optimalLength * 1.45f + _currentLevelData.CollectibleCount * 2f;
+                _currentLevelData.TargetTimeSeconds = 12f + _optimalLength * SecondsPerMove + _currentLevelData.CollectibleCount * 2f;
             }
             _player?.SetSurfaceModifiers(1f, 1f);
             _portals.Clear();
@@ -151,13 +158,12 @@ namespace Beatitude.Gameplay.Level
             _crystals = _loader.PlaceCrystals(_currentGrid, _currentLevelData, _collectibleRegistry, Features);
 
             _combo.ResetAll();
-            _elapsedTimeSeconds = 0f;
+            ElapsedTicks = 0;
             _movesUsed = 0;
             _isCompleted = false;
             _lastPlayerCell = _currentGrid.StartCell.GetOrElse(new MazeCell(0, 0));
             Contact(_lastPlayerCell, PearlSurface.Stone);
 
-            var metrics = _difficultyAnalyzer.Analyze(_currentGrid);
             var algo = LevelLoader.ResolveAlgorithm(_currentLevelData.Biome);
 
             _biomeChangedPublisher?.Publish(new BiomeChangedEvent
@@ -211,23 +217,23 @@ namespace Beatitude.Gameplay.Level
         }
 
         /// <summary>
-        /// Advances level timer, combo decay, active mechanisms, and conveyor pushes by <paramref name="deltaTimeSeconds"/>.
+        /// Advances the clock and applies mechanism forces before the pearl moves.
         /// </summary>
-        public void Tick(float deltaTimeSeconds)
+        public void Tick()
         {
-            if (_isCompleted || deltaTimeSeconds <= 0f) return;
-            _elapsedTimeSeconds += deltaTimeSeconds;
-            _combo.Tick(deltaTimeSeconds);
+            if (_disposed || _currentGrid == null || _isCompleted) return;
+            ElapsedTicks++;
+            _combo.Tick(StepSeconds);
 
             for (int i = 0; i < _mechanisms.Count; i++)
             {
-                _mechanisms[i]?.Tick(deltaTimeSeconds);
-                if (_mechanisms[i] is RotatingPlatformMechanism platform) platform.Carry(_player, deltaTimeSeconds);
+                if (_mechanisms[i] is RotatingPlatformMechanism platform) platform.Tick(StepSeconds, _player);
+                else _mechanisms[i]?.Tick(StepSeconds);
             }
 
             if (_player != null && _conveyors.TryGetValue(_player.CurrentCell, out ConveyorTile conveyor))
             {
-                conveyor.ApplyStay(_player, deltaTimeSeconds);
+                conveyor.ApplyStay(_player, StepSeconds);
             }
         }
 
@@ -272,7 +278,7 @@ namespace Beatitude.Gameplay.Level
                 }
 
                 if (_portals.TryGetValue(cell, out PortalTile portal) &&
-                    portal.TryEnter(_player, _elapsedTimeSeconds, _audioService))
+                    portal.TryEnter(_player, ElapsedTimeSeconds, _audioService))
                 {
                     // Consume the jump once so the return route and all crystals stay accessible.
                     _portals.Remove(cell);
@@ -291,28 +297,38 @@ namespace Beatitude.Gameplay.Level
             if (_evaluator.HasReachedGoal(_currentGrid, cell))
             {
                 _isCompleted = true;
+                // Only the actual pickups choose the objective. Compass and speed records keep direct par.
+                int scoringPar = _optimalLength;
+                if (_crystals.Count > 0 && _crystals.Count <= MazeChallenge.MaxCrystals &&
+                    _collectibleRegistry.CollectedCount == _crystals.Count)
+                {
+                    int fullPar = CollectionRoute.FullCollectionMoves;
+                    if (fullPar > 0) scoringPar = fullPar;
+                }
                 ScoreRecord record = _evaluator.EvaluateCompletion(
                     _currentLevelData,
-                    _elapsedTimeSeconds,
+                    ElapsedTimeSeconds,
                     _movesUsed,
-                    _optimalLength,
+                    scoringPar,
                     _collectibleRegistry,
                     _combo);
 
                 if (_currentLevelData.AdvancesJourney)
                 {
                     _progressionService?.RecordLevelCompletion(
-                        _currentLevelData.LevelIndex, record.TotalScore, _elapsedTimeSeconds);
+                        _currentLevelData.LevelIndex, record.TotalScore, ElapsedTimeSeconds);
                 }
 
                 _levelCompletedPublisher?.Publish(new LevelCompletedEvent
                 {
                     LevelIndex = _currentLevelData.LevelIndex,
-                    CompletionTimeSeconds = _elapsedTimeSeconds,
+                    CompletionTicks = ElapsedTicks,
+                    CompletionTimeSeconds = ElapsedTimeSeconds,
                     MovesUsed = _movesUsed,
                     CollectiblesFound = _collectibleRegistry.CollectedCount,
                     CollectiblesTotal = _collectibleRegistry.TotalCount,
                     OptimalLength = _optimalLength,
+                    ScoringPar = scoringPar,
                     Score = record.TotalScore
                 });
 
@@ -328,10 +344,8 @@ namespace Beatitude.Gameplay.Level
             if (_currentGrid == null || _isCompleted) return Array.Empty<MazeCell>();
             if (viaCrystals && _crystals.Count <= MazeChallenge.MaxCrystals)
             {
-                // Defer planning until the first request. Positions and pickup flags stay live.
-                _crystalRoute ??= new CrystalRoute(_currentGrid, _crystals, Features.Gate, Features.Portal);
                 bool activated = Gate?.IsActive == true || (Features.Portal.HasValue && !HasActivePortal);
-                _crystalRoute.Hint(_lastPlayerCell, activated, _crystalHint);
+                CollectionRoute.Hint(_lastPlayerCell, activated, _crystalHint);
                 if (_crystalHint.Count > 1) return _crystalHint;
             }
             var goal = _currentGrid.EndCell.GetOrElse(_lastPlayerCell);

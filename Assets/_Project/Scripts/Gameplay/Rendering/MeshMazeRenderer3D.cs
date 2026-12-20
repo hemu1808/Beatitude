@@ -505,7 +505,7 @@ namespace Beatitude.Gameplay.Rendering
             tris.Add(idx + 3);
         }
 
-        public void PlaceCrystals(IEnumerable<ICollectible> items)
+        public void PlaceCrystals(IEnumerable<ICollectible> items, MazeFeatures features = null)
         {
             if (_crystalMesh == null)
             {
@@ -521,7 +521,12 @@ namespace Beatitude.Gameplay.Rendering
             {
                 var crystal = new GameObject("Harmonic crystal");
                 crystal.transform.SetParent(transform, false);
-                crystal.transform.position = GetWorldPosition(item.Cell) + Vector3.up * 0.32f;
+                // Offset toward screen right and above the floor symbol in the isometric view.
+                // Pickup and removal still use the unmodified cell stored in the registry.
+                bool marked = features?.HasFloorMarker(item.Cell) == true;
+                var offset = marked ? new Vector3(.28f, .62f, -.18f) : Vector3.up * .32f;
+                crystal.transform.position = GetWorldPosition(item.Cell) + offset * _cellSize;
+                if (marked) crystal.transform.localScale = Vector3.one * .8f;
                 crystal.AddComponent<MeshFilter>().sharedMesh = _crystalMesh;
                 crystal.AddComponent<MeshRenderer>().sharedMaterial = _sharedDefaultMaterial;
                 _crystals.Add(item.Cell, crystal);

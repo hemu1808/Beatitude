@@ -32,7 +32,7 @@ namespace Beatitude.Tests.PlayMode
                 CollectibleCount = 2
             });
 
-            controller.Tick(14.5f);
+            for (int i = 0; i < 725; i++) controller.Tick();
             var endCell = grid.EndCell.GetOrElse(default);
             var scoreOpt = controller.OnPlayerEnteredCell(endCell);
 
@@ -53,7 +53,7 @@ namespace Beatitude.Tests.PlayMode
 
             Assert.IsFalse(wall.IsActive);
             controller.OnPlayerEnteredCell(new MazeCell(1, 0));
-            controller.Tick(0.5f);
+            for (int i = 0; i < 25; i++) controller.Tick();
 
             Assert.IsTrue(plate.IsActive);
             Assert.IsTrue(wall.IsActive);

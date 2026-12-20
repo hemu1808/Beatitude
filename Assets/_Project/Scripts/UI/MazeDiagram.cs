@@ -99,9 +99,11 @@ namespace Beatitude.UI
             {
                 foreach (var item in _crystals)
                 {
-                    var p = Point(item.Cell.X, item.Cell.Y);
-                    Dot(painter, p, _step * .19f, Color.white);
-                    Dot(painter, p, _step * .13f, Gold);
+                    bool marked = _features.HasFloorMarker(item.Cell);
+                    float inset = marked ? .30f : 0f;
+                    var p = Point(item.Cell.X + inset, item.Cell.Y + inset);
+                    Dot(painter, p, _step * (marked ? .15f : .19f), Color.white);
+                    Dot(painter, p, _step * (marked ? .105f : .13f), Gold);
                 }
             }
             Dot(painter, Point(_start.X, _start.Y), _step * .29f, new Color(0,.6f,.61f));

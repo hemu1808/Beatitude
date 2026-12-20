@@ -17,9 +17,9 @@ The Gyro Input Pipeline (`Beatitude.Gameplay.Input`) provides a unified, device-
                          │
                          ▼
   ┌────────────────────────────────────────────────┐
-  │ 2. Euler Tilt Extraction & Normalization       │
-  │    roll  -> X in [-1, 1] via MaxTiltAngle      │
-  │    pitch -> Y in [-1, 1] via MaxTiltAngle      │
+  │ 2. Screen normal n = q_calibrated * forward   │
+  │    X = atan2(n.x, n.z) / MaxTiltAngle          │
+  │    Y = atan2(-n.y, n.z) / MaxTiltAngle         │
   └──────────────────────┬─────────────────────────┘
                          │
                          ▼
@@ -37,8 +37,8 @@ The Gyro Input Pipeline (`Beatitude.Gameplay.Input`) provides a unified, device-
                          │
                          ▼
   ┌────────────────────────────────────────────────┐
-  │ 5. Sensitivity Multiplier & Final Clamp        │
-  │    Clamp(v * Sensitivity, [-1, 1])             │
+  │ 5. Precision curve and sensitivity             │
+  │    ClampMagnitude(curved * Sensitivity, 1)     │
   └────────────────────────────────────────────────┘
 ```
 
@@ -58,6 +58,12 @@ Managed by `InputRouter`:
 1. **Multi-Frame Sampling (`StartCalibration` -> `AddCalibrationSample` -> `FinishCalibration`)**
    - Collects `CalibrationFrameCount` (default 30) quaternion samples while the player holds the device in a comfortable neutral posture.
    - Averages the final 10 samples with antipodal hemisphere alignment (`Vector4.Dot(sum, qv) < 0` check) to avoid quaternion sign-flip artifacts.
-   - Caches `Quaternion.Inverse(_referenceAttitude)` for zero-overhead per-frame multiplication.
+   - Stores the conjugate of the normalized reference as its inverse. A changed reference resets smoothing on the next sample.
 2. **Immediate Calibration (`CalibrateImmediate`)**
-   - Captures a single reference quaternion immediately for instant re-centering or automated tests.
+   - Captures a single valid reference quaternion immediately for recentering or automated tests.
+
+The input system supplies display-oriented samples. Rotation about local Y steers horizontally and rotation about local X steers vertically. A twist about local Z leaves the screen normal unchanged. Validate the signs on both mobile platforms with the [device checklist](PLAYTEST.md#timing-and-controls).
+
+In Controls, `TiltPreview` reads `CalibrationScreen.LiveTiltPreview` and displays the processed steering vector for gyro and accelerometer. Returning to center should show **Centered**. The preview converts positive vertical input to upward screen movement when drawing the dot.
+
+Boot applies the saved smoothing factor to the live filter. Invalid attitude samples clear steering and filter history. Reentering gameplay resets the active provider. All four providers limit final magnitude to one. Touch steering starts only when a pointer presses the board and ends on release, cancellation, capture loss, focus loss or pause.

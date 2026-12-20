@@ -5,6 +5,8 @@ using Beatitude.Core.Difficulty;
 using Beatitude.Systems.Save;
 using Beatitude.Systems.Progression;
 using Beatitude.Infrastructure.Stubs;
+using Beatitude.Infrastructure.Events;
+using MessagePipe;
 using Beatitude.Core.MazeGeneration;
 using Beatitude.Core.MazeGeneration.Algorithms;
 using Beatitude.Core.Pathfinding;
@@ -24,6 +26,25 @@ namespace Beatitude.Tests.EditMode.Scoring
     [TestFixture]
     public sealed class GameplayCoreAndMechanismsTests
     {
+        [Test]
+        public void PickupPresentationRecognizesOnlyCellsWithFloorSymbols()
+        {
+            var loader = new LevelLoader();
+            for (int world = 0; world < 5; world++)
+            {
+                var level = new LevelData { Seed = 1001, Width = 8, Height = 8, Biome = (BiomeType)world };
+                var grid = loader.BuildMaze(level);
+                var features = new MazeFeatures(grid, level.Biome);
+                int marked = 0;
+                for (int y = 0; y < grid.Height; y++)
+                    for (int x = 0; x < grid.Width; x++)
+                        if (features.HasFloorMarker(new MazeCell(x, y))) marked++;
+                Assert.AreEqual(new[] { 0, 1, 1, 2, 2 }[world], marked);
+                Assert.IsFalse(features.HasFloorMarker(grid.StartCell.GetOrElse(default)));
+                Assert.IsFalse(features.HasFloorMarker(grid.EndCell.GetOrElse(default)));
+            }
+        }
+
         [Test]
         public void Review_UsesSameBoardAndRetainsBothAttemptsEvenAfterSettingANewBest()
         {
@@ -147,6 +168,104 @@ namespace Beatitude.Tests.EditMode.Scoring
         }
 
         [Test]
+        public void WallPressure_OnlyStrikesOnceUntilSeparation()
+        {
+            var body = new PlayerPhysicsBody();
+            body.BindMazeGrid(new MazeGrid(2, 2));
+            int impacts = 0;
+            void Push(Vector2 direction, int ticks)
+            {
+                for (int i = 0; i < ticks; i++)
+                {
+                    body.Step(direction, LevelController.StepSeconds, out bool hit, out _, out float speed);
+                    if (hit && speed > .25f) impacts++;
+                }
+            }
+
+            Push(Vector2.left, 100);
+            Assert.AreEqual(1, impacts);
+            Assert.AreEqual(0, body.Speed, .0001);
+            Push(Vector2.zero, 5);
+            Push(Vector2.left, 10);
+            Assert.AreEqual(1, impacts);
+            Push(Vector2.right, 3);
+            Push(Vector2.left, 40);
+            Assert.AreEqual(2, impacts);
+            Push(new Vector2(-.6f, .8f), 30);
+            Assert.AreEqual(3, impacts, "The second face at the corner should register independently.");
+            body.ResetAt(Vector2.zero);
+            Push(Vector2.left, 30);
+            Assert.AreEqual(4, impacts);
+        }
+
+        [Test]
+        public void Presentation_InterpolatesBetweenStepsWithoutAdvancingTheRace()
+        {
+            Assert.AreEqual(0, RaceClock.Blend(1.98, 2));
+            Assert.AreEqual(1, RaceClock.Blend(2.1, 2));
+            float half = RaceClock.Blend(2.01, 2);
+            Assert.AreEqual(.5f, half, .0001f);
+            Assert.AreEqual(0, RaceClock.PresentationSeconds(0, half));
+            Assert.AreEqual(6.39f, RaceClock.PresentationSeconds(320, half), .0001f);
+            Assert.AreEqual(6.4f, RaceClock.Seconds(320));
+        }
+
+        [Test]
+        public void SlidingAgainstOneWall_ReportsTangentialSpeedWithoutAdditionalImpacts()
+        {
+            var grid = new MazeGrid(2, 3);
+            grid.Connect(new MazeCell(0, 0), Direction.North);
+            grid.Connect(new MazeCell(0, 1), Direction.North);
+            var body = new PlayerPhysicsBody();
+            body.BindMazeGrid(grid);
+            for (int i = 0; i < 20; i++) body.Step(Vector2.left, .02f);
+            Assert.AreEqual(0, body.WallSlideSpeed);
+            for (int i = 0; i < 15; i++)
+            {
+                body.Step(new Vector2(-.6f, .8f), .02f, out bool impact, out _, out _);
+                Assert.IsFalse(impact);
+                Assert.Greater(body.WallSlideSpeed, 0);
+                Assert.AreEqual(body.Velocity.y, body.WallSlideSpeed, .0001f);
+            }
+            body.Step(Vector2.right, .02f);
+            Assert.AreEqual(0, body.WallSlideSpeed);
+        }
+
+        [Test]
+        public void Clock_CountsTheFinishingStepAndFreezesUntilRestart()
+        {
+            using var level = new LevelController();
+            var grid = level.StartLevel(new LevelData());
+            for (int i = 0; i < 9000; i++) level.Tick();
+            level.OnPlayerEnteredCell(grid.EndCell.GetOrElse(default));
+            level.Tick();
+            Assert.AreEqual(9000, level.ElapsedTicks);
+            Assert.AreEqual(180f, level.ElapsedTimeSeconds);
+            level.StartLevel(new LevelData());
+            Assert.AreEqual(0, level.ElapsedTicks);
+        }
+
+        [Test]
+        public void Wind_SplitsTheHoldAndTurnWithoutLosingTime()
+        {
+            var grid = new MazeGrid(3, 3);
+            var pivot = new MazeCell(1, 1);
+            grid.Connect(pivot, Direction.North);
+            grid.Connect(pivot, Direction.East);
+            var wind = RotatingPlatformMechanism.Wind(grid, pivot, Direction.North);
+            var player = new TestPearl();
+            player.Body.ResetAt(new Vector2(1, 1));
+            wind.Tick(1.86f, player);
+            Assert.AreEqual(1.6f * 3.5f, player.Body.Velocity.y, .0001f);
+            Assert.AreEqual(.01f * 3.5f, player.Body.Velocity.x, .0001f);
+            var split = RotatingPlatformMechanism.Wind(grid, pivot, Direction.North);
+            for (int i = 0; i < 6000; i++) split.Tick(LevelController.StepSeconds);
+            wind.Tick(120f - 1.86f);
+            Assert.AreEqual(wind.CurrentOrientation, split.CurrentOrientation);
+            Assert.AreEqual(wind.CurrentAngleDegrees, split.CurrentAngleDegrees, .005f);
+        }
+
+        [Test]
         public void WindOnlyTurnsTowardsExistingPassages()
         {
             var grid = new MazeGrid(3, 3);
@@ -179,7 +298,7 @@ namespace Beatitude.Tests.EditMode.Scoring
             Assert.IsFalse(level.HasActivePortal);
             Assert.AreEqual(pair.landing, player.CurrentCell);
             Assert.AreEqual(pair.landing, level.HintPath()[0]);
-            level.Tick(1f);
+            for (int i = 0; i < LevelController.StepsPerSecond; i++) level.Tick();
             level.OnPlayerEnteredCell(pair.entry);
             Assert.AreEqual(1, player.Jumps);
             Assert.AreEqual(pair.entry, level.HintPath()[0]);
@@ -204,11 +323,12 @@ namespace Beatitude.Tests.EditMode.Scoring
             var features = level.ConfigureFeatures(TestPearl.World);
             Assert.AreSame(features, level.ConfigureFeatures(TestPearl.World));
             player.Body.BindMazeGrid(grid);
+            ScoreRecord score = default;
             for (int step = 0; step < grid.CellCount * 3 && !level.IsCompleted; step++)
             {
                 var route = level.HintPath(viaCrystals);
                 Assert.AreEqual(player.CurrentCell, route[0]);
-                SteerTo(level, player, route[1]);
+                score = SteerTo(level, player, route[1]);
             }
             Assert.IsTrue(level.IsCompleted);
             Assert.AreEqual(grid.EndCell.GetOrElse(default), player.CurrentCell);
@@ -216,7 +336,46 @@ namespace Beatitude.Tests.EditMode.Scoring
             Assert.AreEqual(features.Ice.HasValue, player.Slid);
             Assert.AreEqual(features.Sand.HasValue, player.Slowed);
             if (features.Gate.HasValue) Assert.IsTrue(level.Gate.IsActive);
-            if (viaCrystals) Assert.AreEqual(challenge.Crystals, level.Collectibles.CollectedCount);
+            if (viaCrystals)
+            {
+                Assert.AreEqual(challenge.Crystals, level.Collectibles.CollectedCount);
+                Assert.AreEqual(ScoreCalculator.MaxEfficiencyBonus, score.EfficiencyBonus);
+                Assert.AreEqual(3, score.Stars);
+            }
+        }
+
+        private sealed class CompletionRecorder : IPublisher<LevelCompletedEvent>
+        {
+            public LevelCompletedEvent Last;
+            public void Publish(LevelCompletedEvent message) => Last = message;
+        }
+
+        [TestCase(false, 10)]
+        [TestCase(true, 24)]
+        public void Scoring_UsesActualPickupsAndKeepsDirectCompassPar(bool collectAll, int expectedPar)
+        {
+            var results = new CompletionRecorder();
+            using var level = new LevelController(levelCompletedPublisher: results);
+            Assert.IsTrue(MazeChallenge.TryParse(MazeChallenge.Samples[0], out var challenge));
+            var grid = level.StartLevel(LevelData.FromChallenge(challenge));
+            // Plan the opposite objective first. The preference and the hint cache must not select the score.
+            level.HintPath(!collectAll);
+            var first = level.HintPath(collectAll)[1];
+            level.OnPlayerEnteredCell(first);
+            level.OnPlayerEnteredCell(grid.StartCell.GetOrElse(default));
+            ScoreRecord final = default;
+            for (int step = 0; step < expectedPar && !level.IsCompleted; step++)
+            {
+                level.Tick();
+                final = level.OnPlayerEnteredCell(level.HintPath(collectAll)[1]).GetOrElse(default);
+            }
+            Assert.IsTrue(level.IsCompleted);
+            Assert.AreEqual(level.ElapsedTicks, results.Last.CompletionTicks);
+            Assert.AreEqual(10, results.Last.OptimalLength);
+            Assert.AreEqual(expectedPar, results.Last.ScoringPar);
+            Assert.AreEqual(expectedPar + 2, results.Last.MovesUsed);
+            Assert.AreEqual(ScoreCalculator.MaxEfficiencyBonus * (float)expectedPar / (expectedPar + 2),
+                final.EfficiencyBonus, .001f);
         }
 
         // Each route visits every crystal in one run. The last board needs its plate to reach cell 14.
@@ -255,7 +414,7 @@ namespace Beatitude.Tests.EditMode.Scoring
             var goal = new Vector2(target.X, target.Y);
             for (int tick = 0; tick < 160; tick++)
             {
-                level.Tick(.02f);
+                level.Tick();
                 var delta = goal - player.Body.Position;
                 if (delta.magnitude < .05f) break;
                 var input = Vector2.ClampMagnitude(delta * 4 - player.Body.Velocity * .75f, 1);
@@ -421,6 +580,25 @@ namespace Beatitude.Tests.EditMode.Scoring
                 foreach (var cell in first.GetAllCells())
                     CollectionAssert.AreEqual(first.GetConnectedNeighbors(cell), reopened.GetConnectedNeighbors(cell));
             }
+        }
+
+        [TestCase(.55f, .70f)]
+        [TestCase(.75f, 1f)]
+        public void ChangedRatings_SelectDifferentRoutesWithinTheSameSizeCap(float low, float high)
+        {
+            var easy = new AdaptiveDifficultyEngine(initialDifficulty: low).GetNextMazeSettings();
+            var hard = new AdaptiveDifficultyEngine(initialDifficulty: high).GetNextMazeSettings();
+            int changes = 0;
+            for (int index = 0; index < 25; index++)
+            {
+                var a = new JourneyPlan(null).Create(index, easy);
+                var b = new JourneyPlan(null).Create(index, hard);
+                Assert.AreEqual(a.Width, b.Width);
+                Assert.AreEqual(a.CollectibleCount, b.CollectibleCount);
+                if (index < 5) Assert.AreEqual(a.Seed, b.Seed);
+                else if (a.Seed != b.Seed) changes++;
+            }
+            Assert.GreaterOrEqual(changes, 12);
         }
 
         [Test]
@@ -591,7 +769,7 @@ namespace Beatitude.Tests.EditMode.Scoring
 
             Assert.AreEqual(2, controller.Collectibles.TotalCount);
 
-            controller.Tick(10.0f);
+            for (int i = 0; i < 10 * LevelController.StepsPerSecond; i++) controller.Tick();
             var endCell = grid.EndCell.GetOrElse(default);
             var result = controller.OnPlayerEnteredCell(endCell);
 

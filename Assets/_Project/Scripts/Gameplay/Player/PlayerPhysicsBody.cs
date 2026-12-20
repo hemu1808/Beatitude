@@ -25,11 +25,19 @@ namespace Beatitude.Gameplay.Player
         public const float WallThickness = 0.14f;
         private float _orbRadius = PearlRadius;
 
+        // Track the four face normals independently so sliding into a corner can still strike a second wall.
+        private const float Separation = 0.002f;
+        private int _contacts, _sweepContacts;
+
         /// <summary>Gets or sets the current 2D position.</summary>
         public Vector2 Position
         {
             get => _position;
-            set => _position = value;
+            set
+            {
+                _position = value;
+                _contacts = 0;
+            }
         }
 
         /// <summary>Gets the current 2D velocity vector.</summary>
@@ -37,6 +45,11 @@ namespace Beatitude.Gameplay.Player
 
         /// <summary>Gets the current scalar speed.</summary>
         public float Speed => _velocity.magnitude;
+
+        /// <summary>Only motion along a touching face can produce a sustained scrape.</summary>
+        public float WallSlideSpeed => Mathf.Max(
+            (_contacts & 3) != 0 ? Mathf.Abs(_velocity.y) : 0f,
+            (_contacts & 12) != 0 ? Mathf.Abs(_velocity.x) : 0f);
 
         /// <summary>Gets or sets the base force multiplier applied to tilt input.</summary>
         public float ForceMultiplier
@@ -59,6 +72,7 @@ namespace Beatitude.Gameplay.Player
         public void BindMazeGrid(MazeGrid grid, float cellSize = 1.0f, float orbRadius = PearlRadius)
         {
             _mazeGrid = grid;
+            _contacts = 0;
             _cellSize = Mathf.Max(0.1f, cellSize);
             _orbRadius = Mathf.Clamp(orbRadius, 0.05f, _cellSize * 0.45f);
         }
@@ -72,7 +86,7 @@ namespace Beatitude.Gameplay.Player
         }
 
         /// <summary>
-        /// Steps the physics simulation by <paramref name="deltaTime"/> and outputs wall collision telemetry if a corridor wall was hit.
+        /// Steps the physics simulation by <paramref name="deltaTime"/> and reports the strongest new wall impact. Sustained pressure still resolves velocity.
         /// </summary>
         public Vector2 Step(
             Vector2 tiltVector,
@@ -113,6 +127,7 @@ namespace Beatitude.Gameplay.Player
             float dt = deltaTime / steps;
             for (int i = 0; i < steps; i++)
             {
+                _sweepContacts = 0;
                 var next = _position + _velocity * dt;
                 int cx = Mathf.RoundToInt(next.x / _cellSize);
                 int cy = Mathf.RoundToInt(next.y / _cellSize);
@@ -133,6 +148,7 @@ namespace Beatitude.Gameplay.Player
                     if (x == 0) Resolve(center - Vector2.right * half, vertical, ref next, ref hitWall, ref wallNormal, ref impactSpeed);
                     if (y == 0) Resolve(center - Vector2.up * half, horizontal, ref next, ref hitWall, ref wallNormal, ref impactSpeed);
                 }
+                _contacts = _sweepContacts;
                 _position = next;
             }
             return _position;
@@ -145,13 +161,29 @@ namespace Beatitude.Gameplay.Player
             var offset = delta - new Vector2(Mathf.Clamp(delta.x, -half.x, half.x),
                 Mathf.Clamp(delta.y, -half.y, half.y));
             float squared = offset.sqrMagnitude;
-            if (squared >= _orbRadius * _orbRadius || squared <= 0f) return;
+            float release = _orbRadius + Separation;
+            if (squared > release * release || squared <= 0f) return;
             float distance = Mathf.Sqrt(squared);
             var outward = offset / distance;
+            int face = Mathf.Abs(outward.x) > Mathf.Abs(outward.y)
+                ? (outward.x > 0 ? 1 : 2)
+                : (outward.y > 0 ? 4 : 8);
+            if (distance >= _orbRadius)
+            {
+                // Only retain existing contacts within the tolerance. A near miss must not mute the first hit.
+                _sweepContacts |= _contacts & face;
+                return;
+            }
             point += outward * (_orbRadius - distance);
             float speed = -Vector2.Dot(_velocity, outward);
-            if (speed <= 0f) return;
+            if (speed <= 0f)
+            {
+                _sweepContacts |= _contacts & face;
+                return;
+            }
             _velocity += speed * outward;
+            _sweepContacts |= face;
+            if ((_contacts & face) != 0) return;
             hit = true;
             if (speed <= impact) return;
             impact = speed;
@@ -178,7 +210,7 @@ namespace Beatitude.Gameplay.Player
         /// <summary>Halts velocity immediately and snaps to <paramref name="newPosition"/>.</summary>
         public void ResetAt(Vector2 newPosition)
         {
-            _position = newPosition;
+            Position = newPosition;
             _velocity = Vector2.zero;
         }
     }

@@ -103,7 +103,7 @@ namespace Beatitude.Audio
             if (_chimes != null) _chimes.Parameter(name, value);
 
 #if FMOD_LIVE
-            if (name != AudioEvents.Param_Surface && name != AudioEvents.Param_Pan)
+            if (name != AudioEvents.Param_Surface && name != AudioEvents.Param_Pan && name != AudioEvents.Param_WallSlide)
                 FMODUnity.RuntimeManager.StudioSystem.setParameterByName(name, value);
 #endif
 

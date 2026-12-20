@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace Beatitude.Gameplay.Input
 {
     /// <summary>
@@ -9,6 +11,9 @@ namespace Beatitude.Gameplay.Input
     {
         /// <summary>Sensitivity multiplier [0.3, 2.0]. Default 1.0.</summary>
         public float Sensitivity { get; set; } = 1.0f;
+
+        /// <summary>Preserve the steering direction and keep diagonals within the same speed limit.</summary>
+        internal Vector2 ApplySensitivity(Vector2 tilt) => Vector2.ClampMagnitude(tilt * Sensitivity, 1f);
 
         /// <summary>Dead zone radius [0.0, 0.3]. Tilt below this is ignored. Default 0.05.</summary>
         public float DeadZone { get; set; } = 0.05f;

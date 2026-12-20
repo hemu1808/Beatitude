@@ -84,6 +84,7 @@ namespace Beatitude.Audio
         /// <summary>Normalized player speed parameter [0.0 = stationary, 1.0 = max velocity].</summary>
         public const string Param_Speed = "Speed";
         public const string Param_Surface = "PearlSurface";
+        public const string Param_WallSlide = "WallSlide";
         public const string Param_Pan = "PearlPan";
 
         // Horizontal projection onto the isometric camera's right axis.

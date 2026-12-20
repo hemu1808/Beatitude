@@ -1,4 +1,4 @@
-﻿# Beatitude internal playtest • 15 December 2026
+﻿# Beatitude internal playtest • 19 December 2026
 
 ## What to play
 
@@ -14,7 +14,20 @@ Daily maze uses a seven by seven Garden board shared by UTC date. A run keeps th
 | Obsidian Void | 16 | The pearl lights connected passages. The violet portal jumps forward once and the return path stays open |
 | Cloud Citadel | 21 | The teal platform turns between open paths and pushes while aligned. Amber slows the pearl |
 
-The five chapters repeat. Adaptive boards are capped at 12 cells per side for readability. The current size cap, time targets and feedback effects are tuning choices pending observed play. These are initial biome mechanics with shared architecture and palette changes. Each biome still needs an art and game-feel review on a phone.
+The five chapters repeat. Adaptive boards are capped at 12 cells per side for readability. After the first five, the campaign ranks seven layouts using distance, forks, turns, branch depth, crystal detours and mechanisms. Try restarting twice or asking for a hint, then finishing quickly. Neither should increase difficulty. Leave for a daily challenge and return to check that the same campaign board is waiting. The current size cap, time targets and feedback effects are tuning choices pending observed play. These are initial biome mechanics with shared architecture and palette changes. Each biome still needs an art and game-feel review on a phone.
+
+## Music and crystal visibility
+
+- Start with Effects muted. Collect a crystal and listen for a new note on the repeating music line. Pick up the last one, then restart. The extra notes should disappear. Complete a direct run and listen for the full answer. In Garden, step on the plate and wait for the next four-beat boundary to hear the harmony change.
+- Clear an island and open its music box. Choose **Use island theme**, check the eight pads, edit a note and try **Undo edits**. Confirm that earning a theme preserves a prior composition. Check an older journey that already cleared an island. The theme should be available.
+- Load **B1-0000-00M2-YE**. Look for two shared tiles. Check that the raised crystals leave the mechanism symbols visible and that the diagram shows the same distinction. Entering each tile should still collect the crystal. Repeat at the smallest supported phone size and with reduced motion.
+
+## Timing and controls
+
+- Check a run at 30, 60, 90 and 120 fps. The clock, mechanisms and movement advance together at 50 Hz. The finishing step counts. Pause should freeze movement, wind, combo decay and recording. Restart should reset them. Results show seconds in increments of 0.02 for new runs.
+- In **Controls**, select gyro and calibrate in a comfortable posture. Check that the reticle reads **Centered**. Lower each edge in turn on Android and iOS. Compare the dot, direction label and actual steering after resuming. Check both directions on both axes and confirm a flat twist leaves the pearl still. Immediately after a hard turn, pause, recalibrate and resume at neutral. Check for drift. Repeat with the accelerometer and at high sensitivity.
+- In touch mode, start a drag on **Hint** or **Pause** and slide onto the board. The gesture should never steer. Start on the board, add a second finger, then lift the first. Steering should stop. Interrupt a drag with pause or focus loss and check that movement requires a fresh drag.
+- Hold the pearl against a straight wall for two seconds. Expect one impact. Pull away and strike it again, then slide along the wall into a corner. Check for one new impact per strike. Listen for quiet sliding only while moving along the wall. Stop, pause and teleport to check that the sound ends. Verify mute and reduced motion separately.
 
 ## Browser walkthrough
 
@@ -49,6 +62,8 @@ From Challenges, change Biome or Size and shuffle until you find a layout you li
 B1 encodes a signed seed, biome, size and crystal count with a checksum. A code shares only the board. It carries no time, movement, player identity or proof of a result.
 
 ### Crystal detours
+
+Play `B1-0000-7T80-5K` twice. A direct clear should show **Par 10**. Collect both crystals and expect **Crystal par 24**. An optimal full collection receives the maximum efficiency bonus. Add a two-move detour and the efficiency fraction should drop to 24/26. The time target stays the same. Compass still checks the unassisted direct route. Only completed collections can change the scoring par.
 
 The golden arch ends the run on contact. On earlier builds a crystal could spawn in a branch reached only by crossing the arch. On those layouts the December 15 fix moves each inaccessible crystal to the next available reachable cell in the original shuffle. Existing reachable crystals keep their cells and IDs. Codes, passages, mechanisms, ghost coordinates and finish times stay the same. Two builds on opposite sides of this fix can show different locations for those previously unreachable crystals.
 
@@ -87,7 +102,11 @@ Follow the [server guide](../Server/README.md) using isolated test keys. Play th
 
 ## Data and compatibility
 
-The v2 JSON format adds optional difficulty, tilt dead zone, mastery, atlas and replay fields. Missing optional fields use defaults. An existing level index remains valid, but the new opening seeds and size policy can change an unfinished board on upgrade. A level starts over on relaunch. The current adaptive score persists. The rolling performance samples, derivative and mastery streak start fresh after relaunch, so more distant future difficulty can diverge across sessions.
+The v2 JSON format adds optional difficulty, tilt dead zone, mastery, atlas and replay fields. Missing optional fields use defaults. An existing level index remains valid, but the new opening seeds and size policy can change an unfinished board on upgrade. A level starts over on relaunch. A save retains the adaptive rating, selected campaign board code, retries and hint use. Exiting before the next save can lose the latest changes. The rolling performance window, derivative and mastery streak restart on launch. New personal bests include integer ticks and a clock version. Older seconds-only records retain their original duration.
+
+**Copy the entire local save directory when moving or backing up progress.** Above 512 level scores or 512 times the local file becomes a v3 envelope. It stores recent records inline and references immutable pages in `save.history`. The three rotating backups can share those pages. Losing a shared page can affect multiple generations. Older clients reject this envelope. The in-memory journey and cloud transfer still contain every record. A cloud upload over 512 KiB stops before submission.
+
+Test with disposable data. Load a v2 journey above the threshold, change a setting and save. Restart and compare all scores and times. Remove one page from a copy and confirm recovery selects a readable backup or offers retry without replacing the damaged file. On threaded platforms, disk operations run in order on a worker. Wait for completion before exiting. WebGL uses a synchronous fallback.
 
 Saves require numeric integer progression.currentLevel after migration. Missing progression, missing current level, invalid values or duplicate keys are rejected. This deliberately rejects settings-only files that used to look like a fresh journey. Recovery tries the rotating backups. If none are readable, keep all files and investigate before reset. A newer-version save is protected. Use disposable app data to simulate corruption. Do not overwrite a real journey to test recovery.
 
@@ -112,6 +131,29 @@ The script compiles the current C# sources into a new directory under `artifacts
 
 ## Validation evidence
 
+### 19 December 2026 — island themes and shared tiles
+
+- All 358 managed tests passed, including 226 portable tests. The 16 Node tests, ten audio checks, 322 asset GUIDs and 199 literal UI queries passed. All nine runtime assemblies compiled separately with each of the Android, iOS and WebGL defines. The audio checks use PCM rendered by the built-in synthesizer.
+- The 16,000-board comparison identified 196 boards with at least one shared tile. The presentation rule matched every case, including 189 Cloud, four Void and three Crystal boards. All direct and collection routes and the five timing schedules still passed. Confirm legibility and music transitions in the Unity player.
+
+### 19 December 2026 — saves, replay and campaign
+
+- The managed suite passed 353 tests including 222 portable tests. All 16 Node tests and ten audio checks passed. Static checks covered 322 GUIDs and 198 literal UI queries.
+- Roslyn compiled the 12 assemblies and also compiled the nine runtime assemblies separately with Android, iOS and WebGL platform symbols. These checks use cached references. Unity returned 198 before running tests because no valid Editor license was available. Device builds, real sensors, scene transitions, rendering and mobile profiling remain unverified.
+- An independent .NET harness repeated the 16,000 route checks and reproduced identical clock and ghost results at all five frame schedules below.
+- With constant initial ratings, comparing 0.55 against 0.70 and 0.75 against 1.00 changed all 20 post-introduction board seeds in the first 25 for both pairs. The first five remained fixed. Board variety is measured here. Player difficulty still needs playtesting.
+- In a Windows .NET harness with nine repeat settings saves at 20,000 completed levels, median call time was 0.409 ms and median elapsed time through commit was 42.25 ms. The primary file was 4,603 bytes. All 39 archived page names stayed unchanged. All scores and times matched after reload. The snapshot still copies the live record dictionaries and validation reads older pages.
+
+### 19 December 2026 — timing and routes
+
+- Roslyn rebuilt all 12 assemblies. The managed suite passed 332 tests including 219 portable tests, also run separately. All 16 Node tests and ten audio checks passed. Static checks covered 319 asset GUIDs and 195 literal UI queries.
+- A separate managed harness replayed the opening route with the same steering policy at simulated 5, 30, 60, 90 and 120 fps. Each schedule took 320 physics steps, recorded 6.40 seconds and produced identical ghost bytes. The harness modeled fixed steps outside the Unity player loop.
+- Across all five biomes, sizes 5–12, seeds 1–100 and crystal counts 2–5, an independent forward search matched both route lengths on all 16,000 boards. Replaying the optimal collection as cell entries earned maximum efficiency and three internal stars on every board with the time target met.
+- All difficulty metrics matched the previous analyzer for 4,000 generated layouts. Over 100 warm .NET calls on Garden 12×12, seed 5, allocation per analysis fell from 180,776 bytes to 224. This measures one stage of maze creation.
+- Unity returned 198 before EditMode because no valid Editor license was available. The scene tests, actual sensor signs, pointer capture and mobile performance still need verification.
+
+### Previous checks through 15 December 2026
+
 - The portable suite passed 218 tests. The managed command passed 318 tests including the portable suite and additional coverage for saves, progression, analytics, audio, gameplay, input, accessibility and adaptive difficulty.
 - All six Node service tests, three audio analyzer tests and seven walkthrough tests passed. The service accepts both original and extended final samples. The compiled C# client previously exchanged a 20-second weekly ghost and a progress snapshot over loopback, verified separate keys and rejected a stale write.
 - Offline Chromium keyboard routes took 10, 12, 22, 18 and 58 moves on the five sample challenges. The two Garden scoring examples took 10 and 8. Additional checks covered pause, restart, automatic movement, backtracking through a used portal, simulated taps and swipes, reduced motion and 11 viewport sizes. Physical device checks remain open.
@@ -130,7 +172,7 @@ The script compiles the current C# sources into a new directory under `artifacts
 
 1. Activate Unity 6000.6.10f1 with a valid entitlement. Install Android support with SDK, NDK and OpenJDK and install iOS support. Use a Mac with Xcode and the intended team for the Apple archive. Review the existing identifiers and signing ownership before changing them.
 2. Run the validation script. Verify loading a legacy save, first clear without teleport, pause and restart, daily return, save retry after low storage, and upgrading over an installed earlier build. Inspect logs for unexpected errors.
-3. On a small and large phone, capture title, map, controls, play, pause, results and recovery. Test touch release over the pause button, gyro and accelerometer calibration, sensor loss, interruptions, reduced motion, mute, vibration and notch insets. Check visibility of crystals and the gold plate when they overlap.
+3. On a small and large phone, capture title, map, controls, play, pause, results and recovery. Test touch release over the pause button, gyro and accelerometer calibration, sensor loss, interruptions, reduced motion, mute, vibration and notch insets. Check the visibility of shared tiles in the isometric view and on the map.
 4. Profile a development build over 30 transitions and 20 minutes of play. Record device, OS, display refresh, frame-time percentiles, CPU/GPU, GC allocations, peak memory, transition duration and thermal state. Check sustained 60 fps where supported. Investigate a 30 fps option if necessary. Test shader variants and the new app icon on each platform.
 5. Observe five new players. Record time to first movement, wall stalls, first clear, voluntary second start and any assistance. Initial internal target is four unassisted clears and three second starts. Retune before widening testing.
 6. Before distribution review icon masking, font and artwork rights, localization and assistive navigation, store privacy disclosures, crash reporting, release signing, archived symbols, upgrade and rollback. Test store packages separately from development players. No upload or public release is included.

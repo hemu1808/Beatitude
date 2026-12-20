@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Beatitude.Core.Utilities;
 
 namespace Beatitude.Core.MazeGeneration
@@ -90,55 +89,57 @@ namespace Beatitude.Core.MazeGeneration
         /// </summary>
         public DifficultyMetrics Analyze(MazeGrid grid)
         {
-            int optimalPathLength = _solver.GetOptimalLength(grid);
-            
-            var optimalPathOpt = _solver.Solve(grid);
-            var optimalPathSet = new HashSet<MazeCell>();
-            optimalPathOpt.Match(
-                onSome: path => {
-                    foreach (var cell in path) optimalPathSet.Add(cell);
-                    return 0;
-                },
-                onNone: () => 0
-            );
+            var path = _solver.Solve(grid).GetOrElse(null);
+            int optimalPathLength = path?.Count ?? 0;
+            int count = grid.CellCount;
+            int width = grid.Width;
 
-            int deadEndCount = 0;
-            int junctionCount = 0;
-            int totalConnections = 0;
-            int longestDeadEndDepth = 0;
-
-            var allCells = grid.GetAllCells();
-            var deadEnds = new List<MazeCell>();
-
-            foreach (var cell in allCells)
+            // Seed one breadth-first search from the entire solution. The first visit
+            // is the distance to the nearest path cell, even for mazes with loops.
+            Span<int> work = count <= 400 ? stackalloc int[count * 2] : new int[checked(count * 2)];
+            var distance = work.Slice(0, count);
+            var queue = work.Slice(count);
+            distance.Fill(-1);
+            int head = 0, tail = 0;
+            for (int i = 0; i < optimalPathLength; i++)
             {
-                int connections = grid.GetConnectedNeighbors(cell).Count;
-                totalConnections += connections;
+                int index = path[i].Y * width + path[i].X;
+                distance[index] = 0;
+                queue[tail++] = index;
+            }
+            while (head < tail)
+            {
+                int index = queue[head++];
+                var cell = new MazeCell(index % width, index / width);
+                foreach (var direction in DirectionExtensions.All())
+                {
+                    if (!grid.IsConnected(cell, direction)) continue;
+                    var offset = direction.ToVector();
+                    int neighbor = index + offset.X + offset.Y * width;
+                    if (distance[neighbor] >= 0) continue;
+                    distance[neighbor] = distance[index] + 1;
+                    queue[tail++] = neighbor;
+                }
+            }
 
+            int deadEndCount = 0, junctionCount = 0, totalConnections = 0, longestDeadEndDepth = 0;
+            // Disconnected components still contribute degrees but have no depth relative to the path.
+            for (int index = 0; index < count; index++)
+            {
+                var cell = new MazeCell(index % width, index / width);
+                int connections = 0;
+                foreach (var direction in DirectionExtensions.All())
+                    if (grid.IsConnected(cell, direction)) connections++;
+                totalConnections += connections;
                 if (connections == 1)
                 {
                     deadEndCount++;
-                    if (!optimalPathSet.Contains(cell))
-                    {
-                        deadEnds.Add(cell);
-                    }
+                    longestDeadEndDepth = Math.Max(longestDeadEndDepth, distance[index]);
                 }
-                else if (connections >= 3)
-                {
-                    junctionCount++;
-                }
+                else if (connections >= 3) junctionCount++;
             }
 
-            float branchingFactor = grid.CellCount > 0 ? (float)totalConnections / grid.CellCount : 0f;
-
-            foreach (var deadEnd in deadEnds)
-            {
-                int depth = CalculateDeadEndDepth(grid, deadEnd, optimalPathSet);
-                if (depth > longestDeadEndDepth)
-                {
-                    longestDeadEndDepth = depth;
-                }
-            }
+            float branchingFactor = count > 0 ? (float)totalConnections / count : 0f;
 
             float score1 = Normalize(optimalPathLength, grid.CellCount * 0.2f, grid.CellCount * 0.8f);
             float score2 = Normalize(deadEndCount, 0, grid.CellCount * 0.4f);
@@ -155,41 +156,6 @@ namespace Beatitude.Core.MazeGeneration
             normalizedScore = MathExtensions.Clamp01(normalizedScore);
 
             return new DifficultyMetrics(normalizedScore, deadEndCount, junctionCount, branchingFactor, longestDeadEndDepth, optimalPathLength);
-        }
-
-        private int CalculateDeadEndDepth(MazeGrid grid, MazeCell deadEnd, HashSet<MazeCell> optimalPathSet)
-        {
-            if (optimalPathSet.Count == 0) return 0;
-            
-            var queue = new Queue<(MazeCell cell, int depth)>();
-            var visited = new HashSet<MazeCell>();
-
-            queue.Enqueue((deadEnd, 0));
-            visited.Add(deadEnd);
-
-            while (queue.Count > 0)
-            {
-                var currentItem = queue.Dequeue();
-                var current = currentItem.cell;
-                var depth = currentItem.depth;
-
-                if (optimalPathSet.Contains(current))
-                {
-                    return depth;
-                }
-
-                var neighbors = grid.GetConnectedNeighbors(current);
-                foreach (var tuple in neighbors)
-                {
-                    if (!visited.Contains(tuple.neighbor))
-                    {
-                        visited.Add(tuple.neighbor);
-                        queue.Enqueue((tuple.neighbor, depth + 1));
-                    }
-                }
-            }
-
-            return 0;
         }
 
         private float Normalize(float value, float min, float max)

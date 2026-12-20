@@ -18,6 +18,7 @@
                Exclude="$(BeatitudeManagedDir)/Beatitude.Tests.*.dll;$(BeatitudeManagedDir)/Beatitude.EditorTools.dll" />
     <Reference Include="$(BeatitudeEngineDir)/UnityEngine.CoreModule.dll;$(BeatitudeJson)" />
     <Reference Include="../../../Library/ScriptAssemblies/MessagePipe.dll" />
+    <Reference Include="../../../Library/ScriptAssemblies/Unity.InputSystem.dll" />
     <Reference Include="../../../Library/ScriptAssemblies/VContainer.dll" />
     <Reference Include="../../../Library/ScriptAssemblies/UniTask.dll" />
     <Compile Include="$(Fixtures)/Audio/FMODAudioServiceTests.cs;$(Fixtures)/Audio/MusicParameterControllerTests.cs" />

@@ -20,9 +20,9 @@ namespace Beatitude.Gameplay.Level
     /// <summary>
     /// Bridges the game state machine with active gameplay: generates and renders a maze when
     /// entering <see cref="GameplayState"/>, binds player physics and camera bounds, ticks
-    /// <see cref="LevelController"/> each frame, and enters the results state on completion.
+    /// <see cref="LevelController"/> at the fixed simulation rate, and enters the results state on completion.
     /// </summary>
-    public sealed class GameplaySessionRunner : IStartable, ITickable, IDisposable
+    public sealed class GameplaySessionRunner : IStartable, IFixedTickable, ITickable, IDisposable
     {
         private readonly LevelController _levelController;
         private readonly RendererFactory _rendererFactory;
@@ -99,22 +99,33 @@ namespace Beatitude.Gameplay.Level
             }
         }
 
+        private bool Playing => !_disposed && _levelStarted && _playerController.isActiveAndEnabled &&
+            (_gameStateMachine == null || _gameStateMachine.IsInState<GameplayState>());
+
+        /// <summary>Movement publishes cell entries synchronously, including the finish on this tick.</summary>
+        public void FixedTick()
+        {
+            if (!Playing || _levelController.IsCompleted) return;
+
+            _levelController.Tick();
+            _playerController.StepPhysics(LevelController.StepSeconds);
+            if (_levelController.IsCompleted) return; // Finish already recorded the final position.
+
+            var position = _playerController.PhysicsBody.Position;
+            _plan.Race.Sample(_levelController.ElapsedTimeSeconds, position.x, position.y);
+        }
+
         /// <inheritdoc />
         public void Tick()
         {
-            if (_disposed || !_levelStarted)
+            if (Playing)
             {
-                return;
-            }
-
-            if (_gameStateMachine == null || _gameStateMachine.IsInState<GameplayState>())
-            {
-                _levelController.Tick(Time.deltaTime);
-                var position = _playerController.PhysicsBody.Position;
                 var race = _plan.Race;
-                race.Sample(_levelController.ElapsedTimeSeconds, position.x, position.y);
                 if (_rendererFactory.ActiveRenderer is MeshMazeRenderer3D board)
                 {
+                    float blend = RaceClock.Blend(Time.timeAsDouble, Time.fixedTimeAsDouble);
+                    var pearl = _playerController.Present(blend);
+                    float displayTime = RaceClock.PresentationSeconds(_levelController.ElapsedTicks, blend);
                     board.TickGate();
                     if (_plan.HintActive && (!_showingHint || _hintOrigin != _playerController.CurrentCell ||
                         _viaCrystals != _plan.HintViaCrystals))
@@ -124,13 +135,13 @@ namespace Beatitude.Gameplay.Level
                         board.Decor.Hint(_levelController.HintPath(_viaCrystals));
                     }
                     _showingHint = _plan.HintActive;
-                    board.Decor.Step(race.Elapsed, _playerController.WorldPosition, _levelController.Wind,
+                    board.Decor.Step(displayTime, pearl, _levelController.Wind,
                         _levelController.HasActivePortal ? _levelController.Features.Portal : null,
                         _plan.ReducedMotion, _plan.Mastery.Trail, _showingHint);
-                    board.SetPearl(_playerController.WorldPosition, _playerController.CurrentCell, _plan.UseLantern);
+                    board.SetPearl(pearl, _playerController.CurrentCell, _plan.UseLantern);
                     if (race.ShowingGhost)
                     {
-                        var ghost = race.GhostPosition;
+                        var ghost = race.GhostAt(displayTime);
                         board.ShowGhost(ghost.x, ghost.y);
                     }
                     else board.HideGhost();
@@ -205,7 +216,7 @@ namespace Beatitude.Gameplay.Level
             {
                 board.Decor.Begin(grid.Width, (int)biomeType, _activeBiome.Palette.PrimaryBackground,
                     _activeLevelData.Seed, UnityEngine.Camera.main);
-                board.PlaceCrystals(_levelController.Collectibles.GetAll());
+                board.PlaceCrystals(_levelController.Collectibles.GetAll(), _levelController.Features);
             }
 
             MazeCell startCell = grid.StartCell.GetOrElse(new MazeCell(0, 0));
@@ -287,16 +298,19 @@ namespace Beatitude.Gameplay.Level
 
             if (_plan.Campaign && _difficultyProvider != null && _activeLevelData != null)
             {
+                // Exploration needs extra time. Only adjust the learning signal, never the actual race time.
+                int detour = Math.Max(0, evt.ScoringPar - evt.OptimalLength);
                 _difficultyProvider.RecordLevelResult(new LevelResult(
                     evt.CompletionTimeSeconds,
-                    _activeLevelData.TargetTimeSeconds,
-                    retries: _plan.Retries,
+                    _activeLevelData.TargetTimeSeconds + detour * LevelController.SecondsPerMove,
+                    _plan.Retries,
                     evt.CollectiblesFound,
-                    evt.CollectiblesTotal));
+                    evt.CollectiblesTotal,
+                    _plan.UsedAssistance));
             }
 
             var position = _playerController.PhysicsBody.Position;
-            _plan.Race.Finish(evt.CompletionTimeSeconds, evt.MovesUsed, position.x, position.y);
+            _plan.Race.FinishAtTick(evt.CompletionTicks, evt.MovesUsed, position.x, position.y);
             if (_rendererFactory.ActiveRenderer is MeshMazeRenderer3D board) board.HideGhost();
             var race = _plan.Race;
             _plan.Awards = _plan.Mastery.Award(race.Board, _plan.Campaign ? evt.LevelIndex : -1,

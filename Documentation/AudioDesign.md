@@ -22,7 +22,15 @@ The score is original. Its building blocks are a 64-pulse phrase, open fifths, a
 
 For a 20-second version with only the game effects, run `dotnet run --project Tools/ScorePreview/ScorePreview.csproj -c Release -- artifacts/Effects.wav --effects`. The sections begin every four seconds. Listen for two impacts of different strengths, the final crystal response and gate, an ice slide, a portal crossing and the transition from a wind platform onto sand.
 
+## Hear a maze take shape
+
+Each island has a distinct eight-beat pattern with five sounding notes. Pickups introduce notes immediately and add them to a repeating lower voice on the music bus. The final crystal fills the remaining beats on shorter boards. Reaching the arch also completes the phrase, so a direct run still resolves. The Garden plate shifts the pad from a fifth to a ninth on the next downbeat. Restart clears the added voice and restores the fifth.
+
+The built-in score reads progress separately from its bounded queue of individual cues. Master and Music control the repeating notes. Effects controls the pickup sound. With a custom composition, the island answer waits until the second eight beats. The composer preview plays without the extra voice or the plate change. These arrangements use the procedural audio path. The optional live FMOD banks retain their existing sound.
+
 ## Compose on the map
+
+After a clear, choose **Use island theme** to load that island's pattern into the pads. The unlock uses the existing biome completion flags. Earlier clears count and an unlock leaves saved music untouched. **Undo edits** restores the pattern that was present when the music box opened.
 
 Select an island and open **Compose a melody**. Each of the eight pads cycles through Do, Re, Mi, Sol, La and a rest. The playhead follows the audio clock. Reduce motion disables the highlight. A tap sounds through the music bus, so effects can stay muted. During gameplay the custom eight beats alternate with eight beats of the procedural line. Each island's pattern is stored with its mastery data, including in manual cloud backups.
 

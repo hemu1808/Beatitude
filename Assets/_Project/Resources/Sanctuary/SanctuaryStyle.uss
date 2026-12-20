@@ -28,6 +28,9 @@
 .controls-card { max-height: 100%; }
 .controls-card .heading, .controls-actions { flex-shrink: 0; }
 .settings-scroll { min-height: 0; flex-shrink: 1; }
+.tilt-preview { flex-direction: row; align-items: center; margin: 8px 0 2px 0; flex-shrink: 0; justify-content: center; }
+.tilt-dial { width: 80px; height: 80px; flex-shrink: 0; }
+.tilt-readout { min-width: 98px; margin-left: 12px; }
 .controls-actions { flex-direction: row; margin-top: 12px; }
 .controls-actions .primary, .controls-actions .secondary { flex-grow: 1; flex-basis: 0; margin-top: 0; }
 .controls-actions .secondary { margin-right: 8px; }

@@ -179,11 +179,16 @@ namespace Beatitude.Infrastructure.DI
                 return new BootState(async _ =>
                 {
                     await save.LoadAsync();
-                    if (r.Resolve<IDifficultyProvider>() is AdaptiveDifficultyEngine engine)
+                    var difficulty = r.Resolve<IDifficultyProvider>();
+                    if (difficulty is AdaptiveDifficultyEngine engine)
                         engine.Restore(save.CurrentData.Progression.Difficulty);
+                    await r.Resolve<JourneyPlan>().PrepareCampaignAsync(difficulty.GetNextMazeSettings());
                     settings.ApplyLoadedData();
                     progression.ApplyLoadedData();
-                    r.Resolve<SensorSettings>().DeadZone = save.CurrentData.Settings.DeadZone;
+                    var sensors = r.Resolve<SensorSettings>();
+                    sensors.DeadZone = save.CurrentData.Settings.DeadZone;
+                    sensors.SmoothingAlpha = Mathf.Clamp(save.CurrentData.Settings.GyroSmoothing, 0.1f, 0.9f);
+                    r.Resolve<SensorSmoothingFilter>().SetAlpha(sensors.SmoothingAlpha);
                     r.Resolve<InputRouter>().Initialize(settings.InputMode);
                     r.Resolve<SanctuaryChimes>().LoadMusic(save.CurrentData.Mastery);
                     audio.SetMasterVolume(settings.MasterVolume);
@@ -210,7 +215,13 @@ namespace Beatitude.Infrastructure.DI
             builder.Register(r =>
             {
                 var progression = r.Resolve<IProgressionService>();
-                return new LevelCompleteState(async _ => await progression.SaveAsync());
+                var plan = r.Resolve<JourneyPlan>();
+                var difficulty = r.Resolve<IDifficultyProvider>();
+                return new LevelCompleteState(async _ =>
+                {
+                    if (plan.Campaign) await plan.PrepareCampaignAsync(difficulty.GetNextMazeSettings());
+                    await progression.SaveAsync();
+                });
             }, Lifetime.Singleton).AsSelf().As<IGameState>();
 
             builder.Register<GameOverState>(Lifetime.Singleton).AsSelf().As<IGameState>();

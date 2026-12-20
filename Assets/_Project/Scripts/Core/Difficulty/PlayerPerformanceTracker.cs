@@ -48,6 +48,8 @@ namespace Beatitude.Core.Difficulty
             ? (float)_history.Count(r => r.FoundAllCollectibles) / _history.Count
             : 0.0f;
 
+        public int AssistedClears => _history.Count(result => result.Assisted);
+
         /// <summary>Clears all recorded performance history.</summary>
         public void Clear() => _history.Clear();
     }

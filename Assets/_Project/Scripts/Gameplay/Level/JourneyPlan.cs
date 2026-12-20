@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Beatitude.Core.Difficulty;
 using Beatitude.Core.MazeGeneration;
 using Beatitude.Core.MazeGeneration.Seed;
@@ -33,6 +34,7 @@ namespace Beatitude.Gameplay.Level
         {
             // The player may cross the arch before the renderer's next tick.
             Race.Assisted = true;
+            if (Campaign && _save != null) _save.CurrentData.Progression.AttemptHint = true;
             _hintUntil = Race.Elapsed + 5f;
         }
 
@@ -41,7 +43,13 @@ namespace Beatitude.Gameplay.Level
         public bool Campaign => !Daily && Challenge == null;
         public bool Daily { get; private set; }
         public int Retries { get; private set; }
-        public void Restart() => Retries++;
+        public bool UsedAssistance => Race.Assisted || (Campaign && _save?.CurrentData.Progression.AttemptHint == true);
+
+        public void Restart()
+        {
+            Retries++;
+            if (Campaign && _save != null) _save.CurrentData.Progression.AttemptRetries = Retries;
+        }
         public int Streak => _save.CurrentData.DailyChallenge.CurrentStreak;
         public bool CompletedToday => _save.CurrentData.DailyChallenge.LastCompletedSeed == _daily.GetTodaySeed();
         public string StartError { get; set; }
@@ -73,17 +81,57 @@ namespace Beatitude.Gameplay.Level
                     Biome = BiomeType.Garden, CollectibleCount = 3, RouteTiming = true };
 
             index = Math.Max(0, index);
+            var progress = _save?.CurrentData.Progression;
+            bool current = progress != null && progress.CurrentLevel == index;
+            var board = CampaignBoard(index, settings, current ? progress.AttemptBoard : null);
+            if (current)
+            {
+                progress.AttemptBoard = board.Code;
+                Retries = Math.Min(1000, Math.Max(0, progress.AttemptRetries));
+            }
+            return new LevelData
+            {
+                LevelIndex = index, Seed = board.Seed, Biome = (BiomeType)board.Biome,
+                Width = board.Size, Height = board.Size, CollectibleCount = board.Crystals, RouteTiming = true
+            };
+        }
+
+        // Prepare the next code at boot and before committing a campaign clear. The worker
+        // receives only values and an immutable string, never the live save or a Unity object.
+        public async Task PrepareCampaignAsync(DifficultySettings settings)
+        {
+            var progress = _save.CurrentData.Progression;
+            int index = progress.CurrentLevel;
+            if (index < Sizes.Length) return;
+            string saved = progress.AttemptBoard;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            var board = await Task.FromResult(CampaignBoard(index, settings, saved));
+#else
+            var board = await Task.Run(() => CampaignBoard(index, settings, saved));
+#endif
+            if (progress.CurrentLevel == index && progress.AttemptBoard == saved)
+                progress.AttemptBoard = board.Code;
+        }
+
+        private static MazeChallenge CampaignBoard(int index, DifficultySettings settings, string code)
+        {
             bool guided = index < Sizes.Length;
             int chapterLimit = Math.Min(8 + index / 5, 12);
-            int size = guided ? Sizes[index] : Math.Min(chapterLimit, settings.MazeWidth);
-            return new LevelData
+            int size = guided ? Sizes[index] : Math.Max(5, Math.Min(chapterLimit, settings.MazeWidth));
+            var level = new LevelData
             {
                 LevelIndex = index, Width = size, Height = size,
                 Seed = guided ? Seeds[index] : unchecked(1001 + index * 7919),
                 Biome = (BiomeType)((index / 5) % 5),
-                CollectibleCount = guided ? (index < 3 ? 2 : 3) : settings.CollectibleCount,
+                CollectibleCount = guided ? (index < 3 ? 2 : 3) : Math.Max(2, Math.Min(MazeChallenge.MaxCrystals, settings.CollectibleCount)),
                 RouteTiming = true
             };
+
+            if (!guided && MazeChallenge.TryParse(code, out var saved) &&
+                saved.Biome == (int)level.Biome && saved.Size <= chapterLimit)
+                return saved;
+            if (!guided) level.Seed = CampaignSelector.SelectSeed(level, settings.TargetDifficultyScore);
+            return new MazeChallenge(level.Seed, (int)level.Biome, level.Width, level.CollectibleCount);
         }
 
         public void Complete(int seed, float difficulty)
@@ -92,7 +140,11 @@ namespace Beatitude.Gameplay.Level
             if (Challenge != null) return;
             if (Campaign)
             {
-                _save.CurrentData.Progression.Difficulty = difficulty;
+                var progress = _save.CurrentData.Progression;
+                progress.Difficulty = difficulty;
+                progress.AttemptBoard = null;
+                progress.AttemptRetries = 0;
+                progress.AttemptHint = false;
                 return;
             }
             var record = _save.CurrentData.DailyChallenge;

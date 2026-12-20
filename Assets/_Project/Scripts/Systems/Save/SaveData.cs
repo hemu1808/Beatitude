@@ -49,6 +49,20 @@ namespace Beatitude.Systems.Save
             Leaderboard != null && Leaderboard.All(entry => entry != null && ValidLevel(entry.LevelIndex) &&
                 ValidValue(entry.Score) && ValidValue(entry.CompletionTimeSeconds));
 
+        // Copy the live graph at the call site. The worker exclusively owns this copy.
+        internal SaveData Snapshot()
+        {
+            var copy = (SaveData)MemberwiseClone();
+            copy.Progression = Progression?.Snapshot();
+            copy.Settings = Settings?.Snapshot();
+            copy.DailyChallenge = DailyChallenge?.Snapshot();
+            copy.Mastery = Mastery?.Snapshot();
+            copy.Analytics = Analytics?.Snapshot();
+            copy.PersonalBests = PersonalBests?.ConvertAll(item => item?.Snapshot());
+            copy.Leaderboard = Leaderboard?.ConvertAll(item => item?.Snapshot());
+            return copy;
+        }
+
         private static bool ValidLevel(int level) => level >= 0 && level <= 1000000;
         private static bool ValidValue(float value) => value >= 0f && !float.IsInfinity(value);
         private static bool Unit(float value) => value >= 0f && value <= 1f;
@@ -81,10 +95,16 @@ namespace Beatitude.Systems.Save
     [JsonObject(MemberSerialization.OptIn)]
     public sealed class MazeBest
     {
+        internal MazeBest Snapshot() => (MazeBest)MemberwiseClone();
+
         public const int Capacity = 10;
 
         [JsonProperty("code")] public string Code { get; set; }
         [JsonProperty("seconds")] public float Seconds { get; set; }
+        [JsonProperty("ticks", DefaultValueHandling = DefaultValueHandling.Ignore)]
+        public int CompletionTicks { get; set; }
+        [JsonProperty("clockVersion", DefaultValueHandling = DefaultValueHandling.Ignore)]
+        public int ClockVersion { get; set; }
         [JsonProperty("moves")] public int Moves { get; set; }
         [JsonProperty("ghost")] public string Ghost { get; set; }
     }
@@ -95,6 +115,25 @@ namespace Beatitude.Systems.Save
     [JsonObject(MemberSerialization.OptIn)]
     public sealed class ProgressionSaveData
     {
+        internal ProgressionSaveData Snapshot()
+        {
+            var copy = (ProgressionSaveData)MemberwiseClone();
+            if (UnlockedBiomes != null) copy.UnlockedBiomes = new List<int>(UnlockedBiomes);
+            if (LevelBestScores != null) copy.LevelBestScores = new Dictionary<int, float>(LevelBestScores);
+            if (LevelBestTimes != null) copy.LevelBestTimes = new Dictionary<int, float>(LevelBestTimes);
+            return copy;
+        }
+
+        // Optional checkpoint for the active campaign slot. Daily and practice runs leave it alone.
+        [JsonProperty("attemptBoard", NullValueHandling = NullValueHandling.Ignore)]
+        public string AttemptBoard { get; set; }
+
+        [JsonProperty("attemptRetries", DefaultValueHandling = DefaultValueHandling.Ignore)]
+        public int AttemptRetries { get; set; }
+
+        [JsonProperty("attemptHint", DefaultValueHandling = DefaultValueHandling.Ignore)]
+        public bool AttemptHint { get; set; }
+
         [JsonProperty("difficulty")]
         public float Difficulty { get; set; } = 0.35f;
 
@@ -120,6 +159,8 @@ namespace Beatitude.Systems.Save
     [JsonObject(MemberSerialization.OptIn)]
     public sealed class SettingsSaveData
     {
+        internal SettingsSaveData Snapshot() => (SettingsSaveData)MemberwiseClone();
+
         [JsonProperty("masterVolume")]
         public float MasterVolume { get; set; } = 1.0f;
 
@@ -166,6 +207,8 @@ namespace Beatitude.Systems.Save
     [JsonObject(MemberSerialization.OptIn)]
     public sealed class DailyChallengeSaveData
     {
+        internal DailyChallengeSaveData Snapshot() => (DailyChallengeSaveData)MemberwiseClone();
+
         [JsonProperty("lastCompletedSeed")]
         public int LastCompletedSeed { get; set; }
 
@@ -182,6 +225,8 @@ namespace Beatitude.Systems.Save
     [JsonObject(MemberSerialization.OptIn)]
     public sealed class LeaderboardEntrySaveData
     {
+        internal LeaderboardEntrySaveData Snapshot() => (LeaderboardEntrySaveData)MemberwiseClone();
+
         [JsonProperty("levelIndex")]
         public int LevelIndex { get; set; }
 
@@ -201,6 +246,8 @@ namespace Beatitude.Systems.Save
     [JsonObject(MemberSerialization.OptIn)]
     public sealed class PlayerAnalyticsSaveData
     {
+        internal PlayerAnalyticsSaveData Snapshot() => (PlayerAnalyticsSaveData)MemberwiseClone();
+
         [JsonProperty("totalPlayTimeSeconds")]
         public float TotalPlayTimeSeconds { get; set; }
 

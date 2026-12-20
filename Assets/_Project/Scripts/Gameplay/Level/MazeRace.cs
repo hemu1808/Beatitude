@@ -58,8 +58,15 @@ namespace Beatitude.Gameplay.Level
         }
 
         public (float x, float y) GhostPosition => _playback.At(Elapsed);
+        public (float x, float y) GhostAt(float seconds) => _playback.At(seconds);
 
-        public void Finish(float seconds, int moves, float x, float y)
+        public void FinishAtTick(int ticks, int moves, float x, float y) =>
+            Finish(RaceClock.Seconds(ticks), moves, x, y, ticks);
+
+        // Legacy callers may supply durations between ticks. Never invent timing metadata for them.
+        public void Finish(float seconds, int moves, float x, float y) => Finish(seconds, moves, x, y, 0);
+
+        private void Finish(float seconds, int moves, float x, float y, int ticks)
         {
             if (_recording == null || !(seconds > 0f && seconds < float.PositiveInfinity)) return;
             Sample(seconds, x, y);
@@ -70,11 +77,14 @@ namespace Beatitude.Gameplay.Level
             }
             var entries = _save.CurrentData.PersonalBests;
             if (Previous != null) entries.Remove(Previous);
-            Improved = Previous == null || seconds < Previous.Seconds;
+            Improved = Previous == null || (ticks > 0 && Previous.ClockVersion == RaceClock.Version &&
+                Previous.CompletionTicks > 0 ? ticks < Previous.CompletionTicks : seconds < Previous.Seconds);
             Finished = new MazeBest
             {
                 Code = Board.Code,
                 Seconds = seconds,
+                CompletionTicks = ticks,
+                ClockVersion = ticks > 0 ? RaceClock.Version : 0,
                 Moves = moves,
                 Ghost = seconds <= GhostTrack.MaxSeconds ? _recording.Finish(x, y) : null
             };

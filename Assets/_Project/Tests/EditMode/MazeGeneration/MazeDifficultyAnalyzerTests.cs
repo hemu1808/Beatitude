@@ -31,6 +31,34 @@ namespace Beatitude.Tests.EditMode.MazeGeneration
         }
 
         [Test]
+        public void Analyze_UsesNearestSolutionCellAndIgnoresUnreachableDepth()
+        {
+            var grid = new MazeGrid(5, 4);
+            grid.SetStart(0, 0);
+            grid.SetEnd(4, 0);
+            for (int x = 0; x < 4; x++) grid.Connect(new MazeCell(x, 0), Direction.East);
+            grid.Connect(new MazeCell(0, 0), Direction.North);
+            grid.Connect(new MazeCell(1, 0), Direction.North);
+            grid.Connect(new MazeCell(0, 1), Direction.East);
+            grid.Connect(new MazeCell(1, 1), Direction.North);
+            grid.Connect(new MazeCell(1, 2), Direction.East);
+            // A disconnected corridor contributes two more leaves.
+            grid.Connect(new MazeCell(3, 3), Direction.East);
+            var metrics = _analyzer.Analyze(grid);
+            Assert.AreEqual(5, metrics.OptimalPathLength);
+            Assert.AreEqual(3, metrics.LongestDeadEndDepth);
+            Assert.AreEqual(4, metrics.DeadEndCount);
+            Assert.AreEqual(2, metrics.JunctionCount);
+            Assert.AreEqual(1f, metrics.BranchingFactor);
+
+            grid.SetEnd(4, 3);
+            var unreachable = _analyzer.Analyze(grid);
+            Assert.AreEqual(0, unreachable.OptimalPathLength);
+            Assert.AreEqual(0, unreachable.LongestDeadEndDepth);
+            Assert.AreEqual(metrics.DeadEndCount, unreachable.DeadEndCount);
+        }
+
+        [Test]
         public void Analyze_SmallMaze_ReturnsValidMetrics()
         {
             var grid = CreateAndGenerate(5, 5, new RecursiveBacktrackerAlgorithm());

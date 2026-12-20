@@ -15,6 +15,33 @@ namespace Beatitude.Tests.EditMode.Input
     [TestFixture]
     public sealed class InputRouterTests
     {
+        [Test]
+        public void BoardDrag_RejectsOtherPointersAndClearsSteeringOnInterruption()
+        {
+            var touch = new TouchJoystickInputProvider(new SensorSettings { Sensitivity = 2 });
+            Assert.IsFalse(touch.BeginDrag(1, Vector2.zero, 0));
+            touch.Enable();
+            touch.MoveDrag(1, Vector2.right * 100);
+            Assert.AreEqual(Vector2.zero, touch.GetTiltVector());
+
+            Assert.IsTrue(touch.BeginDrag(2, Vector2.zero, 160));
+            Assert.IsFalse(touch.BeginDrag(3, Vector2.left, 160));
+            touch.MoveDrag(3, Vector2.right * 100);
+            Assert.AreEqual(Vector2.zero, touch.GetTiltVector());
+            touch.MoveDrag(2, new Vector2(60, 80));
+            Assert.AreEqual(.6f, touch.GetTiltVector().x, .0001f);
+            Assert.AreEqual(.8f, touch.GetTiltVector().y, .0001f);
+
+            touch.CancelDrag();
+            touch.MoveDrag(2, Vector2.one);
+            Assert.AreEqual(Vector2.zero, touch.GetTiltVector());
+            Assert.IsTrue(touch.BeginDrag(4, Vector2.zero, 160));
+            touch.MoveDrag(4, Vector2.up * 40);
+            touch.Disable();
+            Assert.IsFalse(touch.IsDragging);
+            Assert.AreEqual(Vector2.zero, touch.GetTiltVector());
+        }
+
         private sealed class FakeMotionInputProvider : IMotionInputProvider
         {
             public FakeMotionInputProvider(string displayName, int priority, bool isAvailable, Vector2 tilt)

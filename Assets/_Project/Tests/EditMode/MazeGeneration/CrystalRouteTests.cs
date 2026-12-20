@@ -26,6 +26,7 @@ namespace Beatitude.Tests.EditMode.MazeGeneration
             var registry = new CollectibleRegistry();
             var crystals = loader.PlaceCrystals(grid, level, registry, features);
             var guide = new CrystalRoute(grid, crystals, features.Gate, features.Portal);
+            Assert.AreEqual(optimal, guide.FullCollectionMoves);
             var path = new List<MazeCell>();
             var cell = grid.StartCell.GetOrElse(default);
             var exit = grid.EndCell.GetOrElse(default);
@@ -55,6 +56,7 @@ namespace Beatitude.Tests.EditMode.MazeGeneration
                     grid.Connect(cell, features.Gate.Value.wall);
                     // Requesting a first hint after the wall opened must produce the same route.
                     var late = new CrystalRoute(grid, crystals, features.Gate);
+                    Assert.AreEqual(optimal, late.FullCollectionMoves);
                     var latePath = new List<MazeCell>();
                     guide.Hint(cell, true, path);
                     late.Hint(cell, true, latePath);
@@ -80,6 +82,7 @@ namespace Beatitude.Tests.EditMode.MazeGeneration
             var middle = new MazeCell(2, 0);
             var items = new[] { Crystal(entry), Crystal(landing), Crystal(middle) };
             var guide = new CrystalRoute(grid, items, portal: (entry, landing));
+            Assert.AreEqual(7, guide.FullCollectionMoves);
             var path = new List<MazeCell>();
             guide.Hint(default, false, path);
             CollectionAssert.AreEqual(new[] { default(MazeCell), entry }, path);
@@ -98,6 +101,7 @@ namespace Beatitude.Tests.EditMode.MazeGeneration
             var grid = Corridor(4);
             grid.SetEnd(2, 0);
             var guide = new CrystalRoute(grid, new[] { Crystal(new MazeCell(3, 0)) });
+            Assert.AreEqual(-1, guide.FullCollectionMoves);
             Assert.IsNull(guide.Next(default, 1, false));
             Assert.IsNull(guide.Next(new MazeCell(4, 0), 0, false));
             Assert.IsNull(guide.Next(default, 2, false));

@@ -23,6 +23,10 @@ namespace Beatitude.Core.Sound
             public bool Bed;
         }
 
+        // One eight-beat answer per island. Each has five sounding beats, one per possible pickup.
+        private static readonly string[] Themes = { "10403201", "20350401", "30540201", "40105201", "50420301" };
+        public static string IslandTheme(int biome) => biome >= 0 && biome < Themes.Length ? Themes[biome] : null;
+
         // Open fifths underneath an irregular pentatonic phrase, with space for the player.
         private static readonly int[] Bass = { 0, -5, -3, 0, 5, -3, -5, 0 };
         private static readonly int[] Phrase = { 19, -1, 14, -1, -1, 16, 12, -1, 9, -1, -1, 19, 21, -1, 14, -1 };
@@ -40,7 +44,7 @@ namespace Beatitude.Core.Sound
         }
 
         // Separate polyphony budgets keep repeated taps from cancelling a cadence or its accompaniment.
-        private const int ScoreVoices = 14, EffectEnd = 34, CadenceVoices = 8;
+        private const int ScoreVoices = 18, EffectEnd = ScoreVoices + 20, CadenceVoices = 8;
         private readonly Voice[] _voices = new Voice[EffectEnd + CadenceVoices];
         private readonly PearlFoley _foley;
         private readonly Gesture[] _queue = new Gesture[32];
@@ -54,6 +58,9 @@ namespace Beatitude.Core.Sound
         public volatile float Pan;
         // Immutable strings cross the thread boundary as one value. Only the consumer owns the beat clock.
         private volatile string _melody;
+        // The producer updates musical progress independently of the bounded one-shot queue.
+        private volatile int _revealed = -1;
+        private volatile bool _plateOpen;
         private volatile bool _preview;
         private int _restart;
         private volatile int _step = -1;
@@ -81,7 +88,7 @@ namespace Beatitude.Core.Sound
         {
             if (key >= 1 && key <= 5) Enqueue(new Gesture { Key = key });
         }
-        public volatile float Master = 1, Music = .8f, Effects = 1, Presence = .65f, Speed, Progress, Tension;
+        public volatile float Master = 1, Music = .8f, Effects = 1, Presence = .65f, Speed, WallSlide, Progress, Tension;
 
         public SanctuaryScore(int rate)
         {
@@ -95,8 +102,27 @@ namespace Beatitude.Core.Sound
             _room = new Space(rate, .76f);
         }
 
-        public void Play(Strike cue, float pan = 0, float strength = 1) =>
+        public void RestoreArrangement(SanctuaryScore previous)
+        {
+            _revealed = previous._revealed;
+            _plateOpen = previous._plateOpen;
+        }
+
+        public void Play(Strike cue, float pan = 0, float strength = 1)
+        {
+            if (cue == Strike.Arrive)
+            {
+                _revealed = 0;
+                _plateOpen = false;
+            }
+            else if (_revealed >= 0)
+            {
+                if (cue == Strike.Gem) _revealed = Math.Min(5, _revealed + 1);
+                if (cue == Strike.FullSet || cue == Strike.Resolve) _revealed = 5;
+                if (cue == Strike.Turn) _plateOpen = true;
+            }
             Enqueue(new Gesture { Cue = cue, Pan = Unit((pan + 1) * .5f) - .5f, Strength = Unit(strength) });
+        }
 
         private void Enqueue(Gesture gesture)
         {
@@ -189,7 +215,16 @@ namespace Beatitude.Core.Sound
                         Note(7, .077f, 3.6f, -pan, .16f, attack: .025f);
                         Note(24, .069f, 3.2f, -pan * .6f, .34f, attack: .024f);
                     }
-                    int key = Steps[_pickup++ % Steps.Length];
+                    // Each pickup introduces its part of the repeating answer immediately.
+                    int ordinal = _pickup++ % 5;
+                    int key = Steps[0];
+                    foreach (char note in Themes[_world])
+                    {
+                        if (note == '0') continue;
+                        if (ordinal-- > 0) continue;
+                        key = Steps[note - '1'];
+                        break;
+                    }
                     Note(key, .145f, 2.9f, pan - .14f);
                     Note(key + 12, .054f, 1.7f, pan + .29f, .068f);
                     break;
@@ -226,11 +261,14 @@ namespace Beatitude.Core.Sound
         {
             int beat = _beat++ & 63;
             _countdown = (int)(_rate * Pulse[_world] * (1 - .13f * Unit(Tension)));
+            int revealed = _preview ? -1 : _revealed;
             if ((beat & 3) == 0)
             {
                 int bass = Bass[(beat >> 2) & 7];
                 Note(bass - 12, .39f, 10, -.09f, music: true, pad: true, attack: 1.26f);
-                Note(bass - 5, .189f, 9, .25f, .28f, true, true, 1.41f);
+                // The plate opens the interval from a fifth to a ninth on the next downbeat.
+                int harmony = revealed >= 0 && _plateOpen ? 2 : -5;
+                Note(bass + harmony, .189f, 9, .25f, .28f, true, true, 1.41f);
             }
             // During play, let the original phrase answer the player's eight notes.
             _step = beat % 8;
@@ -242,6 +280,19 @@ namespace Beatitude.Core.Sound
                     Note(Steps[key - 1], _preview ? .153f : .092f, 3.1f, (beat & 1) == 0 ? -.27f : .27f,
                         music: true, attack: .012f);
                 return;
+            }
+            // Bring in the island answer an octave below the lead. Let custom phrases
+            // play alone for eight beats before the answer returns.
+            if (revealed > 0)
+            {
+                string theme = Themes[_world];
+                int key = theme[_step] - '0';
+                int earlier = 0;
+                for (int i = 0; i < _step; i++)
+                    if (theme[i] != '0') earlier++;
+                if (key > 0 && earlier < revealed)
+                    Note(Steps[key - 1] - 12, .098f, 2.8f, (beat & 1) == 0 ? -.23f : .23f,
+                        music: true, attack: .035f);
             }
             int pitch = Phrase[(beat + _world * 3 + (beat >> 4) * 5) % Phrase.Length];
             if (pitch >= 0)
@@ -273,7 +324,7 @@ namespace Beatitude.Core.Sound
             }
 
             float gain = Unit(Master), music = Unit(Music), fx = Unit(Effects), presence = Unit(Presence);
-            _foley.SetContact(Surface, Pan, world);
+            _foley.SetContact(Surface, Pan, world, Unit(WallSlide));
             float speed = Unit(Speed) * Unit((presence - .7f) * 4);
             for (int i = 0; i < data.Length; i += channels)
             {

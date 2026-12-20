@@ -16,6 +16,7 @@ namespace Beatitude.Gameplay.Input
         private readonly SensorSmoothingFilter _filter;
         private readonly SensorSettings _settings;
         private bool _isEnabled;
+        private int _calibrationRevision;
         private AttitudeSensor _ownedSensor;
 
         public GyroscopeInputProvider(
@@ -77,34 +78,40 @@ namespace Beatitude.Gameplay.Input
         /// </summary>
         public Vector2 ProcessAttitudeSample(Quaternion rawAttitude)
         {
-            // 1. Apply calibration offset relative to neutral reference orientation
-            Quaternion calibrated = _calibrator.ApplyCalibration(rawAttitude);
+            if (!GyroCalibrator.IsUsable(rawAttitude))
+            {
+                _filter.Reset();
+                return Vector2.zero;
+            }
+            if (_calibrationRevision != _calibrator.Revision)
+            {
+                _filter.Reset();
+                _calibrationRevision = _calibrator.Revision;
+            }
 
-            // 2. Gimbal-lock-free tilt extraction by projecting the calibrated Up vector
-            Vector3 up = calibrated * Vector3.up;
-            float rollDegrees = Mathf.Atan2(-up.x, up.y) * Mathf.Rad2Deg;
-            float pitchDegrees = Mathf.Atan2(up.z, up.y) * Mathf.Rad2Deg;
+            // The input system already compensates for display orientation. Project the
+            // screen normal in the neutral frame so twisting around local Z cannot steer.
+            Quaternion calibrated = _calibrator.ApplyCalibration(rawAttitude.normalized);
+            Vector3 normal = calibrated * Vector3.forward;
+            float rollDegrees = Mathf.Atan2(normal.x, normal.z) * Mathf.Rad2Deg;
+            float pitchDegrees = Mathf.Atan2(-normal.y, normal.z) * Mathf.Rad2Deg;
 
-            // 3. Normalize by configured max tilt angle
+            // Normalize by configured max tilt angle
             float maxAngle = Mathf.Max(5f, _settings.MaxTiltAngleDegrees);
             var rawTilt = new Vector2(
                 Mathf.Clamp(rollDegrees / maxAngle, -1f, 1f),
                 Mathf.Clamp(pitchDegrees / maxAngle, -1f, 1f));
 
-            // 4. Apply EMA low-pass smoothing filter
+            // Apply EMA low-pass smoothing filter
             Vector2 smoothed = _filter.Filter(rawTilt);
 
-            // 5. Apply continuous radial dead zone
+            // Apply continuous radial dead zone
             Vector2 deadZoned = ApplyRadialDeadZone(smoothed, _settings.DeadZone);
 
-            // 6. Apply non-linear precision response curve (surgical precision near center, full authority at edge)
+            // Apply the precision curve after the dead zone.
             Vector2 curved = ApplyPrecisionCurve(deadZoned, _settings.ResponseCurveExponent);
 
-            // 7. Apply user sensitivity multiplier and clamp to unit square [-1, 1]
-            curved *= _settings.Sensitivity;
-            return new Vector2(
-                Mathf.Clamp(curved.x, -1f, 1f),
-                Mathf.Clamp(curved.y, -1f, 1f));
+            return _settings.ApplySensitivity(curved);
         }
 
         private static Vector2 ApplyRadialDeadZone(Vector2 input, float deadZone)

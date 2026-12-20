@@ -105,6 +105,9 @@ namespace Beatitude.Infrastructure.Events
         /// </summary>
         public float CompletionTimeSeconds { get; init; }
 
+        /// <summary>Exact finishing step of the fixed-rate simulation.</summary>
+        public int CompletionTicks { get; init; }
+
         /// <summary>
         /// Gets the number of moves used to complete the level.
         /// </summary>
@@ -124,6 +127,9 @@ namespace Beatitude.Infrastructure.Events
         /// Gets the optimal length to complete the level.
         /// </summary>
         public int OptimalLength { get; init; }
+
+        /// <summary>Move target used for efficiency, including required detours on a full collection.</summary>
+        public int ScoringPar { get; init; }
 
         /// <summary>
         /// Gets the score achieved for completing the level.

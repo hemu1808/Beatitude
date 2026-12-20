@@ -50,6 +50,26 @@ namespace Beatitude.Tests.EditMode.Difficulty
         }
 
         [Test]
+        public void AssistedClearsAndRetriesDoNotIncreaseDifficultyOrBuildSpeedStreaks()
+        {
+            var engine = new AdaptiveDifficultyEngine(initialDifficulty: .45f);
+            engine.RecordLevelResult(new LevelResult(10, 30, 0, 3, 3));
+            float peak = engine.CurrentDifficultyScore;
+            engine.RecordLevelResult(new LevelResult(10, 30, 0, 3, 3, assisted: true));
+            Assert.LessOrEqual(engine.CurrentDifficultyScore, peak);
+            Assert.AreEqual(0, engine.MasteryStreak);
+            engine.RecordLevelResult(new LevelResult(10, 30, 0, 3, 3, assisted: true));
+            Assert.Less(engine.CurrentDifficultyScore, peak);
+            float afterHints = engine.CurrentDifficultyScore;
+            engine.RecordLevelResult(new LevelResult(10, 30, 2, 3, 3));
+            Assert.Less(engine.CurrentDifficultyScore, afterHints);
+            Assert.AreEqual(0, engine.MasteryStreak);
+            for (int i = 0; i < 5; i++) engine.RecordLevelResult(new LevelResult(10, 30, 0, 3, 3));
+            Assert.AreEqual(0, engine.Tracker.AssistedClears);
+            Assert.Greater(engine.CurrentDifficultyScore, peak);
+        }
+
+        [Test]
         public void AccessibilitySettings_ClampsRangesAndAppliesColorBlindTransforms()
         {
             var settings = new AccessibilitySettings

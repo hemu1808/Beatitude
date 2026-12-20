@@ -59,6 +59,9 @@ namespace Beatitude.Tests.EditMode.Systems
             Assert.AreEqual(1, read.Pearl);
             Assert.AreEqual(1, read.Trail);
             Assert.AreEqual(5, read.Atlas.Count);
+            for (int i = 0; i < 5; i++)
+                Assert.AreEqual(Beatitude.Core.Sound.SanctuaryScore.IslandTheme(i), read.UnlockedTheme(i));
+            Assert.IsNull(new Mastery().UnlockedTheme(0));
             Assert.AreEqual("12540301", read.Melody(3));
             Assert.AreEqual("00120005", read.Melody(4));
             Assert.IsNull(read.Melody(0));
@@ -192,7 +195,7 @@ namespace Beatitude.Tests.EditMode.Systems
             var race = new Beatitude.Gameplay.Level.MazeRace(_saveService);
             race.Begin(new Beatitude.Gameplay.Level.LevelData { Width = 5, Height = 5, Seed = 1001, CollectibleCount = 2 });
             race.Sample(0.5f, 0.5f, 0.5f);
-            race.Finish(1.2f, 10, 1f, 1f);
+            race.FinishAtTick(60, 10, 1f, 1f);
             _saveService.CurrentData.Progression.CurrentLevel = 12;
             await _saveService.SaveAsync();
             using var reopened = new LocalSaveService(_migrationService, _tempDirectory);
@@ -201,11 +204,27 @@ namespace Beatitude.Tests.EditMode.Systems
             Assert.AreEqual("B1-0000-7T80-5K", record.Code);
             Assert.IsNotEmpty(record.Ghost);
             Assert.AreEqual(1.2f, record.Seconds);
+            Assert.AreEqual(60, record.CompletionTicks);
+            Assert.AreEqual(Beatitude.Core.MazeGeneration.RaceClock.Version, record.ClockVersion);
             File.WriteAllText(reopened.SaveFilePath, File.ReadAllText(reopened.SaveFilePath).Replace(record.Ghost, "bad"));
             await reopened.LoadAsync();
             Assert.AreEqual(12, reopened.CurrentData.Progression.CurrentLevel);
             Assert.IsNull(reopened.CurrentData.PersonalBests[0].Ghost);
             Assert.AreEqual(1.2f, reopened.CurrentData.PersonalBests[0].Seconds);
+        }
+
+        [TestCase("")]
+        [TestCase(",'ticks':60,'clockVersion':1")]
+        [TestCase(",'ticks':61,'clockVersion':99")]
+        [TestCase(",'ticks':{},'clockVersion':1")]
+        public void LegacyOrInconsistentTiming_PreservesOriginalSeconds(string metadata)
+        {
+            string json = "{'version':2,'progression':{'currentLevel':18},'personalBests':[" +
+                "{'code':'B1-0000-7T80-5K','moves':10,'seconds':1.213" + metadata + "}]}";
+            var record = _migrationService.MigrateAndDeserialize(json).Value.PersonalBests[0];
+            Assert.AreEqual(1.213f, record.Seconds);
+            Assert.AreEqual(0, record.CompletionTicks);
+            Assert.AreEqual(0, record.ClockVersion);
         }
 
         [Test]
@@ -226,6 +245,197 @@ namespace Beatitude.Tests.EditMode.Systems
             var invalid = new SaveData { Settings = null };
             Assert.AreEqual(SaveError.InvalidData, (await _saveService.SaveResultAsync(invalid)).Error);
             CollectionAssert.AreEqual(original, File.ReadAllBytes(_saveService.SaveFilePath));
+        }
+
+        [Test]
+        public async Task CampaignAttempt_PreservesBoardAndLearningHistoryAcrossModesAndReload()
+        {
+            var progress = _saveService.CurrentData.Progression;
+            progress.CurrentLevel = 17;
+            var plan = new Beatitude.Gameplay.Level.JourneyPlan(_saveService);
+            var settings = new Beatitude.Core.Difficulty.AdaptiveDifficultyEngine(initialDifficulty: .55f).GetNextMazeSettings();
+            await plan.PrepareCampaignAsync(settings);
+            Assert.IsNotEmpty(progress.AttemptBoard);
+            var selected = plan.Create(17, settings);
+            plan.Race.Begin(selected);
+            plan.RequestHint();
+            plan.Restart();
+            plan.Select(true, DateTime.UtcNow);
+            Assert.IsTrue(plan.Create(17, settings).IsDaily);
+            plan.Complete(123, 1f);
+            await _saveService.SaveAsync();
+            await _saveService.LoadAsync();
+            var reopened = new Beatitude.Gameplay.Level.JourneyPlan(_saveService);
+            var changed = new Beatitude.Core.Difficulty.AdaptiveDifficultyEngine(initialDifficulty: .9f).GetNextMazeSettings();
+            var attempt = reopened.Create(17, changed);
+            reopened.Race.Begin(attempt);
+            Assert.AreEqual(selected.Seed, attempt.Seed);
+            Assert.AreEqual(selected.CollectibleCount, attempt.CollectibleCount);
+            Assert.AreEqual(1, reopened.Retries);
+            Assert.IsTrue(reopened.UsedAssistance);
+            Assert.IsFalse(reopened.Race.Assisted, "A fresh unassisted run is still eligible for a ghost.");
+            reopened.Complete(attempt.Seed, .45f);
+            Assert.IsNull(_saveService.CurrentData.Progression.AttemptBoard);
+            Assert.IsFalse(reopened.UsedAssistance);
+            Assert.AreEqual(0, reopened.Retries);
+        }
+
+        private static SaveData LargeJourney(int count)
+        {
+            var data = new SaveData();
+            data.Progression.CurrentLevel = count;
+            data.Progression.HighestUnlockedLevel = count;
+            for (int i = 0; i < count; i++)
+            {
+                data.Progression.LevelBestScores.Add(i, 1000f + i);
+                data.Progression.LevelBestTimes.Add(i, i + .25f);
+            }
+            return data;
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task LongCampaign_OnlyChangedPagesAreWrittenAndBackupsKeepTheirOwnHistory(bool encrypted)
+        {
+            var data = LargeJourney(1050);
+            data.Progression.LevelBestScores.Remove(1);
+            data.Progression.LevelBestTimes.Remove(2);
+            _saveService.EnableEncryption = encrypted;
+            Assert.IsTrue((await _saveService.SaveResultAsync(data)).IsSuccess);
+            string folder = Path.Combine(_tempDirectory, "save.history");
+            string[] originals = Directory.GetFiles(folder, "*.page");
+            Assert.AreEqual(2, originals.Length);
+            foreach (var path in originals)
+                Assert.AreEqual(encrypted, File.ReadAllText(path).StartsWith("ENC1:", StringComparison.Ordinal));
+            var primary = File.ReadAllText(_saveService.SaveFilePath);
+            if (!encrypted)
+            {
+                Assert.Less(primary.Length, 5000);
+                Assert.AreEqual(SaveError.NewerVersion, _migrationService.MigrateAndDeserialize(primary).Error);
+            }
+            data.Settings.MusicVolume = .7f;
+            await _saveService.SaveAsync();
+            CollectionAssert.AreEquivalent(originals, Directory.GetFiles(folder, "*.page"));
+            data.Progression.LevelBestScores[51] = 9999;
+            await _saveService.SaveAsync();
+            Assert.AreEqual(3, Directory.GetFiles(folder, "*.page").Length);
+            using var reopened = new LocalSaveService(_migrationService, _tempDirectory, encrypted);
+            await reopened.LoadAsync();
+            var progress = reopened.CurrentData.Progression;
+            CollectionAssert.AreEquivalent(data.Progression.LevelBestScores, progress.LevelBestScores);
+            CollectionAssert.AreEquivalent(data.Progression.LevelBestTimes, progress.LevelBestTimes);
+            foreach (var path in Directory.GetFiles(folder, "*.page"))
+                if (Array.IndexOf(originals, path) < 0) File.WriteAllText(path, "truncated");
+            await reopened.LoadAsync();
+            Assert.AreEqual(1051f, reopened.CurrentData.Progression.LevelBestScores[51]);
+            Assert.AreEqual(.7f, reopened.CurrentData.Settings.MusicVolume);
+            await reopened.SaveAsync();
+            Assert.AreEqual(2, Directory.GetFiles(folder, "*.page").Length);
+            await reopened.DeleteSaveAsync();
+            Assert.IsEmpty(Directory.GetFiles(folder));
+        }
+
+        [Test]
+        public async Task IncompleteManifestRejectsAValidSubsetOfPages()
+        {
+            Assert.IsTrue((await _saveService.SaveResultAsync(LargeJourney(1050))).IsSuccess);
+            string file = _saveService.SaveFilePath;
+            string json = File.ReadAllText(file);
+            int entry = json.IndexOf("\"history\":{", StringComparison.Ordinal) + "\"history\":{".Length;
+            int next = json.IndexOf(',', entry);
+            StringAssert.Contains("\"0\":", json.Substring(entry, next - entry));
+            File.WriteAllText(file, json.Remove(entry, next - entry + 1));
+            Assert.AreEqual(SaveError.DeserializationFailed, (await _saveService.LoadResultAsync()).Error);
+        }
+
+        [Test]
+        public async Task MissingHistoryDoesNotStartANewJourneyOrOverwriteTheManifest()
+        {
+            Assert.IsTrue((await _saveService.SaveResultAsync(LargeJourney(513))).IsSuccess);
+            var original = File.ReadAllBytes(_saveService.SaveFilePath);
+            var pages = Directory.GetFiles(Path.Combine(_tempDirectory, "save.history"), "*.page");
+            File.Delete(pages[0]);
+            Assert.AreEqual(SaveError.DeserializationFailed, (await _saveService.LoadResultAsync()).Error);
+            Assert.IsTrue((await _saveService.SaveResultAsync(new SaveData())).IsFailure);
+            CollectionAssert.AreEqual(original, File.ReadAllBytes(_saveService.SaveFilePath));
+        }
+
+        [Test]
+        public async Task UnknownV3FileIsProtectedEvenWithAnOlderReadableBackup()
+        {
+            const string future = "{'version':3,'storage':'different','progression':{'currentLevel':99}}";
+            File.WriteAllText(_saveService.SaveFilePath, future);
+            File.WriteAllText(_saveService.GetBackupPath(1), "{'version':2,'progression':{'currentLevel':12}}");
+            Assert.AreEqual(SaveError.NewerVersion, (await _saveService.LoadResultAsync()).Error);
+            Assert.AreEqual(SaveError.NewerVersion, (await _saveService.SaveResultAsync(new SaveData())).Error);
+            Assert.AreEqual(future, File.ReadAllText(_saveService.SaveFilePath));
+        }
+
+        [Test]
+        public async Task QueuedWrites_CaptureNestedValuesAndLeaveNewerEditsAlone()
+        {
+            var live = _saveService.CurrentData;
+            live.PersonalBests.Add(new MazeBest { Code = "B1-0000-7T80-5K", Seconds = 2f, Moves = 10 });
+            live.Leaderboard.Add(new LeaderboardEntrySaveData());
+            var writes = new Task[6];
+            for (int i = 0; i <= writes.Length; i++)
+            {
+                live.Progression.CurrentLevel = i;
+                live.Progression.LevelBestScores[0] = 400 + i;
+                live.Progression.LevelBestTimes[0] = 10 + i;
+                live.Settings.MusicVolume = i * .1f;
+                live.DailyChallenge.CurrentStreak = i;
+                live.Analytics.TotalMazesCompleted = i;
+                live.PersonalBests[0].Moves = 10 + i;
+                live.Leaderboard[0].Score = 800 + i;
+                live.Mastery.SetMelody(0, (i % 5 + 1) + "0000000");
+                if (i < writes.Length) writes[i] = _saveService.SaveAsync();
+            }
+            await Task.WhenAll(writes);
+            Assert.AreSame(live, _saveService.CurrentData);
+            Assert.AreEqual(6, live.Progression.CurrentLevel);
+            for (int slot = 0; slot <= 3; slot++)
+            {
+                var path = slot == 0 ? _saveService.SaveFilePath : _saveService.GetBackupPath(slot);
+                var saved = _migrationService.MigrateAndDeserialize(File.ReadAllText(path)).Value;
+                int i = 5 - slot;
+                Assert.AreEqual(i, saved.Progression.CurrentLevel);
+                Assert.AreEqual(400 + i, saved.Progression.LevelBestScores[0]);
+                Assert.AreEqual(10 + i, saved.Progression.LevelBestTimes[0]);
+                Assert.AreEqual(i * .1f, saved.Settings.MusicVolume, .0001f);
+                Assert.AreEqual(i, saved.DailyChallenge.CurrentStreak);
+                Assert.AreEqual(i, saved.Analytics.TotalMazesCompleted);
+                Assert.AreEqual(10 + i, saved.PersonalBests[0].Moves);
+                Assert.AreEqual(800 + i, saved.Leaderboard[0].Score);
+                Assert.AreEqual((i % 5 + 1) + "0000000", saved.Mastery.Melody(0));
+            }
+        }
+
+        [Test]
+        public async Task WriteFailureLeavesPrimaryIntactAndAllowsRetry()
+        {
+            _saveService.CurrentData.Progression.CurrentLevel = 9;
+            await _saveService.SaveAsync();
+            var prior = File.ReadAllBytes(_saveService.SaveFilePath);
+            string block = Path.Combine(_tempDirectory, "save.tmp.json");
+            Directory.CreateDirectory(block);
+            _saveService.CurrentData.Progression.CurrentLevel++;
+            Assert.AreEqual(SaveError.IoError, (await _saveService.SaveResultAsync(_saveService.CurrentData)).Error);
+            CollectionAssert.AreEqual(prior, File.ReadAllBytes(_saveService.SaveFilePath));
+            Directory.Delete(block);
+            await _saveService.SaveAsync();
+            await _saveService.LoadAsync();
+            Assert.AreEqual(10, _saveService.CurrentData.Progression.CurrentLevel);
+        }
+
+        [Test]
+        public async Task OrderedDeleteRunsAfterAcceptedWritesAndBeforeSubsequentReads()
+        {
+            var write = _saveService.SaveAsync();
+            var delete = _saveService.DeleteSaveAsync();
+            var exists = _saveService.HasSaveDataAsync();
+            await Task.WhenAll(write, delete);
+            Assert.IsFalse(await exists);
         }
 
         [Test]

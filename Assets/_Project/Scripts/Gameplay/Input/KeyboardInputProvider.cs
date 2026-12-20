@@ -58,12 +58,7 @@ namespace Beatitude.Gameplay.Input
             if (raw.sqrMagnitude > 1f)
                 raw = raw.normalized;
 
-            // Apply sensitivity
-            raw *= _settings.Sensitivity;
-
-            return new Vector2(
-                Mathf.Clamp(raw.x, -1f, 1f),
-                Mathf.Clamp(raw.y, -1f, 1f));
+            return _settings.ApplySensitivity(raw);
         }
     }
 }

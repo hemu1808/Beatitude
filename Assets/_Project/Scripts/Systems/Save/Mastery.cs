@@ -23,6 +23,10 @@ namespace Beatitude.Systems.Save
         [JsonProperty("atlas")] public Dictionary<int, string> Atlas { get; } = new Dictionary<int, string>();
         [JsonProperty("melodies")] private readonly Dictionary<int, string> _melodies = new Dictionary<int, string>();
 
+        // Existing clears unlock their theme immediately. A theme never replaces a player's edit on its own.
+        public string UnlockedTheme(int world) => world >= 0 && world < 5 && (Biomes & (1 << world)) != 0
+            ? SanctuaryScore.IslandTheme(world) : null;
+
         public string Melody(int world) => _melodies.TryGetValue(world, out var notes) ? notes : null;
 
         public void SetMelody(int world, string notes)
@@ -56,6 +60,14 @@ namespace Beatitude.Systems.Save
             Badges |= 1 | (allCrystals ? 2 : 0) | (par ? 4 : 0) | (daily ? 8 : 0) |
                 (faster ? 16 : 0) | (Biomes == 31 ? 32 : 0);
             return Badges ^ before;
+        }
+
+        internal Mastery Snapshot()
+        {
+            var copy = new Mastery { Badges = Badges, Biomes = Biomes, Pearl = Pearl, Trail = Trail };
+            foreach (var pair in Atlas) copy.Atlas.Add(pair.Key, pair.Value);
+            foreach (var pair in _melodies) copy._melodies.Add(pair.Key, pair.Value);
+            return copy;
         }
 
         internal static Mastery Read(JObject data)

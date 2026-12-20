@@ -120,8 +120,19 @@ namespace Beatitude.Systems.Save
                             || !(seconds > 0f && seconds < float.PositiveInfinity)
                             || !int.TryParse(entry["moves"]?.ToString(), out int moves) || moves < 0 || !seen.Add(maze.Code)) continue;
                         string ghost = (entry["ghost"] as JValue)?.Value as string;
-                        saveData.PersonalBests.Add(new MazeBest { Code = maze.Code, Seconds = seconds, Moves = moves,
-                            Ghost = GhostTrack.Decode(ghost, seconds, maze.Size) != null ? ghost : null });
+                        var best = new MazeBest { Code = maze.Code, Seconds = seconds, Moves = moves,
+                            Ghost = GhostTrack.Decode(ghost, seconds, maze.Size) != null ? ghost : null };
+                        // A damaged or unknown clock must not invalidate a usable legacy time or replay.
+                        if (entry["clockVersion"]?.Type == JTokenType.Integer &&
+                            int.TryParse(entry["clockVersion"].ToString(), out int clock) && clock == RaceClock.Version &&
+                            entry["ticks"]?.Type == JTokenType.Integer &&
+                            int.TryParse(entry["ticks"].ToString(), out int ticks) && ticks > 0 &&
+                            RaceClock.Seconds(ticks) == seconds)
+                        {
+                            best.ClockVersion = clock;
+                            best.CompletionTicks = ticks;
+                        }
+                        saveData.PersonalBests.Add(best);
                     }
                 }
                 saveData.Version = SaveDataVersion.Current;

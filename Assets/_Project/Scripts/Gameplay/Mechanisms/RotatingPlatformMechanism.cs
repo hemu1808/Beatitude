@@ -15,11 +15,12 @@ namespace Beatitude.Gameplay.Mechanisms
         private readonly MazeGrid _grid;
         private readonly MazeCell _pivotCell;
         private Direction _currentOrientation;
-        private float _currentAngleDegrees;
+        private double _currentAngleDegrees;
         private float _targetAngleDegrees;
         private bool _isActive;
         private bool _wind;
-        private float _hold;
+        private const double HoldSeconds = 1.6;
+        private double _hold;
         private ConveyorTile _push;
         public MazeCell Pivot => _pivotCell;
 
@@ -28,15 +29,9 @@ namespace Beatitude.Gameplay.Mechanisms
         {
             return new RotatingPlatformMechanism("wind", grid, pivot, direction)
             {
-                _wind = true, _isActive = true, _hold = 1.6f, _push = new ConveyorTile(direction),
+                _wind = true, _isActive = true, _hold = HoldSeconds, _push = new ConveyorTile(direction),
                 _targetAngleDegrees = 90f * (int)direction, _currentAngleDegrees = 90f * (int)direction
             };
-        }
-
-        public void Carry(IPlayerController player, float deltaTime)
-        {
-            if (_isActive && _hold > 0 && player?.CurrentCell == _pivotCell)
-                _push?.ApplyStay(player, deltaTime);
         }
 
         /// <inheritdoc />
@@ -49,7 +44,7 @@ namespace Beatitude.Gameplay.Mechanisms
         public Direction CurrentOrientation => _currentOrientation;
 
         /// <summary>Gets the current interpolated rotation angle in degrees.</summary>
-        public float CurrentAngleDegrees => _currentAngleDegrees;
+        public float CurrentAngleDegrees => (float)_currentAngleDegrees;
 
         public RotatingPlatformMechanism(
             string id,
@@ -93,27 +88,45 @@ namespace Beatitude.Gameplay.Mechanisms
         }
 
         /// <inheritdoc />
-        public void Tick(float deltaTime)
+        public void Tick(float deltaTime) => Tick(deltaTime, null);
+
+        public void Tick(float deltaTime, IPlayerController player)
         {
-            if (deltaTime <= 0f) return;
-            if (_wind)
+            if (!(deltaTime > 0f) || float.IsInfinity(deltaTime)) return;
+            if (!_wind)
             {
-                if (!_isActive) return;
-                if (_hold > 0)
-                {
-                    _hold -= deltaTime;
-                    if (_hold <= 0) Activate();
-                    return;
-                }
-                _currentAngleDegrees = Mathf.MoveTowards(_currentAngleDegrees, _targetAngleDegrees, 360 * deltaTime);
-                if (_currentAngleDegrees == _targetAngleDegrees)
-                {
-                    _currentAngleDegrees = _targetAngleDegrees = _targetAngleDegrees % 360;
-                    _hold = 1.6f;
-                }
+                _currentAngleDegrees = Mathf.MoveTowards(CurrentAngleDegrees, _targetAngleDegrees, 180f * deltaTime);
                 return;
             }
-            _currentAngleDegrees = Mathf.MoveTowards(_currentAngleDegrees, _targetAngleDegrees, 180f * deltaTime);
+            if (!_isActive) return;
+
+            // A quarter turn takes 12.5 simulation ticks. Split the boundary tick so
+            // neither the turn nor the push gains a full tick on each transition.
+            double remaining = deltaTime;
+            while (remaining > 0)
+            {
+                if (_hold > 0)
+                {
+                    double held = System.Math.Min(_hold, remaining);
+                    if (player?.CurrentCell == _pivotCell) _push.ApplyStay(player, (float)held);
+                    _hold -= held;
+                    remaining -= held;
+                    if (_hold <= 0) Activate();
+                }
+                else
+                {
+                    double turn = (_targetAngleDegrees - _currentAngleDegrees) / 360;
+                    if (remaining < turn)
+                    {
+                        _currentAngleDegrees += remaining * 360;
+                        break;
+                    }
+                    remaining -= turn;
+                    _targetAngleDegrees %= 360;
+                    _currentAngleDegrees = _targetAngleDegrees;
+                    _hold = HoldSeconds;
+                }
+            }
         }
     }
 }
