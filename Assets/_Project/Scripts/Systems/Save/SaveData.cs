@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
+using Beatitude.Systems.Settings;
 
 namespace Beatitude.Systems.Save
 {
@@ -185,8 +186,20 @@ namespace Beatitude.Systems.Save
         [JsonProperty("reducedMotion")]
         public bool ReducedMotion { get; set; }
 
+        [JsonProperty("largerText")]
+        public bool LargerText { get; set; }
+
+        [JsonProperty("highContrast")]
+        public bool HighContrast { get; set; }
+
         [JsonProperty("inputMode")]
         public string InputMode { get; set; } = "Gyroscope";
+
+        [JsonProperty("tiltProfile")]
+        public SteeringProfile TiltProfile { get; set; }
+
+        [JsonProperty("touchProfile")]
+        public SteeringProfile TouchProfile { get; set; }
 
         [JsonProperty("gyroSensitivity")]
         public float GyroSensitivity { get; set; } = 1.0f;

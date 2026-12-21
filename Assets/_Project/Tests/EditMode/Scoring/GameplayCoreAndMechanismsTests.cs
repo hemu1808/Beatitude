@@ -344,7 +344,116 @@ namespace Beatitude.Tests.EditMode.Scoring
             }
         }
 
-        private sealed class CompletionRecorder : IPublisher<LevelCompletedEvent>
+        [TestCase(0)]
+        [TestCase(4)]
+        public void Duet_BothPickupOrdersOpenBothBanksOnTheSameTick(int first)
+        {
+            var plan = new JourneyPlan(new StubSaveService());
+            plan.SelectDuet();
+            using var sound = new FMODAudioService();
+            using var level = new LevelController(audioService: sound);
+            var data = plan.Create(0, DifficultySettings.CreateDefault());
+            var grid = level.StartLevel(data);
+            Assert.IsFalse(data.AdvancesJourney);
+            Assert.AreEqual(16, plan.Duet.Par);
+            Assert.AreEqual(0, new MazeSolver().GetPathLength(grid, new MazeCell(2, 0), new MazeCell(2, 4)));
+            void Walk(int x) => level.OnPlayerEnteredCell(new MazeCell(x, 1));
+            Walk(2);
+            level.OnPlayerEnteredCell(GardenDuet.Pivot);
+            Assert.AreEqual(GardenDuet.Stage.Collect, level.Duet.Phase);
+            int direction = first == 0 ? -1 : 1;
+            Walk(2 + direction);
+            Walk(first);
+            Walk(2 + direction);
+            Walk(2);
+            Assert.AreEqual(1, level.Collectibles.CollectedCount);
+            Assert.AreEqual(GardenDuet.Stage.Collect, level.Duet.Phase);
+            Walk(2 - direction);
+            Walk(4 - first);
+            Assert.AreEqual(GardenDuet.Stage.Armed, level.Duet.Phase);
+            Assert.AreEqual(GardenDuet.Plate, level.HintPath()[2]);
+            Walk(2 - direction);
+            Walk(2);
+            Assert.AreEqual(GardenDuet.Stage.Turning, level.Duet.Phase);
+            Assert.AreEqual(1, level.HintPath().Count);
+            var body = new PlayerPhysicsBody();
+            body.BindMazeGrid(grid);
+            body.ResetAt(new Vector2(2, 1));
+            for (int i = 1; i < GardenDuet.TurnTicks; i++)
+            {
+                level.Tick();
+                body.Step(Vector2.up, LevelController.StepSeconds);
+                Assert.Less(body.Position.y, 1.5f);
+                Assert.IsFalse(grid.IsConnected(GardenDuet.Plate, GardenDuet.Pivot));
+                Assert.IsFalse(grid.IsConnected(GardenDuet.Pivot, GardenDuet.Landing));
+            }
+            level.Tick();
+            Assert.AreEqual(GardenDuet.Stage.Open, level.Duet.Phase);
+            Assert.AreEqual(1f, level.Duet.Progress);
+            Assert.IsTrue(grid.IsConnected(GardenDuet.Pivot, GardenDuet.Landing));
+            Assert.AreEqual(GardenDuet.Pivot, level.HintPath(true)[1]);
+            for (int i = 0; i < 40; i++)
+            {
+                level.Tick();
+                body.Step(Vector2.up, LevelController.StepSeconds);
+            }
+            Assert.Greater(body.Position.y, 2.5f);
+            CollectionAssert.AreEqual(new[] { AudioEvents.Collect_Key, AudioEvents.World_BridgeLock },
+                sound.PlayedEventsHistory);
+            var restarted = level.StartLevel(data);
+            Assert.AreEqual(GardenDuet.Stage.Collect, level.Duet.Phase);
+            Assert.AreEqual(0, level.Collectibles.CollectedCount);
+            Assert.IsFalse(restarted.IsConnected(GardenDuet.Plate, GardenDuet.Pivot));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Duet_FollowingHintsWithPhysicsGivesAnUnrankedParClear(bool viaCrystals)
+        {
+            var save = new StubSaveService();
+            var plan = new JourneyPlan(save);
+            var settings = DifficultySettings.CreateDefault();
+            plan.SelectDuet();
+            var data = plan.Create(0, settings);
+            plan.Race.Begin(data);
+            Assert.IsNull(plan.Race.Board);
+            var events = new CompletionRecorder();
+            using var level = new LevelController(new ProgressionService(save), levelCompletedPublisher: events);
+            var player = new TestPearl();
+            level.BindPlayer(player);
+            var grid = level.StartLevel(data);
+            level.ConfigureFeatures(TestPearl.World);
+            player.Body.BindMazeGrid(grid);
+            player.Body.ResetAt(new Vector2(2, 0));
+            ScoreRecord score = default;
+            for (int i = 0; i < 18 && !level.IsCompleted; i++)
+            {
+                if (level.Duet.Phase == GardenDuet.Stage.Turning)
+                    for (int t = 0; t < GardenDuet.TurnTicks; t++) level.Tick();
+                var route = level.HintPath(viaCrystals);
+                Assert.AreEqual(player.CurrentCell, route[0]);
+                score = SteerTo(level, player, route[1]);
+            }
+            Assert.IsTrue(level.IsCompleted);
+            Assert.AreEqual(16, events.Last.MovesUsed);
+            Assert.AreEqual(16, events.Last.ScoringPar);
+            Assert.AreEqual(ScoreCalculator.MaxEfficiencyBonus, score.EfficiencyBonus);
+            plan.Race.FinishAtTick(level.ElapsedTicks, events.Last.MovesUsed, 2, 4);
+            plan.Complete(data.Seed, 1f);
+            Assert.IsNull(plan.Race.Finished);
+            Assert.AreEqual(0, plan.Race.Recent.Count);
+            Assert.AreEqual(0, save.CurrentData.Progression.CurrentLevel);
+            Assert.AreEqual(0, plan.Streak);
+            plan.Select(false, default);
+            Assert.IsTrue(plan.Campaign);
+            var normal = plan.Create(0, settings);
+            plan.Race.Begin(normal);
+            level.StartLevel(normal);
+            Assert.IsNotNull(plan.Race.Board);
+            Assert.IsNull(level.Duet);
+        }
+
+        internal sealed class CompletionRecorder : IPublisher<LevelCompletedEvent>
         {
             public LevelCompletedEvent Last;
             public void Publish(LevelCompletedEvent message) => Last = message;
@@ -430,7 +539,7 @@ namespace Beatitude.Tests.EditMode.Scoring
             return default;
         }
 
-        private sealed class TestPearl : IPlayerController
+        internal sealed class TestPearl : IPlayerController
         {
             public readonly PlayerPhysicsBody Body = new PlayerPhysicsBody();
             public int Jumps { get; private set; }

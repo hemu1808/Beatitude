@@ -14,6 +14,14 @@ namespace Beatitude.Systems.Settings
         Tritanopia = 3
     }
 
+    /// <summary>Saved per input family. Keep the numeric IDs stable for old saves.</summary>
+    public enum SteeringProfile
+    {
+        Classic = 0,
+        Precision = 1,
+        ShortReach = 2
+    }
+
     /// <summary>
     /// Control scheme modes for motion accessibility.
     /// </summary>

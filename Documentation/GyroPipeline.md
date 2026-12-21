@@ -42,6 +42,18 @@ The Gyro Input Pipeline (`Beatitude.Gameplay.Input`) provides a unified, device-
   └────────────────────────────────────────────────┘
 ```
 
+## Steering profiles
+
+The Controls screen keeps separate touch and tilt choices. Gyroscope and gravity input share the tilt choice. The keyboard uses the original digital input path. Version 2 saves without these preferences use Classic.
+
+| Profile | Response before sensitivity |
+|---|---|
+| Classic | Gyroscope uses the existing exponent of 1.35 by default. Touch and gravity stay linear. |
+| Precision | Square the magnitude. Half travel produces a quarter of full steering. |
+| Short reach | Divide the magnitude by 0.6, clamp to one and raise to 1.65. Full response takes 60% of the usable travel. |
+
+The profiles operate on the input magnitude after tilt dead-zone removal or touch radius normalization. They preserve the direction. Sensitivity still scales the result and the final magnitude stays at or below one. The live tilt preview reads the same provider. Switching profiles leaves the stored neutral orientation intact.
+
 ## Provider Priority & Fallback Hierarchy
 
 Managed by `InputRouter`:

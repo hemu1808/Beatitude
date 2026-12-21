@@ -15,6 +15,29 @@ namespace Beatitude.Tests.EditMode.Input
     [TestFixture]
     public sealed class InputRouterTests
     {
+        [TestCase(SteeringProfile.Classic, .5f)]
+        [TestCase(SteeringProfile.Precision, .25f)]
+        [TestCase(SteeringProfile.ShortReach, .74018f)]
+        public void TouchResponsePreservesHeadingAndReachesTheSameLimit(SteeringProfile profile, float half)
+        {
+            var settings = new SensorSettings { TouchProfile = profile, TiltProfile = SteeringProfile.Precision };
+            var touch = new TouchJoystickInputProvider(settings);
+            touch.Enable();
+            Assert.IsTrue(touch.BeginDrag(1, Vector2.zero, 160));
+            var heading = new Vector2(.6f, .8f);
+            touch.MoveDrag(1, heading * 40);
+            Assert.AreEqual(half, touch.GetTiltVector().magnitude, .001f);
+            Assert.AreEqual(heading.x, touch.GetTiltVector().normalized.x, .0001f);
+            Assert.AreEqual(heading.y, touch.GetTiltVector().normalized.y, .0001f);
+            touch.MoveDrag(1, heading * 48);
+            if (profile == SteeringProfile.ShortReach) Assert.AreEqual(1f, touch.GetTiltVector().magnitude, .0001f);
+            else Assert.Less(touch.GetTiltVector().magnitude, .99f);
+            touch.MoveDrag(1, heading * 80);
+            Assert.AreEqual(1f, touch.GetTiltVector().magnitude, .0001f);
+            touch.MoveDrag(1, Vector2.zero);
+            Assert.AreEqual(Vector2.zero, touch.GetTiltVector());
+        }
+
         [Test]
         public void BoardDrag_RejectsOtherPointersAndClearsSteeringOnInterruption()
         {

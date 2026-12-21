@@ -23,6 +23,18 @@ namespace Beatitude.Gameplay.Level
         public Color UiText;
         public Color UiAccent;
 
+        /// <summary>Keep the sky, effects and biome identity while separating floor and wall brightness.</summary>
+        public BiomeColorPalette WithHighContrast()
+        {
+            var copy = this;
+            copy.PathColor = new Color(1f, .98f, .90f);
+            copy.WallColor = new Color(.10f, .20f, .32f);
+            copy.WallShadow = new Color(.02f, .05f, .10f);
+            copy.StartTile = new Color(.04f, .45f, .54f);
+            copy.EndTile = new Color(1f, .71f, .09f);
+            return copy;
+        }
+
         /// <summary>
         /// Creates the canonical Stone biome palette defined in the master art direction spec.
         /// </summary>

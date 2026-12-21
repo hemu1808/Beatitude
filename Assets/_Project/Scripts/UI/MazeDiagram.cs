@@ -14,6 +14,7 @@ namespace Beatitude.UI
         private readonly int _size;
         private readonly List<(Vector2 from, Vector2 to)> _walls = new List<(Vector2, Vector2)>();
         private readonly MazeFeatures _features;
+        private readonly MazeGrid _grid;
         private readonly IReadOnlyList<ICollectible> _crystals;
         private readonly MazeCell _start, _end;
         private float _step;
@@ -25,7 +26,7 @@ namespace Beatitude.UI
         {
             var loader = new LevelLoader();
             var level = LevelData.FromChallenge(board);
-            var grid = loader.BuildMaze(level);
+            var grid = _grid = loader.BuildMaze(level);
             _features = new MazeFeatures(grid, level.Biome);
             if (showCrystals) _crystals = loader.PlaceCrystals(grid, level, new CollectibleRegistry(), _features);
             _size = grid.Width;
@@ -41,6 +42,23 @@ namespace Beatitude.UI
             }
             _walls.Add((new Vector2(_size, 0), new Vector2(_size, _size)));
             _walls.Add((new Vector2(0, _size), new Vector2(_size, _size)));
+        }
+
+        public ReplayCoach Analyze(GhostTrack run, GhostTrack comparison) =>
+            new ReplayCoach(new MazeSolver().Solve(_grid).GetOrElse(null), run, comparison);
+
+        public void MarkSection(Painter2D painter, ReplayCoach.Section section)
+        {
+            painter.lineWidth = Mathf.Max(1.5f, _step * .075f);
+            void Ring(MazeCell cell, Color color)
+            {
+                painter.BeginPath();
+                painter.Arc(Point(cell.X, cell.Y), _step * .39f, Angle.Degrees(0), Angle.Degrees(360));
+                painter.strokeColor = color;
+                painter.Stroke();
+            }
+            Ring(section.From, Stone);
+            Ring(section.To, Gold);
         }
 
         private bool GateEdge(MazeCell a, MazeCell b)

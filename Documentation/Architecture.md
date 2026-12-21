@@ -12,7 +12,7 @@ Use [ProjectVersion.txt](../ProjectSettings/ProjectVersion.txt) and [manifest.js
 | Infrastructure | `ProjectLifetimeScope` registers services, MessagePipe brokers and state transitions. Boot awaits load and campaign preparation before applying settings. The results transition awaits persistence. |
 | Systems | `LocalSaveService` owns local generations. `MigrationService` validates the journey model. `ProgressionService` tracks campaign records. `JourneyClient` handles optional server transfers. |
 | Gameplay | `JourneyPlan` selects the mode and board. `GameplaySessionRunner` connects the input, player, level, renderer, adaptive engine and race. `MazeRace` handles recording, replay and personal bests. |
-| UI | `SanctuaryView` binds the screen tree and routes actions. `TiltPreview` draws calibrated input using the same provider as gameplay. |
+| UI | `SanctuaryView` handles screen changes and controls. `RunPresenter` owns the HUD, results and post-run navigation. `PracticePanel` handles checkpoint actions. `RunReview` controls replay playback and section selection. `TiltPreview` draws calibrated input. |
 | Audio | `MusicParameterController` consumes gameplay events. `SanctuaryChimes` plays the built-in procedural score and pearl effects. The optional live FMOD integration uses separate event mappings. |
 
 Assembly definition files under `Assets/_Project` specify compile-time dependencies. See [the input pipeline](GyroPipeline.md) for sensor conventions and [the playtest guide](PLAYTEST.md) for current checks.
@@ -23,11 +23,39 @@ Assembly definition files under `Assets/_Project` specify compile-time dependenc
 
 The direct route sets Compass par. When all crystals are collected, efficiency uses the shortest legal collection route, including one-use portals and plate state. Holding a wall suppresses extra impact events. Tangential speed controls a separate continuous sound.
 
+### Mobile feedback
+
+`HapticFeedbackService` receives new wall impacts, pickups and finishes through MessagePipe. It ignores impacts below 0.75, uses 1.5 and 4 as the medium and heavy thresholds, and spaces wall feedback by at least 250 ms. A pickup or finish can still play during that interval. The Haptics switch gates requests before native dispatch.
+
+On Android, `MobileHaptics` uses [view feedback](https://developer.android.com/develop/ui/views/haptics/haptic-feedback) on the current window through [Unity's Android UI thread](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/Android.AndroidApplication.InvokeOnUIThread.html). The four [feedback constants](https://developer.android.com/reference/android/view/HapticFeedbackConstants) are clock tick, virtual key, long press and confirmation. Android versions below API 30 use context click for confirmation. The OS controls the physical effect and can suppress it.
+
+On iOS, the iOS-only `BeatitudeHaptics.mm` plug-in caches [impact generators](https://developer.apple.com/documentation/uikit/uiimpactfeedbackgenerator) on the main queue and sends a [success notification](https://developer.apple.com/documentation/uikit/uinotificationfeedbackgenerator) at the arch. The C entry point accepts the integer values of `HapticIntensity` from zero through three. Keep the managed enum and native mapping in sync. The Editor and desktop builds skip native dispatch.
+
 ### Music and shared tiles
 
 The procedural score tracks revealed notes and Garden plate state from the existing arrival, pickup, gate and completion cues. The audio callback plays the island answer on its own beat clock. A biome clear unlocks the theme through `Mastery.Biomes`. The player can copy it to the eight composer pads without a new save field. No audio callback changes gameplay state.
 
 `MazeFeatures.HasFloorMarker` tells both the isometric renderer and the map when to offset a crystal. The original cell remains authoritative for collisions, route planning, challenge codes and replay.
+
+### Practice and replay review
+
+`JourneyPlan` binds a `PracticeSession` after the player and board are ready. Marking a checkpoint cancels recording and ghost playback for that attempt. A practice finish bypasses campaign and daily progress, best times, mastery, difficulty updates and the results save. A retry from results reuses the loaded grid. Restart, menu exit and a different board invalidate the session.
+
+`LevelController` snapshots ticks, moves, current cell, par, physics, combo, pickups, portals, gate, wind and bridge state. Restoring changes the graph in place and refreshes the player, visible pickups, HUD and musical layers. It suppresses duplicate pickup events and clears hints and the trail. The sound playback cursor and Void exploration history remain live. No checkpoint enters a save or a ghost.
+
+`ReplayCoach` uses first visits to direct-route cells in increasing order in both recordings. It skips missing cells and avoids inferring visits between samples. Up to four sections share the exact start and finish times. Each section includes detours. A time loss must exceed two sample intervals at 12 Hz to become the suggested section. With no such loss the longest section takes priority. Without a usable interior marker the replay retains its ordinary timeline.
+
+### Readability and rendering
+
+Optional `largerText` and `highContrast` booleans in version 2 settings default to false. USS classes on the shell update as the player changes the controls. On resume a contrast change rebuilds the floor and wall meshes from a copy of the biome palette, preserving the board and active mechanisms.
+
+`BoardEffects` reuses triangle indices and normals until the topology or rain batch changes. With Reduce Motion enabled the upload runs only after invalidation, such as a changed hint path, portal use or a new wind direction. The Profiler marker is `Beatitude.BoardEffects.Upload`.
+
+### Garden Duet
+
+`JourneyPlan.SelectDuet` selects a standalone authored puzzle. `GardenDuet` constructs the two banks, registers two notes and computes par by comparing both collection orders. The closed grid has no path to the arch. Hints solve one reachable objective at a time. Collecting both notes arms the plate. The first visit after arming starts a 37-tick turn. The last tick connects both banks through the pivot and triggers one musical answer. Collision and hints read the same graph.
+
+`GardenBridgeView` reuses the deck and stop meshes. It reads simulation progress and skips intermediate rotation with reduced motion. The audio callback never decides when to connect cells. This mode has no B1 code, recording, online submission or progression reward. A restart recreates the grid and clears all notes.
 
 ### Campaign generation
 

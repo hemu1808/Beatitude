@@ -24,6 +24,15 @@ namespace Beatitude.Gameplay.Mechanisms
         private ConveyorTile _push;
         public MazeCell Pivot => _pivotCell;
 
+        internal (Direction direction, double angle, float target, double hold) Capture() =>
+            (_currentOrientation, _currentAngleDegrees, _targetAngleDegrees, _hold);
+
+        internal void Restore((Direction direction, double angle, float target, double hold) state)
+        {
+            (_currentOrientation, _currentAngleDegrees, _targetAngleDegrees, _hold) = state;
+            _push = new ConveyorTile(_currentOrientation);
+        }
+
         // The Cloud platform only rotates between existing exits. It never cuts through a wall.
         public static RotatingPlatformMechanism Wind(MazeGrid grid, MazeCell pivot, Direction direction)
         {

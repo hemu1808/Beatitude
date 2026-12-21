@@ -13,16 +13,16 @@ namespace Beatitude.Audio
     public enum HapticIntensity
     {
         /// <summary>Subtle tick for collectible orbs and soft UI taps.</summary>
-        Light,
+        Light = 0,
 
         /// <summary>Crisp pulse for standard wall collisions and mechanism switches.</summary>
-        Medium,
+        Medium = 1,
 
         /// <summary>Strong thud for high-velocity impacts.</summary>
-        Heavy,
+        Heavy = 2,
 
-        /// <summary>Harmonic double-tap pattern when completing a maze.</summary>
-        Success
+        /// <summary>Platform confirmation cue when completing a maze.</summary>
+        Success = 3
     }
 
     /// <summary>
@@ -45,12 +45,14 @@ namespace Beatitude.Audio
         private readonly ISubscriber<CollectiblePickedUpEvent> _collectibleSubscriber;
         private readonly ISubscriber<LevelCompletedEvent> _levelCompletedSubscriber;
 
+        private readonly Action<HapticIntensity> _play;
+        private readonly Func<float> _time;
         private IDisposable _subscriptions;
         private int _triggerCount;
         private HapticIntensity _lastTriggeredIntensity;
         private bool _disposed;
 
-        /// <summary>Gets the total number of haptic pulses triggered (for diagnostics and testing).</summary>
+        /// <summary>Counts requests accepted by the game. The OS may suppress them.</summary>
         public int TriggerCount => _triggerCount;
 
         /// <summary>Gets the most recently triggered haptic intensity.</summary>
@@ -63,17 +65,21 @@ namespace Beatitude.Audio
             ISettingsService settingsService,
             ISubscriber<WallCollisionEvent> collisionSubscriber = null,
             ISubscriber<CollectiblePickedUpEvent> collectibleSubscriber = null,
-            ISubscriber<LevelCompletedEvent> levelCompletedSubscriber = null)
+            ISubscriber<LevelCompletedEvent> levelCompletedSubscriber = null,
+            Action<HapticIntensity> play = null, Func<float> time = null)
         {
             _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
             _collisionSubscriber = collisionSubscriber;
             _collectibleSubscriber = collectibleSubscriber;
             _levelCompletedSubscriber = levelCompletedSubscriber;
+            _play = play ?? MobileHaptics.Play;
+            _time = time ?? (() => Time.unscaledTime);
         }
 
         /// <inheritdoc />
         public void Initialize()
         {
+            if (_disposed || _subscriptions != null) return;
             var bag = DisposableBag.CreateBuilder();
             _collisionSubscriber?.Subscribe(OnWallCollision).AddTo(bag);
             _collectibleSubscriber?.Subscribe(OnCollectiblePickedUp).AddTo(bag);
@@ -84,25 +90,25 @@ namespace Beatitude.Audio
         /// <inheritdoc />
         public void Trigger(HapticIntensity intensity)
         {
-            if (_disposed || !_settingsService.HapticsEnabled)
+            if (_disposed || !_settingsService.HapticsEnabled || (uint)intensity > (uint)HapticIntensity.Success)
             {
                 return;
             }
 
             _triggerCount++;
             _lastTriggeredIntensity = intensity;
-
-#if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
-            Handheld.Vibrate();
-#endif
+            _play(intensity);
         }
 
         private float _lastImpact = -1f;
 
         private void OnWallCollision(WallCollisionEvent evt)
         {
-            if (evt.ImpactForce < 0.75f || Time.unscaledTime - _lastImpact < 0.25f) return;
-            _lastImpact = Time.unscaledTime;
+            if (_disposed || !_settingsService.HapticsEnabled || !(evt.ImpactForce >= 0.75f) ||
+                float.IsInfinity(evt.ImpactForce)) return;
+            float now = _time();
+            if (now - _lastImpact < 0.25f) return;
+            _lastImpact = now;
             if (evt.ImpactForce >= 4.0f)
             {
                 Trigger(HapticIntensity.Heavy);

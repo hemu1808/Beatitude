@@ -95,6 +95,8 @@ namespace Beatitude.Infrastructure.Events
     /// </summary>
     public readonly struct LevelCompletedEvent
     {
+        public bool Practice { get; init; }
+
         /// <summary>
         /// Gets the index of the completed level.
         /// </summary>

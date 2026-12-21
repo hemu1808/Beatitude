@@ -4,6 +4,7 @@ using Beatitude.Core.Difficulty;
 using Beatitude.Core.MazeGeneration;
 using Beatitude.Core.MazeGeneration.Seed;
 using Beatitude.Systems.Save;
+using Beatitude.Gameplay.Player;
 
 namespace Beatitude.Gameplay.Level
 {
@@ -25,6 +26,7 @@ namespace Beatitude.Gameplay.Level
 
         public Mastery Mastery => _save.CurrentData.Mastery;
         public bool ReducedMotion => _save.CurrentData.Settings.ReducedMotion;
+        public bool HighContrast => _save.CurrentData.Settings.HighContrast;
         public bool UseLantern => !ReducedMotion && !_save.CurrentData.Settings.ShowFullVoid;
         public int Awards { get; set; }
         public bool HintViaCrystals => _save.CurrentData.Settings.HintViaCrystals;
@@ -38,9 +40,31 @@ namespace Beatitude.Gameplay.Level
             _hintUntil = Race.Elapsed + 5f;
         }
 
+        public PracticeSession Practice { get; private set; }
+        public bool Practicing => Practice?.Active == true;
+        public event Action<int> PracticeRestored;
+
+        public void BindPractice(LevelController level, PlayerPhysicsBody body, Action syncPresentation = null)
+        {
+            EndAttempt();
+            Practice = new PracticeSession(level, body, Race, () =>
+            {
+                _hintUntil = 0;
+                syncPresentation?.Invoke();
+                PracticeRestored?.Invoke(level.Collectibles.CollectedCount);
+            });
+        }
+
+        internal void EndAttempt()
+        {
+            Practice?.End();
+            Practice = null;
+        }
+
         public MazeRace Race { get; }
         public MazeChallenge Challenge { get; private set; }
-        public bool Campaign => !Daily && Challenge == null;
+        public GardenDuet Duet { get; private set; }
+        public bool Campaign => !Daily && Challenge == null && Duet == null && !Practicing;
         public bool Daily { get; private set; }
         public int Retries { get; private set; }
         public bool UsedAssistance => Race.Assisted || (Campaign && _save?.CurrentData.Progression.AttemptHint == true);
@@ -56,12 +80,20 @@ namespace Beatitude.Gameplay.Level
 
         public void Select(bool daily, DateTime utc)
         {
+            EndAttempt();
             Race.Rival = null;
             Challenge = null;
+            Duet = null;
             Daily = daily;
             Retries = 0;
             _date = utc.Date;
             StartError = null;
+        }
+
+        public void SelectDuet()
+        {
+            Select(false, default);
+            Duet = new GardenDuet();
         }
 
         public void SelectChallenge(MazeChallenge maze, MazeBest rival = null)
@@ -75,6 +107,7 @@ namespace Beatitude.Gameplay.Level
         {
             _hintUntil = 0f;
             Awards = 0;
+            if (Duet != null) return Duet.Level();
             if (Challenge != null) return LevelData.FromChallenge(Challenge);
             if (Daily)
                 return new LevelData { IsDaily = true, Width = 7, Height = 7, Seed = _daily.GetDailySeed(_date),
@@ -137,7 +170,7 @@ namespace Beatitude.Gameplay.Level
         public void Complete(int seed, float difficulty)
         {
             Retries = 0;
-            if (Challenge != null) return;
+            if (Challenge != null || Duet != null || Practicing) return;
             if (Campaign)
             {
                 var progress = _save.CurrentData.Progression;

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Beatitude.Systems.Save;
+using Beatitude.Systems.Settings;
 using NUnit.Framework;
 
 namespace Beatitude.Tests.EditMode.Systems
@@ -28,19 +29,41 @@ namespace Beatitude.Tests.EditMode.Systems
         }
 
         [Test]
-        public async Task VoidViewAndCrystalHints_AreOptionalAndPersistAcrossRelaunch()
+        public async Task SteeringProfilesDefaultToClassicAndPersistIndependently()
+        {
+            File.WriteAllText(_saveService.SaveFilePath, "{'version':2,'progression':{'currentLevel':2}}");
+            var data = (await _saveService.LoadResultAsync()).Value;
+            Assert.AreEqual(SteeringProfile.Classic, data.Settings.TiltProfile);
+            Assert.AreEqual(SteeringProfile.Classic, data.Settings.TouchProfile);
+            data.Settings.TiltProfile = SteeringProfile.Precision;
+            data.Settings.TouchProfile = SteeringProfile.ShortReach;
+            Assert.IsTrue((await _saveService.SaveResultAsync(data)).IsSuccess);
+            var reopened = new LocalSaveService(_migrationService, _tempDirectory);
+            var settings = (await reopened.LoadResultAsync()).Value.Settings;
+            Assert.AreEqual(SteeringProfile.Precision, settings.TiltProfile);
+            Assert.AreEqual(SteeringProfile.ShortReach, settings.TouchProfile);
+        }
+
+        [Test]
+        public async Task VisualOptionsAndCrystalHints_AreOptionalAndPersistAcrossRelaunch()
         {
             File.WriteAllText(_saveService.SaveFilePath, "{'version':2,'progression':{'currentLevel':15}}");
             var old = (await _saveService.LoadResultAsync()).Value;
             Assert.IsFalse(old.Settings.ShowFullVoid);
             Assert.IsFalse(old.Settings.HintViaCrystals);
+            Assert.IsFalse(old.Settings.LargerText);
+            Assert.IsFalse(old.Settings.HighContrast);
             old.Settings.ShowFullVoid = true;
             old.Settings.HintViaCrystals = true;
+            old.Settings.LargerText = true;
+            old.Settings.HighContrast = true;
             Assert.IsTrue((await _saveService.SaveResultAsync(old)).IsSuccess);
             var reopened = new LocalSaveService(_migrationService, _tempDirectory);
             var settings = (await reopened.LoadResultAsync()).Value.Settings;
             Assert.IsTrue(settings.ShowFullVoid);
             Assert.IsTrue(settings.HintViaCrystals);
+            Assert.IsTrue(settings.LargerText);
+            Assert.IsTrue(settings.HighContrast);
         }
 
         [Test]

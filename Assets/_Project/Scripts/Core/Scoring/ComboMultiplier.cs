@@ -30,6 +30,9 @@ namespace Beatitude.Core.Scoring
         /// <summary>Gets the remaining time before the active combo expires.</summary>
         public float TimeRemainingSeconds => _timeRemainingSeconds;
 
+        // All fields are value types. Hold an independent copy for each practice checkpoint.
+        public ComboMultiplier Snapshot() => (ComboMultiplier)MemberwiseClone();
+
         public ComboMultiplier(
             float maxMultiplier = 3.0f,
             float stepIncrement = 0.25f,

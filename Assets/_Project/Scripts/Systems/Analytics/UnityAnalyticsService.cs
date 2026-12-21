@@ -141,6 +141,7 @@ namespace Beatitude.Systems.Analytics
 
         private void OnLevelCompleted(LevelCompletedEvent evt)
         {
+            if (evt.Practice) return;
             RecordEvent(
                 AnalyticsEvents.LevelCompleted,
                 AnalyticsEvents.LevelCompletedParams(

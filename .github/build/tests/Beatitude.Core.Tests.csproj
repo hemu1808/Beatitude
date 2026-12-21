@@ -21,11 +21,13 @@
     <Reference Include="../../../Library/ScriptAssemblies/Unity.InputSystem.dll" />
     <Reference Include="../../../Library/ScriptAssemblies/VContainer.dll" />
     <Reference Include="../../../Library/ScriptAssemblies/UniTask.dll" />
-    <Compile Include="$(Fixtures)/Audio/FMODAudioServiceTests.cs;$(Fixtures)/Audio/MusicParameterControllerTests.cs" />
+    <Compile Include="$(Fixtures)/Audio/FMODAudioServiceTests.cs;$(Fixtures)/Audio/MusicParameterControllerTests.cs;$(Fixtures)/Audio/HapticPatternTests.cs" />
     <Compile Include="$(Fixtures)/Difficulty/AdaptiveDifficultyAndAccessibilityTests.cs" />
     <Compile Include="$(Fixtures)/Input/InputRouterTests.cs;$(Fixtures)/Input/SensorSmoothingFilterTests.cs" />
     <Compile Include="$(Fixtures)/Systems/SaveAndMigrationTests.cs;$(Fixtures)/Systems/AnalyticsAndProgressionTests.cs" />
     <Compile Include="$(Fixtures)/Scoring/GameplayCoreAndMechanismsTests.cs" />
+    <Compile Include="$(Fixtures)/Scoring/PracticeCheckpointTests.cs" />
+    <Compile Include="$(Fixtures)/Scoring/RaceRegressionTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="$(Fixtures)/GameState/*.cs" />

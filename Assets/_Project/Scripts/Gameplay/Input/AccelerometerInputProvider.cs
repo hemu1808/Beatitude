@@ -69,8 +69,17 @@ namespace Beatitude.Gameplay.Input
         {
             if (!_isEnabled) return Vector2.zero;
 
-            Vector3 gravity = ReadGravity();
-            if (gravity.sqrMagnitude < 0.01f) return Vector2.zero;
+            return ProcessGravitySample(ReadGravity());
+        }
+
+        public Vector2 ProcessGravitySample(Vector3 gravity)
+        {
+            float magnitude = gravity.sqrMagnitude;
+            if (!(magnitude >= .01f) || float.IsInfinity(magnitude))
+            {
+                _filter.Reset();
+                return Vector2.zero;
+            }
 
             gravity = gravity.normalized;
 
@@ -89,7 +98,7 @@ namespace Beatitude.Gameplay.Input
 
             Vector2 smoothed = _filter.Filter(rawTilt);
             smoothed = ApplyDeadZone(smoothed, _settings.DeadZone);
-            return _settings.ApplySensitivity(smoothed);
+            return _settings.ApplyTilt(smoothed, gyro: false);
         }
 
         private static Vector3 ReadGravity()

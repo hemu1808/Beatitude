@@ -3,7 +3,7 @@ using System.Threading;
 
 namespace Beatitude.Core.Sound
 {
-    public enum Strike { Touch, Arrive, Stone, Gem, Passage, Turn, Resolve, FullSet, Wind }
+    public enum Strike { Touch, Arrive, Stone, Gem, Passage, Turn, Resolve, FullSet, Wind, Bridge }
 
     /// <summary>Single producer (game) and one consumer (audio callback). All clocks count samples.</summary>
     public sealed class SanctuaryScore
@@ -11,7 +11,7 @@ namespace Beatitude.Core.Sound
         private struct Gesture
         {
             public Strike Cue;
-            public int Key;
+            public int Key, Pickup;
             public float Pan, Strength;
         }
 
@@ -104,16 +104,24 @@ namespace Beatitude.Core.Sound
 
         public void RestoreArrangement(SanctuaryScore previous)
         {
+            _pickup = previous._pickup;
             _revealed = previous._revealed;
             _plateOpen = previous._plateOpen;
+        }
+
+        // Only the game thread writes the pickup index. Each queued strike carries its note.
+        public void RestorePractice(int collected, int total, bool plate)
+        {
+            _pickup = Math.Max(0, collected);
+            _revealed = total > 0 && _pickup == total ? 5 : Math.Min(5, _pickup);
+            _plateOpen = plate;
         }
 
         public void Play(Strike cue, float pan = 0, float strength = 1)
         {
             if (cue == Strike.Arrive)
             {
-                _revealed = 0;
-                _plateOpen = false;
+                RestorePractice(0, 0, false);
             }
             else if (_revealed >= 0)
             {
@@ -121,7 +129,8 @@ namespace Beatitude.Core.Sound
                 if (cue == Strike.FullSet || cue == Strike.Resolve) _revealed = 5;
                 if (cue == Strike.Turn) _plateOpen = true;
             }
-            Enqueue(new Gesture { Cue = cue, Pan = Unit((pan + 1) * .5f) - .5f, Strength = Unit(strength) });
+            int pickup = cue == Strike.Gem || cue == Strike.FullSet ? _pickup++ % 5 : 0;
+            Enqueue(new Gesture { Cue = cue, Pickup = pickup, Pan = Unit((pan + 1) * .5f) - .5f, Strength = Unit(strength) });
         }
 
         private void Enqueue(Gesture gesture)
@@ -184,6 +193,13 @@ namespace Beatitude.Core.Sound
             _duckHold = (int)(_rate * hold);
         }
 
+        private int ThemePitch(int ordinal)
+        {
+            foreach (char note in Themes[_world])
+                if (note != '0' && ordinal-- == 0) return Steps[note - '1'];
+            return Steps[0];
+        }
+
         private void Respond(Gesture hit)
         {
             if (hit.Key > 0)
@@ -216,15 +232,7 @@ namespace Beatitude.Core.Sound
                         Note(24, .069f, 3.2f, -pan * .6f, .34f, attack: .024f);
                     }
                     // Each pickup introduces its part of the repeating answer immediately.
-                    int ordinal = _pickup++ % 5;
-                    int key = Steps[0];
-                    foreach (char note in Themes[_world])
-                    {
-                        if (note == '0') continue;
-                        if (ordinal-- > 0) continue;
-                        key = Steps[note - '1'];
-                        break;
-                    }
+                    int key = ThemePitch(hit.Pickup);
                     Note(key, .145f, 2.9f, pan - .14f);
                     Note(key + 12, .054f, 1.7f, pan + .29f, .068f);
                     break;
@@ -232,6 +240,13 @@ namespace Beatitude.Core.Sound
                     MakeRoom(.26f, .39f);
                     for (int i = 0; i < Steps.Length; i++)
                         Note(Steps[i], .064f, 2.7f, i * .24f - .6f, i * .065f, attack: .032f);
+                    break;
+                case Strike.Bridge:
+                    // Answer the first two collected notes with the rest of the island phrase.
+                    float spacing = Pulse[_world] * .25f;
+                    Note(ThemePitch(2), .105f, 1.8f, -.28f, attack: .012f);
+                    Note(ThemePitch(3), .094f, 2f, .28f, spacing, attack: .018f);
+                    Note(ThemePitch(4), .11f, 2.8f, 0, spacing * 2f, attack: .022f);
                     break;
                 case Strike.Wind:
                     Note(7, .084f, 1.35f, -.36f, attack: .062f);
@@ -243,7 +258,6 @@ namespace Beatitude.Core.Sound
                     Note(7, .092f, 1.2f, .32f, .096f);
                     break;
                 case Strike.Arrive:
-                    _pickup = 0;
                     Note(7, .111f, 3.9f, -.2f, attack: .035f);
                     Note(14, .08f, 3.6f, .3f, .31f, attack: .024f);
                     break;

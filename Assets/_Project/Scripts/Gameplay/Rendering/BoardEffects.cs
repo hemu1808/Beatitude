@@ -16,6 +16,13 @@ namespace Beatitude.Gameplay.Rendering
         private readonly List<Vector3> _points = new List<Vector3>(320);
         private readonly List<Color> _colors = new List<Color>(320);
         private readonly List<int> _indices = new List<int>(480);
+        private readonly List<Vector3> _normals = new List<Vector3>(320);
+        private static readonly Vector3 RainNormal = new Vector3(0, .045f, -.13f).normalized;
+        private static readonly Unity.Profiling.ProfilerMarker UploadMarker =
+            new Unity.Profiling.ProfilerMarker("Beatitude.BoardEffects.Upload");
+        private int _vertices, _rainVertices;
+        private bool _stillValid, _stillHint, _stillPortal;
+        private int _stillWind;
         private readonly Vector3[] _tail = new Vector3[12];
         private readonly float[] _times = new float[12];
         private int _head, _size, _world;
@@ -43,20 +50,38 @@ namespace Beatitude.Gameplay.Rendering
             _size = size;
             _world = world;
             _offset = (seed & 255) / 256f;
+            ResetTrail();
+        }
+
+        public void ResetTrail()
+        {
+            _stillValid = false;
             for (int i = 0; i < _tail.Length; i++) _times[i] = -10;
             _head = 0;
             _route = null;
         }
 
-        public void Hint(IReadOnlyList<MazeCell> path) => _route = path;
+        public void Hint(IReadOnlyList<MazeCell> path)
+        {
+            _route = path;
+            _stillValid = false;
+        }
 
         public void Step(float time, Vector3 pearl, RotatingPlatformMechanism wind,
             (MazeCell entry, MazeCell landing)? portal, bool still, int trail, bool hint)
         {
+            // Under Reduce motion, pearl lighting is independent of this mesh. Only a hint,
+            // a consumed portal or a new wind direction changes the static decorations.
+            int windDirection = wind == null ? -1 : (int)wind.CurrentOrientation;
+            if (still && _stillValid && _stillHint == hint && _stillPortal == portal.HasValue &&
+                _stillWind == windDirection) return;
+            _stillHint = hint;
+            _stillPortal = portal.HasValue;
+            _stillWind = windDirection;
+            _stillValid = still;
             _points.Clear();
             _colors.Clear();
-            _indices.Clear();
-            Atmosphere(still ? 0 : time, still);
+            int rainVertices = Atmosphere(still ? 0 : time, still);
             if (!still && trail > 0) Wake(time, _root.transform.InverseTransformPoint(pearl), trail);
             else for (int i = 0; i < _times.Length; i++) _times[i] = -10;
             if (portal.HasValue)
@@ -88,12 +113,42 @@ namespace Beatitude.Gameplay.Rendering
                 }
             }
 
-            _mesh.Clear();
-            if (_points.Count == 0) return;
-            _mesh.SetVertices(_points);
-            _mesh.SetColors(_colors);
-            _mesh.SetTriangles(_indices, 0);
-            _mesh.RecalculateNormals();
+            Upload(rainVertices);
+        }
+
+        private void Upload(int rainVertices)
+        {
+            using var profile = UploadMarker.Auto();
+            int count = _points.Count;
+            bool resized = count != _vertices;
+            if (resized) _mesh.Clear();
+            if (count > 0)
+            {
+                _mesh.SetVertices(_points, 0, count, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
+                _mesh.SetColors(_colors);
+                if (resized)
+                {
+                    // Four vertices and six indices per diamond. Retain the largest index buffer.
+                    for (int n = _indices.Count / 6 * 4; n < count; n += 4)
+                    {
+                        _indices.Add(n); _indices.Add(n + 1); _indices.Add(n + 2);
+                        _indices.Add(n); _indices.Add(n + 2); _indices.Add(n + 3);
+                    }
+                    _mesh.SetTriangles(_indices, 0, count / 4 * 6, 0, false);
+                    float span = _size * 1.85f + 1;
+                    float center = (_size - 1) * .5f;
+                    _mesh.bounds = new Bounds(new Vector3(center, 1.5f, center), new Vector3(span, 4, span));
+                }
+                if (resized || rainVertices != _rainVertices)
+                {
+                    // Rain is the first batch and tilts in a fixed plane. Every other quad faces up.
+                    _normals.Clear();
+                    for (int i = 0; i < count; i++) _normals.Add(i < rainVertices ? RainNormal : Vector3.up);
+                    _mesh.SetNormals(_normals);
+                }
+            }
+            _vertices = count;
+            _rainVertices = rainVertices;
         }
 
         private static Vector3 Center(MazeCell cell) => new Vector3(cell.X, .042f, cell.Y);
@@ -151,7 +206,7 @@ namespace Beatitude.Gameplay.Rendering
             }
         }
 
-        private void Atmosphere(float t, bool still)
+        private int Atmosphere(float t, bool still)
         {
             float night = .5f - .5f * Mathf.Cos(6.283185f * (t / 120 + _offset));
             float weather = .5f + .5f * Mathf.Sin(.17f * t + _world);
@@ -159,7 +214,7 @@ namespace Beatitude.Gameplay.Rendering
             var sky = Color.Lerp(day, new Color(.073f,.105f,.212f), .76f * night);
             if (_lens != null) _lens.backgroundColor = still ? sky : Color.Lerp(_previous, sky, Mathf.SmoothStep(0,1,t / 1.6f));
             _material.SetColor("_Tint", Color.Lerp(Color.white, new Color(.69f,.76f,.98f), night));
-            if (still) return;
+            if (still) return 0;
             bool rain = _world == 1 && weather > .46f;
             float span = _size * 1.85f;
             int count = Mathf.RoundToInt(18 + weather * 26);
@@ -177,22 +232,22 @@ namespace Beatitude.Gameplay.Rendering
                 Diamond(pos, rain ? Vector3.up * .13f + Vector3.forward * .045f : Vector3.forward * radius,
                     Vector3.right * (rain ? .01f : radius), color);
             }
+            return rain ? _points.Count : 0;
         }
 
         private void Diamond(Vector3 p, Vector3 north, Vector3 east, Color color)
         {
-            int n = _points.Count;
             _points.Add(p + north);
             _points.Add(p + east);
             _points.Add(p - north);
             _points.Add(p - east);
             for (int i = 0; i < 4; i++) _colors.Add(color);
-            _indices.Add(n); _indices.Add(n + 1); _indices.Add(n + 2);
-            _indices.Add(n); _indices.Add(n + 2); _indices.Add(n + 3);
         }
 
         public void Clear()
         {
+            _vertices = _rainVertices = 0;
+            _stillValid = false;
             if (_mesh != null) _mesh.Clear();
             if (_material != null) _material.SetColor("_Tint", Color.white);
             _route = null;

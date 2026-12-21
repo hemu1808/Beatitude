@@ -37,19 +37,49 @@ namespace Beatitude.Gameplay.Rendering
         private MeshFilter _floorMeshFilter;
         private MeshFilter _wallMeshFilter;
         private readonly Dictionary<MazeCell, Color> _marks = new Dictionary<MazeCell, Color>();
+        private GardenDuet _duet;
+        private GardenBridgeView _bridge;
         private MovingWallMechanism _gate;
         private MazeCell _gateA, _gateB;
         private GameObject _door;
         private Material _doorMaterial;
 
-        public void ResetFeatures()
+        private bool _highContrast;
+        private BiomeColorPalette FloorPalette => _highContrast
+            ? _currentBiome.Palette.WithHighContrast() : _currentBiome.Palette;
+
+        internal void SetHighContrast(bool enabled)
         {
+            if (_currentGrid == null || _highContrast == enabled) return;
+            _highContrast = enabled;
+            // Rebuild just the two colored meshes. Preserve pickups, gates and discovery state.
+            Release(_floorMesh);
+            Release(_wallMesh);
+            BuildProceduralMeshes(_currentGrid, FloorPalette);
+        }
+
+        public void ResetFeatures(bool highContrast = false)
+        {
+            _highContrast = highContrast;
             _marks.Clear();
+            _duet = null;
+            _bridge?.Hide();
             _gate = null;
             if (_door != null) _door.SetActive(false);
         }
 
         public void Mark(MazeCell cell, Color color) => _marks[cell] = color;
+
+        public void SetBridge(GardenDuet duet)
+        {
+            _duet = duet;
+            Mark(GardenDuet.Plate, new Color(1f, .69f, .21f));
+        }
+
+        public void TickBridge(bool reducedMotion)
+        {
+            if (_duet != null) _bridge?.Pose(_duet, reducedMotion);
+        }
 
         public void SetGate(MazeCell a, MazeCell b, MovingWallMechanism gate)
         {
@@ -178,8 +208,14 @@ namespace Beatitude.Gameplay.Rendering
             EnsureMeshContainers();
             if (_currentBiome.BiomeType == BiomeType.Void && _sharedDefaultMaterial != null)
                 _lantern = new VoidLantern(grid, _sharedDefaultMaterial, transform, _cellSize);
-            BuildProceduralMeshes(grid, _currentBiome.Palette);
+            BuildProceduralMeshes(grid, FloorPalette);
             ShowGate();
+            if (_duet != null)
+            {
+                _bridge ??= new GardenBridgeView(transform, _sharedDefaultMaterial);
+                _bridge.Show(_cellSize);
+                TickBridge(false);
+            }
 
             return UniTask.CompletedTask;
         }
@@ -230,6 +266,7 @@ namespace Beatitude.Gameplay.Rendering
             _lantern?.Dispose();
             _lantern = null;
             _decor?.Clear();
+            _bridge?.Hide();
             if (_door != null) _door.SetActive(false);
             HideGhost();
             _cellStates.Clear();
@@ -316,10 +353,12 @@ namespace Beatitude.Gameplay.Rendering
 
             foreach (MazeCell cell in grid.GetAllCells())
             {
-                _cellStates[cell] = CellVisualState.Default;
+                if (!_cellStates.ContainsKey(cell)) _cellStates[cell] = CellVisualState.Default;
                 Vector3 center = new Vector3(cell.X * _cellSize, 0f, cell.Y * _cellSize);
 
-                Color cellColor = palette.PathColor;
+                bool water = _duet != null && cell.Y == GardenDuet.Pivot.Y;
+                bool bridgeEdge = _duet != null && (cell == GardenDuet.Plate || cell == GardenDuet.Pivot);
+                Color cellColor = water ? new Color(.06f, .44f, .51f) : palette.PathColor;
                 if (cell == startCell) cellColor = palette.StartTile;
                 else if (cell == endCell) cellColor = palette.EndTile;
 
@@ -348,7 +387,7 @@ namespace Beatitude.Gameplay.Rendering
                 }
 
                 // Deduplicate interior edges: emit North & East for all cells, plus South (y==0) & West (x==0) borders
-                if (!grid.IsConnected(cell, Direction.North) && !GateEdge(cell, 0, 1))
+                if (!bridgeEdge && !grid.IsConnected(cell, Direction.North) && !GateEdge(cell, 0, 1))
                 {
                     AddVolumetricWallBox(
                         wallVerts, wallColors, wallUvs, wallTris,
@@ -357,7 +396,8 @@ namespace Beatitude.Gameplay.Rendering
                         palette.WallColor, palette.WallShadow);
                 }
 
-                if (!grid.IsConnected(cell, Direction.East) && !GateEdge(cell, 1, 0))
+                // The river reads as a continuous strip. Only the central deck is traversable.
+                if ((!water || cell.X == grid.Width - 1) && !grid.IsConnected(cell, Direction.East) && !GateEdge(cell, 1, 0))
                 {
                     AddVolumetricWallBox(
                         wallVerts, wallColors, wallUvs, wallTris,
@@ -437,7 +477,7 @@ namespace Beatitude.Gameplay.Rendering
 
         }
 
-        private static void AddVolumetricWallBox(
+        internal static void AddVolumetricWallBox(
             List<Vector3> verts,
             List<Color> colors,
             List<Vector2> uvs,
@@ -535,14 +575,20 @@ namespace Beatitude.Gameplay.Rendering
 
         public void RemoveCrystal(MazeCell cell)
         {
-            if (_crystals.TryGetValue(cell, out GameObject crystal))
-            {
-                _crystals.Remove(cell);
-                Release(crystal);
-            }
+            if (_crystals.TryGetValue(cell, out GameObject crystal)) crystal.SetActive(false);
         }
 
-        private static void Release(Object value)
+        internal void RestoreCheckpoint(LevelController level, bool reducedMotion)
+        {
+            foreach (var item in level.Collectibles.GetAll())
+                if (_crystals.TryGetValue(item.Cell, out var crystal)) crystal.SetActive(!item.IsCollected);
+            if (_gate != null) ShowGate();
+            TickBridge(reducedMotion);
+            _decor?.ResetTrail();
+            HideGhost();
+        }
+
+        internal static void Release(Object value)
         {
             if (value == null) return;
             if (Application.isPlaying) Destroy(value);
@@ -558,6 +604,7 @@ namespace Beatitude.Gameplay.Rendering
             _disposed = true;
             Clear();
             _decor?.Dispose();
+            _bridge?.Dispose();
             Release(_ghostMesh);
             Release(_ghost);
             Release(_doorMaterial);

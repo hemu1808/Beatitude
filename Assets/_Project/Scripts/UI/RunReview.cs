@@ -10,12 +10,17 @@ namespace Beatitude.UI
     {
         private readonly VisualElement _canvas;
         private readonly Label _title, _time, _mainText, _otherText;
-        private readonly Button _play, _speed;
+        private readonly Button _play, _speed, _back;
         private readonly Slider _seek;
         private readonly MazeRace _race;
         private MazeDiagram _diagram;
         private GhostTrack _main, _other;
         private ReplayClock _clock;
+        private ReplayCoach _coach;
+        private readonly VisualElement _sections;
+        private readonly Label _summary;
+        private int _section;
+        private bool _inspecting;
         private float _opensAt, _jumpsAt, _mainEnd, _otherEnd;
         private int _tenth = -1;
         private static readonly Color Teal = new Color(.015f, .46f, .42f);
@@ -31,9 +36,14 @@ namespace Beatitude.UI
             _canvas = root.Q("review-canvas");
             _canvas.generateVisualContent += Draw;
             _seek = root.Q<Slider>("review-seek");
+            _sections = root.Q("review-sections");
+            _summary = root.Q<Label>("review-summary");
+            root.Q<Button>("review-jump").clicked += () => Inspect(_section);
+            root.Q<Button>("review-next").clicked += () => Inspect(_section + 1);
+            _back = root.Q<Button>("review-back");
             _play = root.Q<Button>("review-toggle");
             _speed = root.Q<Button>("review-speed");
-            root.Q<Button>("review-back").clicked += back;
+            _back.clicked += back;
             _play.clicked += () => { _clock.Toggle(); Refresh(); };
             _speed.clicked += () => { _clock.CycleSpeed(); Refresh(); };
             _seek.RegisterValueChangedCallback(evt =>
@@ -52,9 +62,15 @@ namespace Beatitude.UI
             _main = GhostTrack.Decode(primary.Ghost, primary.Seconds, board.Size);
             if (_main == null) return false;
             _other = comparison == null ? null : GhostTrack.Decode(comparison.Ghost, comparison.Seconds, board.Size);
+            _back.text = bestOnly ? "Back to challenges" : "Back to results";
             _mainEnd = primary.Seconds;
             _otherEnd = _other == null ? 0 : comparison.Seconds;
             _diagram = new MazeDiagram(board);
+            _coach = _diagram.Analyze(_main, _other);
+            _section = _coach.Focus;
+            _inspecting = false;
+            _sections.EnableInClassList("hidden", _coach.Count == 0);
+            if (_coach.Count > 0) DescribeSection();
             _opensAt = Mathf.Min(_diagram.GateTime(_main), _diagram.GateTime(_other));
             _jumpsAt = Mathf.Min(_diagram.LandingTime(_main), _diagram.LandingTime(_other));
             _clock = new ReplayClock(Mathf.Max(_mainEnd, _otherEnd), !still);
@@ -70,6 +86,29 @@ namespace Beatitude.UI
             }
             Refresh();
             return true;
+        }
+
+        private void DescribeSection()
+        {
+            var part = _coach[_section];
+            string title = "Section";
+            if (_section == _coach.Focus)
+                title = _coach.Comparing && part.Difference > ReplayCoach.Tolerance ? "Largest loss" : "Longest";
+            string delta = "";
+            if (_coach.Comparing)
+                delta = Mathf.Abs(part.Difference) <= ReplayCoach.Tolerance ? "  ·  Close"
+                    : $"  ·  {part.Difference:+0.0;-0.0;0.0} s";
+            _summary.text = $"{title}   {_section + 1}/{_coach.Count}   ·   ~{part.Seconds:0.0} s{delta}";
+        }
+
+        private void Inspect(int index)
+        {
+            if (_coach == null || _coach.Count == 0) return;
+            _section = index % _coach.Count;
+            _inspecting = true;
+            DescribeSection();
+            _clock.Seek(_coach[_section].Start);
+            Refresh();
         }
 
         public void Tick(float delta)
@@ -103,6 +142,7 @@ namespace Beatitude.UI
             if (_clock == null) return;
             var painter = context.painter2D;
             if (!_diagram.Draw(painter, _canvas.contentRect, _clock.Cursor >= _opensAt, _clock.Cursor >= _jumpsAt)) return;
+            if (_inspecting) _diagram.MarkSection(painter, _coach[_section]);
             if (_other != null) _diagram.Trace(painter, _other, Mathf.Min(_otherEnd, _clock.Cursor), Plum, true);
             _diagram.Trace(painter, _main, Mathf.Min(_mainEnd, _clock.Cursor), Teal, false);
         }

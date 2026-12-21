@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using Beatitude.Gameplay.Input;
+using Beatitude.Systems.Settings;
 using UnityEngine;
 
 namespace Beatitude.Tests.EditMode.Input
@@ -29,6 +30,33 @@ namespace Beatitude.Tests.EditMode.Input
             var tilt = gyro.ProcessAttitudeSample(neutral * new Quaternion(x * Sin, y * Sin, z * Sin, Cos));
             Assert.AreEqual(right * .5f, tilt.x, .0001f);
             Assert.AreEqual(up * .5f, tilt.y, .0001f);
+        }
+
+        [TestCase(SteeringProfile.Classic, .39229f, .5f)]
+        [TestCase(SteeringProfile.Precision, .25f, .25f)]
+        [TestCase(SteeringProfile.ShortReach, .74018f, .74018f)]
+        public void TiltResponseKeepsClassicMappingsAndMatchesBothSensorsForNewProfiles(
+            SteeringProfile profile, float gyroHalf, float gravityHalf)
+        {
+            var settings = new SensorSettings
+            {
+                MaxTiltAngleDegrees = 40, DeadZone = 0,
+                TiltProfile = profile, TouchProfile = SteeringProfile.ShortReach
+            };
+            var calibrator = new GyroCalibrator();
+            calibrator.CalibrateImmediate(Quaternion.identity);
+            using var gyro = new GyroscopeInputProvider(calibrator, new SensorSmoothingFilter(), settings);
+            var tilt = gyro.ProcessAttitudeSample(new Quaternion(0, Sin, 0, Cos));
+            Assert.AreEqual(gyroHalf, tilt.x, .001f);
+            Assert.AreEqual(0f, tilt.y, .001f);
+
+            var acceleration = new AccelerometerInputProvider(new SensorSmoothingFilter(), settings);
+            float x = Mathf.Sin(40 * Mathf.Deg2Rad) * .5f;
+            var sample = new Vector3(x, 0, -Mathf.Sqrt(1 - x * x));
+            Assert.AreEqual(gravityHalf, acceleration.ProcessGravitySample(sample).x, .001f);
+            Assert.AreEqual(Vector2.zero, acceleration.ProcessGravitySample(new Vector3(float.NaN, 0, 0)));
+            settings.DeadZone = .1f;
+            Assert.AreEqual(Vector2.zero, acceleration.ProcessGravitySample(new Vector3(.03f, 0, -1)));
         }
 
         [Test]

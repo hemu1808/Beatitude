@@ -88,6 +88,19 @@ namespace Beatitude.Gameplay.Player
             _audio?.SetGlobalParameter(AudioEvents.Param_WallSlide, slide);
         }
 
+        internal void PresentCheckpoint(MazeCell cell, int moves)
+        {
+            _currentCell = cell;
+            _movesCount = moves;
+            _wasRolling = false;
+            SetSlide(0f);
+            var p = _physics.Position;
+            transform.position = ActiveRenderMode == RenderMode.Mode3D
+                ? new Vector3(p.x, transform.position.y, p.y)
+                : new Vector3(p.x, p.y, transform.position.z);
+            _visuals?.Snap(transform.position);
+        }
+
         private void Awake()
         {
             _visuals = GetComponent<PlayerVisuals>();

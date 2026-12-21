@@ -30,6 +30,8 @@ namespace Beatitude.Core.MazeGeneration
         private int _count;
         private float _lastTime, _lastX, _lastY;
 
+        public float Duration => _lastTime;
+
         public GhostTrack() => _points = new byte[MaxBytes];
 
         private GhostTrack(byte[] points, float seconds)

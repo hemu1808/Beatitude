@@ -181,6 +181,9 @@ namespace Beatitude.Core.MazeGeneration
             return _connections.Contains(MazeConnection.Create(a, b));
         }
 
+        /// <summary>Close an existing passage when rewinding a moving wall or a bridge.</summary>
+        public bool Disconnect(MazeCell a, MazeCell b) => _connections.Remove(MazeConnection.Create(a, b));
+
         /// <summary>
         /// Gets all cells connected to the specified cell with their direction.
         /// </summary>

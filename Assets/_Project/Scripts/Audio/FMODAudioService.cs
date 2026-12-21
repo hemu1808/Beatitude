@@ -83,8 +83,13 @@ namespace Beatitude.Audio
             _playedEventsHistory.Add(eventPath);
 
 #if FMOD_LIVE
-            // Retain compatibility with banks built before the procedural FullSet variation.
-            string path = eventPath == AudioEvents.Collect_FullSet ? AudioEvents.Collect_Orb : eventPath;
+            // Use existing bank cues for procedural variations.
+            string path = eventPath switch
+            {
+                AudioEvents.Collect_FullSet => AudioEvents.Collect_Orb,
+                AudioEvents.World_BridgeLock => AudioEvents.World_ConveyorHum,
+                _ => eventPath
+            };
             FMODUnity.RuntimeManager.PlayOneShot(path, new Vector3(x, y, z));
 #else
             if (_chimes != null) _chimes.PlayCue(eventPath, pan, strength);

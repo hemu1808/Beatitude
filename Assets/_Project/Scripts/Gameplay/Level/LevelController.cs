@@ -20,7 +20,7 @@ namespace Beatitude.Gameplay.Level
     /// spawning collectibles, driving special tiles and mechanisms, tracking elapsed time and cell visits,
     /// and publishing <see cref="LevelCompletedEvent"/> and <see cref="BiomeChangedEvent"/>.
     /// </summary>
-    public sealed class LevelController : IDisposable
+    public sealed partial class LevelController : IDisposable
     {
         private readonly LevelLoader _loader;
         private readonly LevelCompleteEvaluator _evaluator;
@@ -32,7 +32,7 @@ namespace Beatitude.Gameplay.Level
         private CrystalRoute CollectionRoute => _crystalRoute ??=
             new CrystalRoute(_currentGrid, _crystals, Features.Gate, Features.Portal);
         private readonly List<MazeCell> _crystalHint = new List<MazeCell>(LanternField.Reach + 1);
-        private readonly ComboMultiplier _combo;
+        private ComboMultiplier _combo;
         private readonly IceTile _iceTile = new IceTile();
         private readonly SandTile _sandTile = new SandTile();
         private readonly Dictionary<MazeCell, PortalTile> _portals = new Dictionary<MazeCell, PortalTile>();
@@ -71,6 +71,7 @@ namespace Beatitude.Gameplay.Level
         public bool IsCompleted => _isCompleted;
         public bool HasActivePortal => _portals.Count > 0;
         public MazeFeatures Features { get; private set; }
+        public GardenDuet Duet => _currentLevelData?.Duet;
         public MovingWallMechanism Gate { get; private set; }
         public RotatingPlatformMechanism Wind { get; private set; }
 
@@ -134,10 +135,11 @@ namespace Beatitude.Gameplay.Level
         /// </summary>
         public MazeGrid StartLevel(LevelData levelData)
         {
+            _checkpoint = null;
             _currentLevelData = levelData ?? new LevelData();
-            _currentGrid = _loader.BuildMaze(_currentLevelData);
+            _currentGrid = Duet?.Reset() ?? _loader.BuildMaze(_currentLevelData);
             var metrics = _difficultyAnalyzer.Analyze(_currentGrid);
-            _optimalLength = Math.Max(0, metrics.OptimalPathLength - 1);
+            _optimalLength = Duet?.Par ?? Math.Max(0, metrics.OptimalPathLength - 1);
 
             if (_currentLevelData.RouteTiming)
             {
@@ -155,7 +157,8 @@ namespace Beatitude.Gameplay.Level
             Wind = null;
             _crystalRoute = null;
             _crystalHint.Clear();
-            _crystals = _loader.PlaceCrystals(_currentGrid, _currentLevelData, _collectibleRegistry, Features);
+            _crystals = Duet?.RegisterNotes(_collectibleRegistry) ??
+                _loader.PlaceCrystals(_currentGrid, _currentLevelData, _collectibleRegistry, Features);
 
             _combo.ResetAll();
             ElapsedTicks = 0;
@@ -178,7 +181,7 @@ namespace Beatitude.Gameplay.Level
                 CollectiblesTotal = _collectibleRegistry.TotalCount,
                 Width = _currentGrid.Width,
                 Height = _currentGrid.Height,
-                Algorithm = algo.Name,
+                Algorithm = Duet != null ? "Garden Duet" : algo.Name,
                 Seed = _currentLevelData.Seed,
                 DifficultyScore = metrics.NormalizedScore
             });
@@ -224,6 +227,7 @@ namespace Beatitude.Gameplay.Level
             if (_disposed || _currentGrid == null || _isCompleted) return;
             ElapsedTicks++;
             _combo.Tick(StepSeconds);
+            if (Duet?.Tick() == true) _audioService?.PlayOneShot(AudioEvents.World_BridgeLock);
 
             for (int i = 0; i < _mechanisms.Count; i++)
             {
@@ -247,6 +251,8 @@ namespace Beatitude.Gameplay.Level
                 return Option<ScoreRecord>.None;
             }
 
+            if (Duet != null && !_currentGrid.IsConnected(_lastPlayerCell, cell))
+                return Option<ScoreRecord>.None;
             _lastPlayerCell = cell;
             _movesUsed++;
             bool onWind = false;
@@ -293,13 +299,14 @@ namespace Beatitude.Gameplay.Level
             Contact(cell, _iceCells.Contains(cell) ? PearlSurface.Ice : _sandCells.Contains(cell) ? PearlSurface.Sand :
                 onWind ? PearlSurface.Wind : PearlSurface.Stone);
             CollectAt(cell);
+            if (Duet?.Enter(cell) == true) _audioService?.PlayOneShot(AudioEvents.Collect_Key);
 
             if (_evaluator.HasReachedGoal(_currentGrid, cell))
             {
                 _isCompleted = true;
                 // Only the actual pickups choose the objective. Compass and speed records keep direct par.
                 int scoringPar = _optimalLength;
-                if (_crystals.Count > 0 && _crystals.Count <= MazeChallenge.MaxCrystals &&
+                if (Duet == null && _crystals.Count > 0 && _crystals.Count <= MazeChallenge.MaxCrystals &&
                     _collectibleRegistry.CollectedCount == _crystals.Count)
                 {
                     int fullPar = CollectionRoute.FullCollectionMoves;
@@ -313,7 +320,7 @@ namespace Beatitude.Gameplay.Level
                     _collectibleRegistry,
                     _combo);
 
-                if (_currentLevelData.AdvancesJourney)
+                if (_checkpoint == null && _currentLevelData.AdvancesJourney)
                 {
                     _progressionService?.RecordLevelCompletion(
                         _currentLevelData.LevelIndex, record.TotalScore, ElapsedTimeSeconds);
@@ -322,6 +329,7 @@ namespace Beatitude.Gameplay.Level
                 _levelCompletedPublisher?.Publish(new LevelCompletedEvent
                 {
                     LevelIndex = _currentLevelData.LevelIndex,
+                    Practice = _checkpoint != null,
                     CompletionTicks = ElapsedTicks,
                     CompletionTimeSeconds = ElapsedTimeSeconds,
                     MovesUsed = _movesUsed,
@@ -342,6 +350,7 @@ namespace Beatitude.Gameplay.Level
         public IReadOnlyList<MazeCell> HintPath(bool viaCrystals = false)
         {
             if (_currentGrid == null || _isCompleted) return Array.Empty<MazeCell>();
+            if (Duet != null) return Duet.Hint(_lastPlayerCell);
             if (viaCrystals && _crystals.Count <= MazeChallenge.MaxCrystals)
             {
                 bool activated = Gate?.IsActive == true || (Features.Portal.HasValue && !HasActivePortal);

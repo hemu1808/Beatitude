@@ -187,6 +187,8 @@ namespace Beatitude.Infrastructure.DI
                     progression.ApplyLoadedData();
                     var sensors = r.Resolve<SensorSettings>();
                     sensors.DeadZone = save.CurrentData.Settings.DeadZone;
+                    sensors.TiltProfile = save.CurrentData.Settings.TiltProfile;
+                    sensors.TouchProfile = save.CurrentData.Settings.TouchProfile;
                     sensors.SmoothingAlpha = Mathf.Clamp(save.CurrentData.Settings.GyroSmoothing, 0.1f, 0.9f);
                     r.Resolve<SensorSmoothingFilter>().SetAlpha(sensors.SmoothingAlpha);
                     r.Resolve<InputRouter>().Initialize(settings.InputMode);
@@ -219,6 +221,7 @@ namespace Beatitude.Infrastructure.DI
                 var difficulty = r.Resolve<IDifficultyProvider>();
                 return new LevelCompleteState(async _ =>
                 {
+                    if (plan.Duet != null || plan.Practicing) return;
                     if (plan.Campaign) await plan.PrepareCampaignAsync(difficulty.GetNextMazeSettings());
                     await progression.SaveAsync();
                 });

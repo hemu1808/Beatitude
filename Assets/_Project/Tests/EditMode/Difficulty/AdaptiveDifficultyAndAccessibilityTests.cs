@@ -1,4 +1,5 @@
 using Beatitude.Core.Difficulty;
+using Beatitude.Gameplay.Level;
 using Beatitude.Systems.Settings;
 using NUnit.Framework;
 using UnityEngine;
@@ -11,6 +12,23 @@ namespace Beatitude.Tests.EditMode.Difficulty
     [TestFixture]
     public sealed class AdaptiveDifficultyAndAccessibilityTests
     {
+        [Test]
+        public void HighContrastSeparatesPathAndWallBrightnessWithoutChangingBiomeDefaults()
+        {
+            var original = new BiomeColorPalette
+            {
+                PathColor = new Color(.4f, .4f, .4f),
+                WallColor = new Color(.35f, .35f, .35f),
+                PrimaryBackground = new Color(.4f, .7f, .8f)
+            };
+            var contrast = original.WithHighContrast();
+            Assert.Greater(contrast.PathColor.grayscale - contrast.WallColor.grayscale, .7f);
+            Assert.Greater(contrast.EndTile.grayscale - contrast.StartTile.grayscale, .3f);
+            Assert.AreEqual(original.PrimaryBackground, contrast.PrimaryBackground);
+            Assert.AreEqual(.4f, original.PathColor.r);
+            Assert.AreEqual(.35f, original.WallColor.r);
+        }
+
         [Test]
         public void AdaptiveDifficultyEngine_FastCompletionWithAllCollectibles_IncreasesDifficultyAndGridSize()
         {

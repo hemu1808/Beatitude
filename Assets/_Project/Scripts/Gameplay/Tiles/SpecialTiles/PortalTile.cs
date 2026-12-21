@@ -13,6 +13,8 @@ namespace Beatitude.Gameplay.Tiles.SpecialTiles
         private readonly float _cooldownSeconds;
         private float _lastTeleportTime = -999f;
 
+        internal PortalTile Snapshot() => (PortalTile)MemberwiseClone();
+
         public MazeCell SourceCell { get; }
         public MazeCell DestinationCell { get; }
         public Vector3 DestinationWorldPosition { get; }

@@ -6,10 +6,11 @@ using Beatitude.Core.Sound;
 const int rate = 48000;
 bool isolated = args.Length > 1 && args[1] == "--effects";
 int segment = isolated ? 400 : 1200;
-int frames = 5 * segment;
+bool duet = args.Length > 1 && args[1] == "--duet";
+int frames = duet ? 1500 : 5 * segment;
 int samples = rate / 100 * frames;
 var score = new SanctuaryScore(rate) { Presence = 1, Music = isolated ? 0 : .8f };
-if (args.Length > 1 && !isolated)
+if (args.Length > 1 && !isolated && !duet)
 {
     if (!SanctuaryScore.IsMelody(args[1])) throw new ArgumentException("Use eight digits from 0 to 5.");
     score.SetMelody(args[1]);
@@ -40,7 +41,8 @@ for (int frame = 0; frame < frames; frame++)
     score.Tension = .6f * (1 - score.Progress);
     score.Pan = .53f * MathF.Sin((score.Progress - .5f) * MathF.PI);
     score.Surface = PearlSurface.Stone;
-    if (isolated) Effects(t);
+    if (duet) GardenDuet(frame);
+    else if (isolated) Effects(t);
     else Journey(t);
     score.Render(buffer, 2);
     for (int i = 0; i < buffer.Length; i++)
@@ -55,6 +57,25 @@ for (int frame = 0; frame < frames; frame++)
 }
 if (peak == 0) throw new InvalidDataException("Silent render");
 Console.WriteLine($"{path}   Peak {peak:0.000}   RMS {Math.Sqrt(rms / (samples * 2)):0.000}");
+
+// Scripted walk across the two banks. The deck turns for 37 fixed steps (740 ms).
+void GardenDuet(int t)
+{
+    score.Biome = 1;
+    score.Tension = 0;
+    score.Progress = Math.Min(1, t / 1036f);
+    score.Speed = t >= 592 && t < 666 || t >= 1036 ? 0 : .37f;
+    score.Pan = t < 592 ? -.48f * MathF.Sin(t * MathF.PI / 296f) : 0;
+    switch (t)
+    {
+        case 0: score.Play(Strike.Arrive); break;
+        case 148: score.Play(Strike.Gem, -.48f); break;
+        case 444: score.Play(Strike.FullSet, .48f); break;
+        case 592: score.Play(Strike.Turn); break;
+        case 666: score.Play(Strike.Bridge); break;
+        case 1036: score.Play(Strike.Resolve); break;
+    }
+}
 
 void Journey(int t)
 {

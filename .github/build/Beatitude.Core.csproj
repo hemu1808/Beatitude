@@ -12,6 +12,7 @@
     <Compile Include="..\..\Assets\_Project\Scripts\Infrastructure\Events\**\*.cs" />
     <!-- These data and generation classes are also used by the standalone board preview. -->
     <Compile Include="../../Assets/_Project/Scripts/Gameplay/Level/LevelData.cs" />
+    <Compile Include="../../Assets/_Project/Scripts/Gameplay/Level/GardenDuet.cs" />
     <Compile Include="../../Assets/_Project/Scripts/Gameplay/Level/LevelLoader.cs" />
     <Compile Include="../../Assets/_Project/Scripts/Gameplay/Level/MazeFeatures.cs" />
   </ItemGroup>

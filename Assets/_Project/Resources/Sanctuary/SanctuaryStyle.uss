@@ -119,10 +119,17 @@
 .note-pad:hover, .note-pad:focus { border-color: #b15d25; }
 #undo-music { margin-right: 6px; }
 #music-box .secondary { font-size: 14px; white-space: normal; }
+#practice-note { margin-top: 15px; }
+#practice-mark, #practice-retry, #race-again { white-space: normal; }
+#practice-retry { margin-left: 5px; }
 #review { background-color: #103f3e; }
 #review .card { width: 100%; height: 100%; max-height: 735px; max-width: 438px; padding: 18px; }
 #review-canvas { flex-grow: 1; flex-basis: 0; min-height: 0; background-color: #e5eee3; border-radius: 13px; margin-bottom: 16px; }
-#review-tools { flex-shrink: 0; }
+#review-tools { flex-shrink: 1; max-height: 66%; }
+#review-sections { background-color: #e7f0e7; border-radius: 12px; margin-top: 4px; padding: 4px 8px 7px; }
+#review-summary { color: #075551; -unity-font-style: bold; }
+#review-sections .secondary { margin-top: 1px; min-height: 44px; white-space: normal; }
+#review-jump { margin-right: 6px; }
 #review-main, #review-other { padding: 4px 9px; border-left-width: 5px; -unity-font-style: bold; }
 #review-main { border-left-color: #04766b; color: #075551; }
 #review-other { border-left-color: #9e3d7d; color: #87366b; }
@@ -132,5 +139,25 @@
 #review-toggle { margin-right: 7px; }
 .wide #review .card { flex-direction: row; max-width: 795px; max-height: 440px; }
 .wide #review-canvas { margin: 0 18px 0 0; }
-.wide #review-tools { width: 43%; justify-content: center; }
+.wide #review-tools { width: 43%; max-height: 100%; }
+.large-type .body, .large-type .primary, .large-type .secondary { font-size: 21px; white-space: normal; }
+.large-type .preference, .large-type .preference .unity-base-field__label, .large-type .stat,
+.large-type .record, .large-type .region { font-size: 19px; }
+.large-type .hint, .large-type .small-note, .large-type .recent-run, .large-type .code-button,
+.large-type .menu-actions .secondary, .large-type .hud-buttons .compact, .large-type #music-box .secondary { font-size: 18px; }
+.large-type #daily, .large-type #challenges, .large-type #menu-controls, .large-type #skin,
+.large-type #trail, .large-type .eyebrow, .large-type #copy-challenge { font-size: 17px; white-space: normal; }
+.large-type .ticket-title { font-size: 24px; }
+.large-type .hud-buttons .compact { padding: 5px 8px; }
+.large-type .card .secondary, .large-type .card .primary { padding-left: 7px; padding-right: 7px; }
+.large-type .plaque { min-width: 0; }
+.strong-contrast .menu, .strong-contrast .card, .strong-contrast .plaque, .strong-contrast .hint {
+    background-color: #ffffff; border-color: #102338; }
+.strong-contrast .body, .strong-contrast .eyebrow, .strong-contrast .small-note, .strong-contrast .stat,
+.strong-contrast .hint, .strong-contrast .record, .strong-contrast .preference .unity-base-field__label,
+.strong-contrast .code-button, .strong-contrast .recent-run, .strong-contrast .region { color: #08182b; }
+.strong-contrast .secondary, .strong-contrast .compact { background-color: #ffffff; color: #08182b; border-color: #08182b; }
+.strong-contrast .primary { background-color: #08182b; color: #ffffff; border-color: #08182b; }
+.strong-contrast Button:focus, .strong-contrast Button:hover {
+    color: #08182b; background-color: #ffdb77; border-color: #08182b; }
 .hidden { display: none; }

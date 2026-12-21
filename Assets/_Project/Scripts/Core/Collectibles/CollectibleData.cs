@@ -61,6 +61,8 @@ namespace Beatitude.Core.Collectibles
             Cell = cell;
         }
 
+        public void RestoreCollected(bool collected) => IsCollected = collected;
+
         public bool TryCollect()
         {
             if (IsCollected) return false;

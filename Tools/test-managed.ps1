@@ -1,7 +1,7 @@
 # Windows supplement to validate-beatitude.ps1. Requires a previously imported checkout.
 # Compile the current sources against local Unity references, then run only .NET-compatible tests.
 [CmdletBinding()]
-param([string]$Editor)
+param([string]$Editor, [switch]$FullSweep)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -106,7 +106,12 @@ try {
     foreach ($name in ($definitions.Keys | Sort-Object)) { Build-BeatitudeAssembly $name }
 
     Write-Output "Compiled $($compiled.Count) assemblies. Running managed fixtures outside the Unity player loop."
-    & $sdk test .github/build/tests/Beatitude.Core.Tests.csproj -c Release --artifacts-path "$out/tests" `
+    $testOptions = @()
+    if ($FullSweep) {
+        Write-Output 'Checking direct and collection par on 16,000 boards.'
+        $testOptions += '--environment', 'BEATITUDE_FULL_SWEEP=1'
+    }
+    & $sdk test .github/build/tests/Beatitude.Core.Tests.csproj @testOptions -c Release --artifacts-path "$out/tests" `
         "-p:BeatitudeManagedDir=$out" "-p:BeatitudeEngineDir=$engine" "-p:BeatitudeJson=$json" `
         --results-directory "$out/results" --logger 'trx;LogFileName=managed.trx'
     if ($LASTEXITCODE) { throw 'Managed tests failed.' }

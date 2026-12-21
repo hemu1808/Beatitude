@@ -32,6 +32,9 @@ namespace Beatitude.Audio
         /// <summary>Low melodic hum emitted by active conveyor tiles.</summary>
         public const string World_ConveyorHum = "event:/World/ConveyorHum";
 
+        /// <summary>Three-note answer when both ends of the Garden bridge latch.</summary>
+        public const string World_BridgeLock = "event:/World/BridgeLock";
+
         // =====================================================================
         // Collectibles
         // =====================================================================

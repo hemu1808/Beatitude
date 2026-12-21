@@ -263,7 +263,7 @@ namespace Beatitude.Tests.EditMode.Utilities
         [Test]
         public void FinalPickupAndWind_HaveDistinctMusicalResponses()
         {
-            foreach (var pair in new[] { (Strike.Gem, Strike.FullSet), (Strike.Turn, Strike.Wind) })
+            foreach (var pair in new[] { (Strike.Gem, Strike.FullSet), (Strike.Turn, Strike.Wind), (Strike.Wind, Strike.Bridge) })
             {
                 var source = new SanctuaryScore(24000) { Music = 0 };
                 var variant = new SanctuaryScore(24000) { Music = 0 };

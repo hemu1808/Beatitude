@@ -12,6 +12,26 @@ Open `artifacts/Beatitude.html` after the portable checks, or download and extra
 
 Use the arrow keys, WASD, a tap or a swipe to move one cell. **Hint** marks the next steps and **Follow route** walks to the arch. Enable **Route via crystals** for a full collection run. Sound starts off. The file works offline and leaves saves and scores untouched. It shares the game's generator, crystal placement, solver, lantern and chimes. Use Unity to test rolling, tilt, surface forces and rendering. See the [playtest guide](Documentation/PLAYTEST.md#browser-walkthrough) to export other challenge codes.
 
+## Recheck race timing and scoring
+
+On Windows with an imported Unity checkout, run `./Tools/test-managed.ps1 -FullSweep`. The suite simulates five frame schedules and compares direct and collection routes against independent forward searches on 16,000 boards. The default managed run samples 160 boards. See [playtest evidence](Documentation/PLAYTEST.md#validation-evidence) for results and remaining device checks.
+
+## Practice and replay coaching
+
+In the Unity game, choose **Pause → Practice here** to mark a spot. Use **Retry checkpoint** after a difficult turn or from the results screen. **Move checkpoint** replaces the previous spot. Practice is unranked and lasts until you restart or leave the maze.
+
+After a recorded run, open **Watch replay**. **Go to section** pauses at the start of the longest section or the biggest time loss against the comparison ghost. **Next section** steps through the other sections. Times are estimates from the recorded positions. Exploring a side passage adds time to its section.
+
+In **Controls**, tap **Touch · Classic** or **Tilt · Classic** to change steering. **Precision** makes small corrections gentler. **Short reach** needs less thumb travel or tilt. The game remembers touch and tilt independently.
+
+**Controls** includes separate **Larger text** and **High contrast** options. High contrast also changes the floor and walls when you return to the board.
+
+## Garden Duet
+
+Choose **Challenges → Garden Duet** in the game. Visit the two crystals in either order, then roll onto the gold diamond. As the melody resolves, a bridge turns across the water. Cross it and take either path to the arch. **Hint** points toward the next objective. The shortest solution takes 16 moves.
+
+This offline puzzle leaves your journey, daily streak, mastery and race records unchanged. It supports restart, replay and Reduce motion. [Hear the 15-second audio preview](Documentation/AudioDesign.md#garden-duet).
+
 ## Offline challenges
 
 Open **Challenges** to generate a board or paste a code. Try **B1-1GH1-Y9BD-3Z** for an 8×8 Obsidian Void maze. Choose **Copy** on the challenge card, pause screen or results screen to share the layout. The clipboard contains only the code.

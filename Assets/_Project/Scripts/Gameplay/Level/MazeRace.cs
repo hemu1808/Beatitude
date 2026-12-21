@@ -39,6 +39,16 @@ namespace Beatitude.Gameplay.Level
 
         public void Begin(LevelData level)
         {
+            if (level.Duet != null)
+            {
+                // Authored puzzles have no B1 identity and must never read or replace a ranked ghost.
+                Board = null;
+                Previous = Rival = Finished = null;
+                _recording = _playback = null;
+                Assisted = Improved = false;
+                Elapsed = 0;
+                return;
+            }
             Board = new MazeChallenge(level.Seed, (int)level.Biome, level.Width, level.CollectibleCount);
             Previous = Recent.FirstOrDefault(item => item.Code == Board.Code);
             if (Rival?.Code != Board.Code) Rival = null;
@@ -49,6 +59,13 @@ namespace Beatitude.Gameplay.Level
             _playback = Target == null ? null : GhostTrack.Decode(Target.Ghost, Target.Seconds, Board.Size);
             _recording = new GhostTrack();
             _recording.Record(0f, 0f, 0f);
+        }
+
+        internal void BeginPractice()
+        {
+            Assisted = true;
+            _recording = null;
+            _playback = null;
         }
 
         public void Sample(float seconds, float x, float y)

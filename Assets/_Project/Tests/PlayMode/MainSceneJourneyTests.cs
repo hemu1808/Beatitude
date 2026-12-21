@@ -132,6 +132,10 @@ namespace Beatitude.Tests.PlayMode
             camera.AddTrauma(0.8f);
             Assert.That(camera.ShakeModel.Trauma, Is.GreaterThan(0f));
             screens.Q<Toggle>("reduce-motion").value = true;
+            screens.Q<Toggle>("larger-text").value = true;
+            screens.Q<Toggle>("high-contrast").value = true;
+            Assert.IsTrue(screens.Q("shell").ClassListContains("large-type"));
+            Assert.IsTrue(screens.Q("shell").ClassListContains("strong-contrast"));
             screens.Q<Slider>("sensitivity").value = 1.7f;
             Assert.AreEqual(1.7f, root.Resolve<SensorSettings>().Sensitivity, 0.001f);
             camera.StepCamera(0.02f);
@@ -143,6 +147,10 @@ namespace Beatitude.Tests.PlayMode
             yield return LoadMain();
             var reloaded = Object.FindAnyObjectByType<ProjectLifetimeScope>().Container;
             Assert.That(reloaded.Resolve<ISettingsService>().ReducedMotion);
+            var restored = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+            Assert.IsTrue(restored.Q<Toggle>("larger-text").value);
+            Assert.IsTrue(restored.Q<Toggle>("high-contrast").value);
+            Assert.IsTrue(reloaded.Resolve<JourneyPlan>().HighContrast);
             Assert.AreEqual(1.7f, reloaded.Resolve<SensorSettings>().Sensitivity, 0.001f);
         }
 
@@ -151,7 +159,7 @@ namespace Beatitude.Tests.PlayMode
         {
             _touchscreen = InputSystem.AddDevice<Touchscreen>();
             File.WriteAllText(Path.Combine(_directory, "save.json"),
-                "{'version':2,'settings':{'inputMode':'Touch Joystick'}}");
+                "{'version':2,'progression':{'currentLevel':0},'settings':{'inputMode':'Touch Joystick'}}");
             yield return LoadMain();
             var screens = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
             var root = Object.FindAnyObjectByType<ProjectLifetimeScope>().Container;
@@ -185,6 +193,17 @@ namespace Beatitude.Tests.PlayMode
             Assert.IsFalse(touch.IsDragging);
             Assert.AreEqual(Vector2.zero, touch.GetTiltVector());
             yield return SendTouch(2, UnityEngine.InputSystem.TouchPhase.Ended, center);
+            Submit(screens, "pause-controls");
+            Submit(screens, "steering-profile");
+            Assert.AreEqual(SteeringProfile.Precision, root.Resolve<SensorSettings>().TouchProfile);
+            Submit(screens, "steering-profile");
+            Assert.AreEqual(SteeringProfile.ShortReach, root.Resolve<SensorSettings>().TouchProfile);
+            Submit(screens, "back");
+            yield return WaitForPage(screens, "pause-page");
+            yield return LoadMain();
+            var saved = Object.FindAnyObjectByType<ProjectLifetimeScope>().Container.Resolve<SensorSettings>();
+            Assert.AreEqual(SteeringProfile.ShortReach, saved.TouchProfile);
+            Assert.AreEqual(SteeringProfile.Classic, saved.TiltProfile);
         }
 
         [UnityTest]
@@ -260,6 +279,54 @@ namespace Beatitude.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator CheckpointCanRetryFromResultsAndPauseUntilRestart()
+        {
+            _keyboard = InputSystem.AddDevice<Keyboard>();
+            File.WriteAllText(Path.Combine(_directory, "save.json"),
+                "{'version':2,'progression':{'currentLevel':0},'settings':{'inputMode':'Keyboard','reducedMotion':true}}");
+            yield return LoadMain();
+            var screens = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+            var root = Object.FindAnyObjectByType<ProjectLifetimeScope>().Container;
+            var plan = root.Resolve<JourneyPlan>();
+            Submit(screens, "play");
+            yield return WaitForPage(screens, "hud");
+            yield return null;
+            var level = Object.FindAnyObjectByType<GameplayLifetimeScope>().Container.Resolve<LevelController>();
+            var grid = level.CurrentGrid;
+            Submit(screens, "pause");
+            yield return WaitForPage(screens, "pause-page");
+            Submit(screens, "practice-mark");
+            yield return WaitForPage(screens, "hud");
+            yield return null;
+            Assert.IsTrue(plan.Practicing);
+            Assert.AreEqual("PRACTICE", screens.Q<Label>("maze-name").text);
+            level.OnPlayerEnteredCell(grid.EndCell.GetOrElse(default));
+            yield return WaitForPage(screens, "result");
+            yield return null;
+            Assert.AreEqual("Retry checkpoint", screens.Q<Button>("race-again").text);
+            Assert.IsNull(plan.Race.Finished);
+            Assert.AreEqual(0, root.Resolve<IProgressionService>().CurrentLevel);
+            Submit(screens, "race-again");
+            yield return WaitForPage(screens, "hud");
+            yield return null;
+            Assert.AreSame(grid, level.CurrentGrid);
+            Assert.IsFalse(level.IsCompleted);
+            Submit(screens, "pause");
+            yield return WaitForPage(screens, "pause-page");
+            Submit(screens, "practice-retry");
+            yield return WaitForPage(screens, "hud");
+            yield return null;
+            Assert.IsTrue(plan.Practicing);
+            Submit(screens, "pause");
+            yield return WaitForPage(screens, "pause-page");
+            Submit(screens, "restart");
+            yield return WaitForPage(screens, "hud");
+            yield return null;
+            Assert.IsFalse(plan.Practicing);
+            Assert.AreEqual(0, root.Resolve<IProgressionService>().CurrentLevel);
+        }
+
+        [UnityTest]
         public IEnumerator FirstMaze_FromSpawnThroughEveryPassage_SavesOnce()
         {
             _keyboard = InputSystem.AddDevice<Keyboard>();
@@ -290,6 +357,17 @@ namespace Beatitude.Tests.PlayMode
             Assert.AreEqual(10, player.MovesCount);
             Assert.IsTrue(level.IsCompleted);
             StringAssert.Contains("Par 10", screens.Q<Label>("result-stats").text);
+            yield return null;
+            Submit(screens, "review-result");
+            yield return WaitForPage(screens, "review");
+            Assert.IsFalse(screens.Q("review-sections").ClassListContains("hidden"));
+            Submit(screens, "review-jump");
+            Assert.AreEqual("Play", screens.Q<Button>("review-toggle").text);
+            string first = screens.Q<Label>("review-summary").text;
+            Submit(screens, "review-next");
+            Assert.AreNotEqual(first, screens.Q<Label>("review-summary").text);
+            Submit(screens, "review-back");
+            yield return WaitForPage(screens, "result");
             yield return LoadMain();
             Assert.AreEqual(1, Object.FindAnyObjectByType<ProjectLifetimeScope>().Container.Resolve<IProgressionService>().CurrentLevel);
         }
@@ -453,6 +531,49 @@ namespace Beatitude.Tests.PlayMode
             Assert.IsNull(race.Finished);
             Assert.AreEqual(0, root.Resolve<IProgressionService>().CurrentLevel);
             StringAssert.Contains("Unranked", screens.Q<Label>("personal-best").text);
+        }
+
+        [UnityTest]
+        public IEnumerator DuetTurnsTheDeckAndReplaysWithoutCreatingARace()
+        {
+            File.WriteAllText(Path.Combine(_directory, "save.json"),
+                "{\"version\":1,\"progression\":{\"currentLevel\":0},\"settings\":{\"inputMode\":\"Keyboard\"}}");
+            _keyboard = InputSystem.AddDevice<Keyboard>();
+            yield return LoadMain();
+            var screens = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+            Submit(screens, "challenges");
+            Submit(screens, "garden-duet");
+            yield return WaitForPage(screens, "hud");
+            yield return null;
+            var scope = Object.FindAnyObjectByType<GameplayLifetimeScope>().Container;
+            var level = scope.Resolve<LevelController>();
+            var deck = GameObject.Find("Duet turntable").transform;
+            var stops = GameObject.Find("Duet bank stops");
+            Assert.IsTrue(stops.activeSelf);
+            var initial = deck.localRotation;
+            var player = Object.FindAnyObjectByType<PlayerController>();
+            for (int i = 0; i < 16 && !level.IsCompleted; i++)
+            {
+                if (level.Duet.Phase == GardenDuet.Stage.Turning)
+                {
+                    for (int t = 0; t <= GardenDuet.TurnTicks; t++) yield return new WaitForFixedUpdate();
+                    yield return null;
+                    Assert.IsFalse(stops.activeSelf);
+                    Assert.AreEqual(90f, Quaternion.Angle(initial, deck.localRotation), .01f);
+                }
+                var target = level.HintPath()[1];
+                player.TeleportTo(new Vector3(target.X, 0, target.Y), target);
+                level.OnPlayerEnteredCell(target);
+            }
+            yield return WaitForPage(screens, "result");
+            Assert.IsTrue(screens.Q<Button>("copy-result").ClassListContains("hidden"));
+            Assert.IsTrue(screens.Q<Button>("review-result").ClassListContains("hidden"));
+            Submit(screens, "race-again");
+            yield return WaitForPage(screens, "hud");
+            yield return null;
+            Assert.AreEqual(GardenDuet.Stage.Collect, level.Duet.Phase);
+            Assert.IsTrue(stops.activeSelf);
+            Assert.AreEqual(0f, Quaternion.Angle(initial, deck.localRotation), .01f);
         }
 
         private IEnumerator LoadMain()

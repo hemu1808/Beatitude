@@ -37,13 +37,14 @@ namespace Beatitude.UI
         private InputRouter _input;
         private CalibrationScreen _calibration;
         private TiltPreview _tiltPreview;
+        private SteeringPanel _steering;
         private MainMenuScreen _menu;
         private GameplayHUDScreen _hud;
         private PauseScreen _pause;
         private PanelSettings _panel;
         private VisualElement _shell;
         private VisualElement _boardInput;
-        private IDisposable _events;
+        private RunPresenter _run;
         private RunReview _review;
         private bool _showingReview;
         private OnlinePanel _online;
@@ -54,20 +55,14 @@ namespace Beatitude.UI
         private bool _showingMap;
         private bool _showingChallenges;
         private ChallengePanel _challenges;
-        private Label _pace;
-        private bool _showingHint;
-        private int _lastTenth = -1;
+        private PracticePanel _practice;
         private bool _editingControls;
         private bool _busy;
         private bool _calibrateBeforePlay;
-        private int _totalCrystals;
         private double _lastSensorUpdate;
         private float _lastValidReadingTime;
-        private int _pickups;
-        private int _maze;
         private Rect _safeArea;
         private Vector2Int _screenSize;
-        private LevelCompletedEvent _result;
 
         [Inject]
         public void Construct(IAudioService audio, SanctuaryChimes chimes, SensorSettings sensors, Beatitude.Systems.Save.ISaveService save,
@@ -89,17 +84,7 @@ namespace Beatitude.UI
             _hud = hud;
             _pause = pause;
             _calibration = calibration;
-            var subscriptions = DisposableBag.CreateBuilder();
-            maze.Subscribe(evt =>
-            {
-                _maze = evt.LevelIndex;
-                _pickups = 0;
-                _totalCrystals = evt.CollectiblesTotal;
-                RefreshHud();
-            }).AddTo(subscriptions);
-            pickups.Subscribe(_ => { _pickups++; RefreshHud(); }).AddTo(subscriptions);
-            completed.Subscribe(evt => { _result = evt; RefreshLabels(); }).AddTo(subscriptions);
-            _events = subscriptions.Build();
+            _run = new RunPresenter(plan, machine, input, maze, pickups, completed);
         }
 
         private void Start()
@@ -116,16 +101,12 @@ namespace Beatitude.UI
             {
                 if (evt.target is Button button && !button.ClassListContains("note-pad")) _audio.PlayOneShot(AudioEvents.UI_ButtonTap);
             }, TrickleDown.TrickleDown);
-            _shell.Q<Button>("path").clicked += () =>
-            {
-                if (!_machine.IsInState<GameplayState>()) return;
-                _plan.RequestHint();
-                RefreshHint();
-            };
+            _run.Bind(_shell, Run);
             BindMix("music", "Music", gain => _settings.MusicVolume = gain);
             BindMix("effects", "Effects", gain => _settings.SfxVolume = gain);
-            _pace = _shell.Q<Label>("pace");
             _challenges = new ChallengePanel(_shell, _plan.Race, Chapters, maze => Begin(false, maze), CloseChallenges);
+            _practice = new PracticePanel(_shell, _plan,
+                () => !_busy && !_editingControls && _machine.IsInState<PausedState>(), Resume);
             _review = new RunReview(_shell, _plan.Race, CloseReview);
             _shell.Q<Button>("watch-run").clicked += () => OpenReview(_challenges.Choice);
             _shell.Q<Button>("review-result").clicked += () => OpenReview(_plan.Race.Board);
@@ -136,6 +117,8 @@ namespace Beatitude.UI
                 ShowState();
                 _online.Open(_challenges.Choice);
             };
+            _shell.Q<Button>("garden-duet").clicked += () =>
+                Run(() => StartSelected(false, null, null, duet: true));
             _shell.Q<Button>("online-back").clicked += CloseOnline;
             _shell.Q<Button>("challenges").clicked += () =>
             {
@@ -143,9 +126,6 @@ namespace Beatitude.UI
                 ShowState();
                 _challenges.Open();
             };
-            _shell.Q<Button>("copy-paused").clicked += () => CopyBoard("copy-paused");
-            _shell.Q<Button>("copy-result").clicked += () => CopyBoard("copy-result");
-            _shell.Q<Button>("race-again").clicked += () => Run(Replay);
             _shell.Q<Toggle>("show-ghost").RegisterValueChangedCallback(evt =>
                 _save.CurrentData.Settings.ShowGhost = evt.newValue);
             _shell.Q<Toggle>("show-full-void").RegisterValueChangedCallback(evt =>
@@ -168,16 +148,20 @@ namespace Beatitude.UI
             _shell.Q<Button>("resume").clicked += Resume;
             _shell.Q<Button>("input-mode").clicked += ChangeInput;
             _shell.Q<Button>("calibrate").clicked += Calibrate;
-            var deadZone = _shell.Q<Slider>("dead-zone");
-            deadZone.RegisterValueChangedCallback(evt =>
-            {
-                _sensors.DeadZone = evt.newValue;
-                _save.CurrentData.Settings.DeadZone = evt.newValue;
-                deadZone.label = $"Tilt dead zone  {evt.newValue:P0}";
-            });
+            _steering = new SteeringPanel(_shell, _input, _sensors, _save, _settings);
             _shell.Q<Toggle>("diagnostics").RegisterValueChangedCallback(evt =>
                 _save.CurrentData.Analytics.AnalyticsConsentGranted = evt.newValue);
             _shell.Q<Toggle>("haptics").RegisterValueChangedCallback(evt => _settings.HapticsEnabled = evt.newValue);
+            _shell.Q<Toggle>("larger-text").RegisterValueChangedCallback(evt =>
+            {
+                _save.CurrentData.Settings.LargerText = evt.newValue;
+                RefreshReadability();
+            });
+            _shell.Q<Toggle>("high-contrast").RegisterValueChangedCallback(evt =>
+            {
+                _save.CurrentData.Settings.HighContrast = evt.newValue;
+                RefreshReadability();
+            });
             _shell.Q<Toggle>("reduce-motion").RegisterValueChangedCallback(evt =>
             {
                 _settings.ReducedMotion = evt.newValue;
@@ -189,17 +173,9 @@ namespace Beatitude.UI
                 _settings.MasterVolume = evt.newValue;
                 volume.label = $"Sound  {evt.newValue:P0}";
             });
-            var sensitivity = _shell.Q<Slider>("sensitivity");
-            sensitivity.RegisterValueChangedCallback(evt =>
-            {
-                _settings.GyroSensitivity = evt.newValue;
-                sensitivity.label = $"Sensitivity  {evt.newValue:0.0}×";
-            });
             _shell.Q<Button>("back").clicked += () => Run(() => CloseControls(_calibrateBeforePlay));
             _shell.Q<Button>("cancel-journey").clicked += () => Run(() => CloseControls(false));
             _shell.RegisterCallback<NavigationCancelEvent>(HandleCancel);
-            _shell.Q<Button>("continue").clicked += () => Run(Continue);
-            _shell.Q<Button>("home").clicked += () => Run(() => _machine.ReplaceStateAsync<MainMenuState>());
             _machine.StateChanged += StateChanged;
             FitScreen();
             ShowState();
@@ -215,10 +191,11 @@ namespace Beatitude.UI
         private void Begin(bool daily, MazeChallenge challenge = null, MazeBest rival = null) =>
             Run(() => StartSelected(daily, challenge, rival));
 
-        private async Task StartSelected(bool daily, MazeChallenge challenge, MazeBest rival)
+        private async Task StartSelected(bool daily, MazeChallenge challenge, MazeBest rival, bool duet = false)
         {
             _showingChallenges = _showingOnline = false;
-            if (challenge == null) _plan.Select(daily, DateTime.UtcNow);
+            if (duet) _plan.SelectDuet();
+            else if (challenge == null) _plan.Select(daily, DateTime.UtcNow);
             else _plan.SelectChallenge(challenge, rival);
             _lostInput = false;
             if (NeedsCalibration || !_input.IsAvailable)
@@ -267,21 +244,6 @@ namespace Beatitude.UI
                 if (!wasStartingJourney)
                     _shell.Q<Button>(_machine.IsInState<PausedState>() ? "pause-controls" : "menu-controls").Focus();
             }
-        }
-
-        private void CopyBoard(string name)
-        {
-            if (_plan.Race.Board == null) return;
-            GUIUtility.systemCopyBuffer = _plan.Race.Board.Code;
-            _shell.Q<Button>(name).text = "Copied   ·   " + _plan.Race.Board.Code;
-        }
-
-        private async Task Replay()
-        {
-            if (!(_machine.CurrentState is LevelCompleteState result) || result.SaveFailed || _plan.Race.Board == null) return;
-            // The original clear is already saved. Rematches run in practice mode.
-            _plan.SelectChallenge(_plan.Race.Board, _plan.Race.Rival);
-            await _machine.ReplaceStateAsync<GameplayState>();
         }
 
         private void OpenReview(MazeChallenge board)
@@ -402,24 +364,13 @@ namespace Beatitude.UI
         private async Task LeavePaused(bool restart)
         {
             if (!_machine.IsInState<PausedState>()) return;
+            bool practice = _plan.Practicing;
             await _machine.PopStateAsync();
             await _machine.ReplaceStateAsync<MainMenuState>();
             // Leaving a campaign maze through the menu also counts as another attempt.
-            if (restart || _plan.Campaign) _plan.Restart();
+            if (!practice && (restart || _plan.Campaign)) _plan.Restart();
             if (!restart) return;
             await _menu.StartJourneyAsync();
-        }
-
-        private async Task Continue()
-        {
-            if (_machine.CurrentState is LevelCompleteState results && results.SaveFailed)
-            {
-                await results.OnEnterAsync(CancellationToken.None);
-                RefreshLabels();
-                if (results.SaveFailed) return;
-            }
-            if (!_plan.Campaign) await _machine.ReplaceStateAsync<MainMenuState>();
-            else await _machine.ReplaceStateAsync<GameplayState>();
         }
 
         private async void Run(Func<Task> action)
@@ -438,8 +389,18 @@ namespace Beatitude.UI
 
         private void StateChanged(IGameState from, IGameState to) => ShowState();
 
+        private void RefreshReadability()
+        {
+            var settings = _save.CurrentData.Settings;
+            _shell.EnableInClassList("large-type", settings.LargerText);
+            _shell.EnableInClassList("strong-contrast", settings.HighContrast);
+            _shell.Q<Toggle>("larger-text").SetValueWithoutNotify(settings.LargerText);
+            _shell.Q<Toggle>("high-contrast").SetValueWithoutNotify(settings.HighContrast);
+        }
+
         private void ShowState()
         {
+            RefreshReadability();
             string page = _machine.CurrentState switch
             {
                 BootState boot when boot.LoadError != null => "load-error",
@@ -457,7 +418,6 @@ namespace Beatitude.UI
             EndBoardInput();
             if (page == "hud")
             {
-                _lastTenth = -1;
                 _readingTime = Time.realtimeSinceStartup;
                 _input.Enable(); // Clear the previous gesture or sensor history on entry and resume.
             }
@@ -470,6 +430,7 @@ namespace Beatitude.UI
             _shell.Q<Button>("play").SetEnabled(_machine.IsInState<MainMenuState>());
             _shell.Q<Button>("menu-controls").SetEnabled(_machine.IsInState<MainMenuState>());
             RefreshLabels();
+            if (page == "pause-page") _practice.Refresh();
             if (_editingControls)
             {
                 RefreshControls();
@@ -512,78 +473,7 @@ namespace Beatitude.UI
                 step.EnableInClassList("current", index++ == level % 5);
             }
             _shell.Q<Button>("play").text = _progress.CurrentLevel == 0 ? "Play" : "Continue journey";
-            RefreshHud();
-            _shell.Q<Label>("finished-maze").text = Title(_result.LevelIndex);
-            var race = _plan.Race;
-            string copy = "Copy   ·   " + race.Board?.Code;
-            _shell.Q<Button>("copy-paused").text = copy;
-            _shell.Q<Button>("copy-result").text = copy;
-            var record = _shell.Q<Label>("personal-best");
-            string badges = "";
-            for (int i = 0; i < Mastery.Titles.Length; i++)
-                if ((_plan.Awards & (1 << i)) != 0) badges += (badges.Length == 0 ? "Earned   ·   " : "  /  ") + Mastery.Titles[i];
-            if (race.Rival != null)
-                badges += $"\nRival   ·   {race.Rival.Seconds:0.00} s   ·   {_result.CompletionTimeSeconds - race.Rival.Seconds:+0.00;-0.00;0.00} s";
-            _shell.Q<Label>("awards").text = badges.Trim();
-            record.text = race.Assisted ? "Assisted clear   ·   Unranked" : race.Previous == null ? "First clear on this board"
-                : race.Improved ? $"New best   ·   {race.Previous.Seconds - _result.CompletionTimeSeconds:0.00} s faster"
-                : $"Personal best   ·   {race.Previous.Seconds:0.00} s";
-            _shell.Q<Label>("score").text = $"{_result.Score:N0} points";
-            string par = _result.ScoringPar > _result.OptimalLength
-                ? $"Crystal par {_result.ScoringPar}" : $"Par {_result.OptimalLength}";
-            _shell.Q<Label>("result-stats").text = $"{_result.CompletionTimeSeconds:0.00} s   ·   {_result.MovesUsed} moves\n{_result.CollectiblesFound} / {_result.CollectiblesTotal} crystals   ·   {par}";
-            bool failed = _machine.CurrentState is LevelCompleteState state && state.SaveFailed;
-            _shell.Q<Label>("save-status").EnableInClassList("hidden", !failed);
-            _shell.Q<Label>("save-status").text = "Could not save progress. Free some space and retry.";
-            _shell.Q<Button>("continue").text = failed ? "Retry save" : _plan.Campaign ? "Next maze" : "Finish";
-            _shell.Q<Button>("review-result").EnableInClassList("hidden", race.Finished?.Ghost == null);
-            _shell.Q<Button>("race-again").SetEnabled(!failed);
-            _shell.Q<Button>("home").EnableInClassList("hidden", !_plan.Campaign);
-            _shell.Q<Button>("race-again").text = race.Assisted ? "Try again" : race.Previous == null ? "Race your time" : "Race again";
-            _shell.Q<Button>("home").SetEnabled(!failed);
-        }
-
-        private string Title(int index) => _plan.Daily ? "DAILY MAZE"
-            : _plan.Challenge != null ? "CHALLENGE" : $"MAZE {index + 1:00}";
-
-        private string FeatureGuide() => (_plan.Race.Board?.Biome ?? 0) switch
-        {
-            1 => "Roll over the gold diamond to open a passage.",
-            2 => "The blue diamond is slippery.",
-            3 => _plan.UseLantern ? "Light follows open paths. The violet portal jumps once."
-                : "The violet portal jumps once.",
-            4 => "The teal platform turns and pushes. Amber slows.",
-            _ => "Reach the golden arch."
-        };
-
-        private string MovementGuide() => _input.ActiveProvider switch
-        {
-            KeyboardInputProvider => "Move with WASD or the arrow keys.",
-            TouchJoystickInputProvider => "Drag from anywhere on the board to roll.",
-            null => "Connect an input device.",
-            _ => "Tilt your device gently to roll."
-        };
-
-        private void RefreshHud()
-        {
-            if (_shell == null) return;
-            _shell.Q<Label>("maze-name").text = Title(_maze);
-            _shell.Q<Label>("crystals").text = $"Crystals   {_pickups} / {_totalCrystals}";
-            RefreshHint();
-        }
-
-        private void RefreshHint()
-        {
-            _showingHint = _plan.HintActive;
-            var label = _shell.Q<Label>("hint");
-            if (_showingHint)
-                label.text = _plan.HintViaCrystals && _pickups < _totalCrystals
-                    ? "Follow the gold dots to collect crystals. This run is unranked."
-                    : "Follow the gold dots to the arch. This run is unranked.";
-            else
-                label.text = _plan.Race.Assisted
-                    ? "Assisted run   ·   Tap Hint to see the route again."
-                    : MovementGuide() + " " + FeatureGuide() + (_plan.Campaign ? "" : " Hints disable ranking.");
+            _run.RefreshLabels();
         }
 
         private void BindMix(string key, string title, Action<float> set)
@@ -616,14 +506,8 @@ namespace Beatitude.UI
             var volume = _shell.Q<Slider>("volume");
             volume.SetValueWithoutNotify(_settings.MasterVolume);
             volume.label = $"Sound  {_settings.MasterVolume:P0}";
-            var sensitivity = _shell.Q<Slider>("sensitivity");
-            sensitivity.SetValueWithoutNotify(_settings.GyroSensitivity);
-            sensitivity.label = $"Sensitivity  {_settings.GyroSensitivity:0.0}×";
+            _steering.Refresh();
             bool tilt = _input.ActiveProvider is GyroscopeInputProvider || _input.ActiveProvider is AccelerometerInputProvider;
-            var zone = _shell.Q<Slider>("dead-zone");
-            zone.EnableInClassList("hidden", !tilt);
-            zone.SetValueWithoutNotify(_sensors.DeadZone);
-            zone.label = $"Tilt dead zone  {_sensors.DeadZone:P0}";
             _shell.Q<Toggle>("show-ghost").SetValueWithoutNotify(_save.CurrentData.Settings.ShowGhost);
             _shell.Q<Toggle>("hint-via-crystals").SetValueWithoutNotify(_plan.HintViaCrystals);
             RefreshVoidPreference();
@@ -631,7 +515,7 @@ namespace Beatitude.UI
             bool sampling = _calibration.CurrentPhase == CalibrationScreen.CalibrationPhase.SamplingCountdown;
             _tiltPreview.Show(tilt && !sampling && _input.IsAvailable && !NeedsCalibration);
             var guide = _shell.Q<Label>("input-guide");
-            guide.text = MovementGuide();
+            guide.text = _run.MovementGuide();
             if (!_input.IsAvailable) guide.text = "Input disconnected. Choose another input.";
             else if (tilt) guide.text = sampling ? "Hold steady while the sensor takes a reading."
                 : NeedsCalibration ? "Hold your phone at a comfortable angle, then calibrate."
@@ -657,18 +541,7 @@ namespace Beatitude.UI
             if (_screenSize.x != Screen.width || _screenSize.y != Screen.height || _safeArea != Screen.safeArea) FitScreen();
             if (_machine.IsInState<GameplayState>())
             {
-                if (_showingHint != _plan.HintActive) RefreshHint();
-                var race = _plan.Race;
-                int tenth = (int)(race.Elapsed * 10f);
-                if (tenth != _lastTenth)
-                {
-                    _lastTenth = tenth;
-                    _pace.EnableInClassList("hidden", _plan.Campaign);
-                    if (!_plan.Campaign)
-                        _pace.text = race.Rival != null ? $"{race.Elapsed:0.0} s  ·  Rival {race.Rival.Seconds:0.00} s" :
-                            race.Previous == null ? $"{race.Elapsed:0.0} s"
-                            : $"{race.Elapsed:0.0} s   ·   Best {race.Previous.Seconds:0.00} s";
-                }
+                _run.Tick();
                 Sensor sensorInput = _input.ActiveProvider switch
                 {
                     GyroscopeInputProvider => AttitudeSensor.current,
@@ -785,7 +658,7 @@ namespace Beatitude.UI
         {
             if (_machine != null) _machine.StateChanged -= StateChanged;
             _online?.Dispose();
-            _events?.Dispose();
+            _run?.Dispose();
             if (_panel != null) Destroy(_panel);
         }
     }

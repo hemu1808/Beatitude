@@ -23,6 +23,7 @@
                 <ui:Label text="Challenges" class="heading" />
                 <ui:ScrollView name="challenge-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
                     <ui:Button name="open-online" text="Weekly race &amp; online" class="secondary" />
+                    <ui:Button name="garden-duet" text="Garden Duet · Musical bridge" class="secondary" />
                     <ui:Label text="Create a maze or enter a friend’s code." class="body" />
                     <ui:VisualElement class="code-row">
                         <ui:TextField name="challenge-code" max-length="40" />
@@ -57,11 +58,18 @@
         <ui:VisualElement name="review" class="page scrim hidden">
             <ui:VisualElement class="card controls-card">
                 <ui:VisualElement name="review-canvas" picking-mode="Ignore" />
-                <ui:VisualElement name="review-tools">
+                <ui:ScrollView name="review-tools" mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
                     <ui:Label text="RUN REVIEW" class="eyebrow" />
                     <ui:Label name="review-title" class="ticket-title" />
                     <ui:Label name="review-main" class="small-note" />
                     <ui:Label name="review-other" class="small-note" />
+                    <ui:VisualElement name="review-sections" class="hidden">
+                        <ui:Label name="review-summary" class="small-note centered" />
+                        <ui:VisualElement class="menu-actions">
+                            <ui:Button name="review-jump" text="Go to section" class="secondary" />
+                            <ui:Button name="review-next" text="Next section" class="secondary" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
                     <ui:Label name="review-time" class="stat centered" />
                     <ui:Slider name="review-seek" low-value="0" high-value="1" />
                     <ui:VisualElement class="menu-actions">
@@ -69,7 +77,7 @@
                         <ui:Button name="review-speed" text="1×" class="secondary" />
                     </ui:VisualElement>
                     <ui:Button name="review-back" text="Back to challenges" class="primary" />
-                </ui:VisualElement>
+                </ui:ScrollView>
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="online" class="page scrim hidden">
@@ -170,16 +178,23 @@
             <ui:Label name="hint" class="hint" picking-mode="Ignore" />
         </ui:VisualElement>
         <ui:VisualElement name="pause-page" class="page scrim hidden">
-            <ui:VisualElement class="card">
+            <ui:VisualElement class="card controls-card">
                 <ui:Label text="Paused" class="heading" />
-                <ui:Label name="connection" class="body hidden" />
-                <ui:Button name="copy-paused" class="code-button" />
-                <ui:Button name="resume" text="Resume" class="primary" />
-                <ui:Button name="pause-controls" text="Controls" class="secondary" />
-                <ui:VisualElement class="menu-actions">
-                    <ui:Button name="restart" text="Restart maze" class="secondary" />
-                    <ui:Button name="leave" text="Main menu" class="secondary" />
-                </ui:VisualElement>
+                <ui:ScrollView mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
+                    <ui:Label name="connection" class="body hidden" />
+                    <ui:Button name="copy-paused" class="code-button" />
+                    <ui:Button name="resume" text="Resume" class="primary" />
+                    <ui:Button name="pause-controls" text="Controls" class="secondary" />
+                    <ui:Label name="practice-note" class="small-note" />
+                    <ui:VisualElement class="menu-actions">
+                        <ui:Button name="practice-mark" text="Practice here" class="secondary" />
+                        <ui:Button name="practice-retry" text="Retry checkpoint" class="secondary hidden" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="menu-actions">
+                        <ui:Button name="restart" text="Restart maze" class="secondary" />
+                        <ui:Button name="leave" text="Main menu" class="secondary" />
+                    </ui:VisualElement>
+                </ui:ScrollView>
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="controls" class="page scrim hidden">
@@ -196,12 +211,16 @@
                             <ui:Label name="tilt-direction" class="body" picking-mode="Ignore" />
                         </ui:VisualElement>
                     </ui:VisualElement>
+                    <ui:Button name="steering-profile" class="secondary hidden" />
+                    <ui:Label name="steering-guide" class="small-note hidden" />
                     <ui:Slider name="sensitivity" label="Sensitivity" low-value="0.3" high-value="2" class="preference" />
                     <ui:Slider name="dead-zone" label="Tilt dead zone" low-value="0" high-value="0.3" class="preference" />
                     <ui:Slider name="volume" label="Sound" low-value="0" high-value="1" class="preference" />
                     <ui:Slider name="music" label="Music" low-value="0" high-value="1" class="preference" />
                     <ui:Slider name="effects" label="Effects" low-value="0" high-value="1" class="preference" />
                     <ui:Toggle name="haptics" label="Haptics" class="preference" />
+                    <ui:Toggle name="larger-text" label="Larger text" class="preference" />
+                    <ui:Toggle name="high-contrast" label="High contrast" class="preference" />
                     <ui:Toggle name="reduce-motion" label="Reduce motion" class="preference" />
                     <ui:Toggle name="show-ghost" label="Show best run" class="preference" />
                     <ui:Label text="The ring follows your fastest run. Reduce motion hides it." class="small-note" />

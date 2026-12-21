@@ -165,6 +165,14 @@ namespace Beatitude.Audio
                 evt.CellX, 0f, evt.CellY, Pan(evt.CellX, evt.CellY));
         }
 
+        public void RestorePractice(int remaining)
+        {
+            _remainingCrystals = remaining;
+            _targetTension = _currentTension = 0;
+            _targetSpeed = _currentSpeed = 0;
+            _targetProgress = _currentProgress = 0;
+        }
+
         private float Pan(int x, int y) => AudioEvents.BoardPan(x, y, _mazeWidth, _mazeHeight);
 
         /// <summary>

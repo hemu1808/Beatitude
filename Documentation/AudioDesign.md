@@ -28,6 +28,16 @@ Each island has a distinct eight-beat pattern with five sounding notes. Pickups 
 
 The built-in score reads progress separately from its bounded queue of individual cues. Master and Music control the repeating notes. Effects controls the pickup sound. With a custom composition, the island answer waits until the second eight beats. The composer preview plays without the extra voice or the plate change. These arrangements use the procedural audio path. The optional live FMOD banks retain their existing sound.
 
+## Garden Duet
+
+Render a scripted 15-second run with the built-in score.
+
+```powershell
+dotnet run --project Tools/ScorePreview/ScorePreview.csproj -c Release -- artifacts/GardenDuet.wav --duet
+```
+
+Listen for the west and east notes at 1.48 and 4.44 seconds. The plate sounds at 5.92 seconds. The deck locks at 6.66 seconds and answers with the final three notes of the Garden theme. The arch resolves at 10.36 seconds. Live timing depends on movement. The bridge always takes 37 simulation ticks, so muting audio leaves the puzzle playable. Live FMOD builds use the existing conveyor cue for the lock.
+
 ## Compose on the map
 
 After a clear, choose **Use island theme** to load that island's pattern into the pads. The unlock uses the existing biome completion flags. Earlier clears count and an unlock leaves saved music untouched. **Undo edits** restores the pattern that was present when the music box opened.

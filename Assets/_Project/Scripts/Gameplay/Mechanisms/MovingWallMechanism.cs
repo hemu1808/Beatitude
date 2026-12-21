@@ -25,6 +25,12 @@ namespace Beatitude.Gameplay.Mechanisms
         /// <summary>Gets the normalized slide progress [0 = closed, 1 = fully open].</summary>
         public float OpenProgress => _openProgress;
 
+        internal void RestoreProgress(float progress)
+        {
+            _openProgress = progress;
+            if (!_isActive) _grid.Disconnect(_cellA, _cellB);
+        }
+
         public MovingWallMechanism(
             string id,
             MazeGrid grid,

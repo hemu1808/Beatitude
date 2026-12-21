@@ -1,4 +1,4 @@
-﻿# Beatitude internal playtest • 19 December 2026
+﻿# Beatitude internal playtest • 20 December 2026
 
 ## What to play
 
@@ -15,6 +15,35 @@ Daily maze uses a seven by seven Garden board shared by UTC date. A run keeps th
 | Cloud Citadel | 21 | The teal platform turns between open paths and pushes while aligned. Amber slows the pearl |
 
 The five chapters repeat. Adaptive boards are capped at 12 cells per side for readability. After the first five, the campaign ranks seven layouts using distance, forks, turns, branch depth, crystal detours and mechanisms. Try restarting twice or asking for a hint, then finishing quickly. Neither should increase difficulty. Leave for a daily challenge and return to check that the same campaign board is waiting. The current size cap, time targets and feedback effects are tuning choices pending observed play. These are initial biome mechanics with shared architecture and palette changes. Each biome still needs an art and game-feel review on a phone.
+
+## Haptics on a phone
+
+1. Enable Haptics. Pick up a crystal, then approach a wall gently, at medium speed and at full speed. Separate impacts by more than a quarter of a second. Check whether the cues feel distinct on each test phone. Holding against the wall should remain quiet.
+2. Cross the arch immediately after an impact. The finish cue should still be requested. A retry from a checkpoint should never replay a pickup cue on its own.
+3. Turn Haptics off and repeat. On Android, try the system touch feedback switch separately. Verify behavior on both sides of API 30 where possible. Suspend and resume during play, then check that feedback follows the active window.
+4. On a Mac with Xcode, run `xcrun --sdk iphoneos clang++ -target arm64-apple-ios15.0 -fobjc-arc -fblocks -fsyntax-only Assets/_Project/Scripts/Audio/BeatitudeHaptics.mm`. In the Unity export, check that the plug-in is compiled into the player and the native symbol resolves. Check the three impact styles and success cue on a supported iPhone.
+
+## Steering profiles
+
+1. Choose Touch Joystick and set sensitivity to 1. Start a drag near either thumb. Compare Classic, Precision and Short reach. At half travel, Precision should give a quarter of the maximum response. Short reach should reach the limit at 60% of the normal drag.
+2. Switch to a tilt sensor. The initial choice should still be Classic. Recenter and use the live reticle to check slow corrections, diagonal steering and full travel. Confirm the dead zone still suppresses small tremors. Repeat with gravity input where available.
+3. Select different profiles for tilt and touch. Relaunch and check both choices. The keyboard should hide the profile selector and continue to respect sensitivity.
+
+## Practice checkpoints, replay and readability
+
+1. Pause a moving pearl and choose **Practice here**. Confirm the warning appears before marking and the HUD reads **PRACTICE** afterward. Pick up a crystal, retry and confirm it reappears with the previous count, combo and musical layers. Check both a moving and a stationary checkpoint.
+2. Mark before using a portal, during a gate opening, on ice and while the Garden Duet bridge turns. Retry each twice. The portal should work again, the gate and deck should resume at the marked progress and collision should match the visible passage.
+3. Replace the checkpoint and reach the arch. Choose **Retry checkpoint** from results. Verify the new point is used. Check that campaign level, best ghost, medals, daily streak and difficulty are unchanged. Restart and finish normally to confirm records work again.
+4. Open **Watch replay** after an ordinary finish. Try **Go to section**, **Next section**, scrubbing, playback speed and Back. Check a solo run and a slower run against a prior best. Confirm endpoint markers, elapsed time and the comparison label agree. A sparse recording can omit sections.
+5. Toggle **Larger text** and **High contrast** separately and together. Check the menu, HUD, Pause, Controls, results and replay in portrait and short landscape. Make sure every action is reachable, the maze remains legible after resuming and both options survive a relaunch.
+6. In the Unity Profiler, watch `Beatitude.BoardEffects.Upload` on a stationary board with Reduce Motion enabled. It should disappear on unchanged frames and return after a hint, portal use or wind turn. Check animated weather, wake, hints and portal rings after switching back. Record CPU time and allocations on device before drawing performance conclusions.
+
+## Garden Duet
+
+1. Choose **Challenges → Garden Duet**. Try the gold plate before collecting either crystal. The bridge should stay closed. Try again with one crystal.
+2. Collect the other crystal. Return to the plate. Hold forward. Expect a single quarter-turn and a three-note answer after 0.74 seconds of active play. Pause partway through a turn and resume. Check both the near and far banks.
+3. Try both crystal orders and either route around the far bank. Hint should lead to the next objective and update when the bridge opens, even if the pearl stays on the plate. A shortest clear takes 16 moves.
+4. Restart mid-turn. Repeat with sound muted and Reduce motion enabled. The deck should snap into place when traversable. Check the result screen, Play again and Finish. Confirm that personal bests, campaign, mastery and daily streak remain unchanged. Return to a B1 challenge and check that the deck is gone and code copying works again.
 
 ## Music and crystal visibility
 
@@ -129,7 +158,40 @@ For a wider .NET check on Windows, run `./Tools/test-managed.ps1` separately. It
 
 The script compiles the current C# sources into a new directory under `artifacts/managed-*` and writes `results/managed.trx` there. It runs selected tests under .NET 8 without launching Unity. Use the Editor commands above for scene loading, the Unity player loop and mobile builds.
 
+### Race regression checks
+
+Run `./Tools/test-managed.ps1 -FullSweep` for all 16,000 configurations. Without the switch, the suite uses the first seed for each combination of biome, size and crystal count for a total of 160. The longer run checks seeds 1 through 100 for each combination. The report records the board count per biome.
+
+`RaceRegressionTests` schedules the opening route at 5, 30, 60, 90 and 120 FPS. It checks completion ticks, elapsed time, moves and encoded ghost data using the managed physics body and level. For each generated board, a forward search tracks collected crystals, gate access and one-use portal state independently of the route planner. It verifies legal direct and collection walks, then drives cell events with the time target met to isolate the scoring rule. The route check does not measure how fast a person can roll the pearl.
+
 ## Validation evidence
+
+### 20 December 2026 — reproducible timing and route checks
+
+- All 394 managed tests passed with the full sweep. Each of the five biomes reported 3,200 boards. Both route lengths agreed with the independent search. Full collection earned maximum efficiency and three stars at the test time. Each frame schedule produced ten moves, 320 ticks, 6.4 seconds and the same recorded ghost.
+- All 230 portable tests passed. The 16 Node tests comprised six server tests, seven browser walkthrough tests and three audio analyzer tests. The ten rendered audio checks passed. Static checks covered 335 GUIDs and 216 literal UI references.
+- The touch scene fixture now includes a valid level index. The PlayMode assembly compiled. Scene execution still requires a licensed Unity Editor.
+
+### 20 December 2026 — mobile haptics
+
+- All 388 managed tests passed, including impact strength, cooldown, pickup, finish, mute, disposal and Android version selection. The 230 portable tests, 16 Node tests and ten audio checks passed. Validation checked 334 GUIDs and 216 UI queries.
+- All nine runtime assemblies compiled with Android, iOS and WebGL symbols. Clang parsed the Objective-C++ source with temporary UIKit and dispatch declarations. Generated LLVM IR contained the expected unmangled entry point. The installed WebGL toolchain could not emit an Apple ARM64 object. The Apple SDK, native linking, Unity scene tests and device feel remain unverified.
+
+### 20 December 2026 — steering profiles
+
+- All 383 managed tests passed, including the seven added touch, attitude, gravity and save cases. All 230 portable tests, 16 Node tests and ten audio checks passed. Validation checked 331 GUIDs and 216 UI queries.
+- All nine runtime assemblies compiled with Android, iOS and WebGL symbols. Profile tuning and touch interaction still need device testing.
+
+### 20 December 2026 — practice, replay and readability
+
+- 376 managed tests passed outside Unity, including 230 portable tests. The 16 Node tests passed across the server, browser and audio suites. All ten existing audio checks passed. Static checks covered 330 GUIDs and 216 literal UI queries.
+- A separate simulation ran the same 320 steps at 5, 30, 60, 90 and 120 FPS. All recorded 6.4 seconds and identical ghost data. Independent forward search confirmed both route lengths across 16,000 generated boards. Each full route earned three stars when it met the time target.
+- All nine runtime assemblies compiled against cached references with Android, iOS and WebGL symbols. Unity exited with code 198 before PlayMode because it found no valid Editor license. Player builds, scene interaction, readability, on-device sensors and profiler measurements remain open.
+
+### 20 December 2026 — Garden Duet
+
+- All 362 managed tests passed, including 226 portable tests. Tests covered both pickup orders, blocked movement until the final tick, both hint preferences, restart, par and race isolation. All 16 Node tests and ten existing audio checks passed. Static checks covered 324 GUIDs and 202 literal UI queries. A separate scripted Garden Duet render produced 15 seconds of stereo PCM.
+- All nine runtime assemblies compiled against cached references with Android, iOS and WebGL symbols. Unity exited with code 198 before PlayMode because no valid Editor license was available. The scene test, visual alignment, player controls and audio on device remain unverified.
 
 ### 19 December 2026 — island themes and shared tiles
 

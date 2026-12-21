@@ -108,10 +108,7 @@ namespace Beatitude.Gameplay.Input
             // Apply continuous radial dead zone
             Vector2 deadZoned = ApplyRadialDeadZone(smoothed, _settings.DeadZone);
 
-            // Apply the precision curve after the dead zone.
-            Vector2 curved = ApplyPrecisionCurve(deadZoned, _settings.ResponseCurveExponent);
-
-            return _settings.ApplySensitivity(curved);
+            return _settings.ApplyTilt(deadZoned, gyro: true);
         }
 
         private static Vector2 ApplyRadialDeadZone(Vector2 input, float deadZone)
@@ -125,19 +122,6 @@ namespace Beatitude.Gameplay.Input
 
             float remapped = (magnitude - clampedDeadZone) / (1f - clampedDeadZone);
             return (input / magnitude) * Mathf.Clamp01(remapped);
-        }
-
-        private static Vector2 ApplyPrecisionCurve(Vector2 input, float exponent)
-        {
-            float mag = input.magnitude;
-            if (mag <= 0.0001f)
-            {
-                return Vector2.zero;
-            }
-
-            float safeExp = Mathf.Clamp(exponent, 1.0f, 2.5f);
-            float curvedMag = Mathf.Pow(mag, safeExp);
-            return (input / mag) * curvedMag;
         }
     }
 }

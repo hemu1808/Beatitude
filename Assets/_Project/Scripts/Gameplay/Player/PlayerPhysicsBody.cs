@@ -43,6 +43,33 @@ namespace Beatitude.Gameplay.Player
         /// <summary>Gets the current 2D velocity vector.</summary>
         public Vector2 Velocity => _velocity;
 
+        // The body holds value state plus a reference to the live grid. Copy motion only.
+        internal readonly struct Motion
+        {
+            internal readonly Vector2 Position, Velocity;
+            internal readonly float Friction, Drag;
+            internal readonly int Contacts;
+
+            internal Motion(PlayerPhysicsBody body)
+            {
+                Position = body._position;
+                Velocity = body._velocity;
+                Friction = body._frictionMultiplier;
+                Drag = body._dragMultiplier;
+                Contacts = body._contacts;
+            }
+        }
+
+        internal void Restore(Motion motion)
+        {
+            _position = motion.Position;
+            _velocity = motion.Velocity;
+            _frictionMultiplier = motion.Friction;
+            _dragMultiplier = motion.Drag;
+            _contacts = motion.Contacts;
+            _sweepContacts = 0;
+        }
+
         /// <summary>Gets the current scalar speed.</summary>
         public float Speed => _velocity.magnitude;
 

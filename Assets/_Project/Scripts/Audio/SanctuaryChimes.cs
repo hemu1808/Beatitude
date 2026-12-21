@@ -102,6 +102,9 @@ namespace Beatitude.Audio
             }
         }
 
+        public void RestorePractice(int collected, int total, bool plate) =>
+            _score?.RestorePractice(collected, total, plate);
+
         public void PlayCue(string cue, float pan, float strength)
         {
             if (_score == null) return;
@@ -114,6 +117,7 @@ namespace Beatitude.Audio
                 case AudioEvents.World_WallHit: _score.Play(Strike.Stone, pan, strength); break;
                 case AudioEvents.Collect_Key: _score.Play(Strike.Turn); break;
                 case AudioEvents.World_ConveyorHum: _score.Play(Strike.Wind); break;
+                case AudioEvents.World_BridgeLock: _score.Play(Strike.Bridge); break;
                 case AudioEvents.Collect_FullSet: _score.Play(Strike.FullSet, pan); break;
                 case AudioEvents.Collect_Orb: _score.Play(Strike.Gem, pan); break;
                 case AudioEvents.Level_Start: _score.Play(Strike.Arrive); break;

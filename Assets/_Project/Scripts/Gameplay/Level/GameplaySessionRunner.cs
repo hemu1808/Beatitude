@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using Beatitude.Audio;
 using Beatitude.Core.Difficulty;
 using Beatitude.Core.GameState;
 using Beatitude.Core.GameState.States;
@@ -40,9 +41,12 @@ namespace Beatitude.Gameplay.Level
         private BiomeDefinition _activeBiome;
         private LevelData _activeLevelData;
         private readonly JourneyPlan _plan;
+        private readonly MusicParameterController _music;
+        private readonly SanctuaryChimes _chimes;
         private bool _showingHint;
         private MazeCell _hintOrigin;
         private bool _viaCrystals;
+        private GardenDuet.Stage? _hintStage;
         private bool _loading;
         private bool _levelStarted;
         private bool _disposed;
@@ -61,9 +65,12 @@ namespace Beatitude.Gameplay.Level
             IDifficultyProvider difficultyProvider,
             ISubscriber<GameStateChangedEvent> stateChangedSubscriber,
             ISubscriber<LevelCompletedEvent> levelCompletedSubscriber,
-            ISubscriber<CollectiblePickedUpEvent> pickupSubscriber)
+            ISubscriber<CollectiblePickedUpEvent> pickupSubscriber,
+            MusicParameterController music, SanctuaryChimes chimes)
         {
             _plan = plan;
+            _music = music;
+            _chimes = chimes;
             _levelController = levelController;
             _rendererFactory = rendererFactory;
             _playerController = playerController;
@@ -127,9 +134,11 @@ namespace Beatitude.Gameplay.Level
                     var pearl = _playerController.Present(blend);
                     float displayTime = RaceClock.PresentationSeconds(_levelController.ElapsedTicks, blend);
                     board.TickGate();
+                    board.TickBridge(_plan.ReducedMotion);
                     if (_plan.HintActive && (!_showingHint || _hintOrigin != _playerController.CurrentCell ||
-                        _viaCrystals != _plan.HintViaCrystals))
+                        _viaCrystals != _plan.HintViaCrystals || _hintStage != _plan.Duet?.Phase))
                     {
+                        _hintStage = _plan.Duet?.Phase;
                         _viaCrystals = _plan.HintViaCrystals;
                         _hintOrigin = _playerController.CurrentCell;
                         board.Decor.Hint(_levelController.HintPath(_viaCrystals));
@@ -230,6 +239,7 @@ namespace Beatitude.Gameplay.Level
                 _playerController.GetComponent<PlayerVisuals>()?.ShowMarble(_activeBiome.Palette, _plan.Mastery.Pearl);
                 _playerController.BindMazeGrid(grid);
                 _playerController.TeleportTo(startWorldPos, startCell);
+                _plan.BindPractice(_levelController, _playerController.PhysicsBody, PresentCheckpoint);
             }
 
             if (_cameraController != null)
@@ -251,9 +261,10 @@ namespace Beatitude.Gameplay.Level
 
         private void ConfigureStage(MeshMazeRenderer3D board)
         {
-            board.ResetFeatures();
+            board.ResetFeatures(_plan.HighContrast);
             _showingHint = false;
             var features = _levelController.ConfigureFeatures(board.GetWorldPosition);
+            if (_levelController.Duet != null) board.SetBridge(_levelController.Duet);
             if (features.Gate.HasValue)
             {
                 var (trigger, wall) = features.Gate.Value;
@@ -267,6 +278,22 @@ namespace Beatitude.Gameplay.Level
                 board.Mark(sand, new Color(0.91f, 0.64f, 0.32f));
         }
 
+        private void PresentCheckpoint()
+        {
+            _showingHint = false;
+            _playerController.PresentCheckpoint(_levelController.CheckpointCell, _levelController.CheckpointMoves);
+            if (_rendererFactory.ActiveRenderer is MeshMazeRenderer3D board)
+            {
+                board.RestoreCheckpoint(_levelController, _plan.ReducedMotion);
+                board.SetPearl(_playerController.WorldPosition, _playerController.CurrentCell, _plan.UseLantern);
+            }
+            var crystals = _levelController.Collectibles;
+            _music.RestorePractice(crystals.TotalCount - crystals.CollectedCount);
+            bool plate = _levelController.Gate?.IsActive == true ||
+                _plan.Duet?.Phase == GardenDuet.Stage.Turning || _plan.Duet?.Phase == GardenDuet.Stage.Open;
+            _chimes.RestorePractice(crystals.CollectedCount, crystals.TotalCount, plate);
+        }
+
         private void OnGameStateChanged(GameStateChangedEvent evt)
         {
             if (_disposed)
@@ -276,11 +303,17 @@ namespace Beatitude.Gameplay.Level
 
             if (_gameStateMachine.IsInState<MainMenuState>())
             {
+                _plan.EndAttempt();
                 _levelStarted = false;
                 _rendererFactory.ActiveRenderer?.Clear();
                 DestroyActiveBiome();
             }
             bool playing = _gameStateMachine.IsInState<GameplayState>();
+            // Retry from practice results reuses the loaded board, including its collision grid.
+            if (playing && !_levelStarted && _levelController.IsCompleted && _plan.Practicing)
+                _levelStarted = _plan.Practice.Retry();
+            if (playing && _levelStarted && _rendererFactory.ActiveRenderer is MeshMazeRenderer3D stage)
+                stage.SetHighContrast(_plan.HighContrast);
             _playerController.enabled = playing && _levelStarted;
             if (playing && !_levelStarted)
             {
@@ -310,10 +343,11 @@ namespace Beatitude.Gameplay.Level
             }
 
             var position = _playerController.PhysicsBody.Position;
-            _plan.Race.FinishAtTick(evt.CompletionTicks, evt.MovesUsed, position.x, position.y);
+            if (_plan.Duet != null || evt.Practice) _plan.Race.Sample(evt.CompletionTimeSeconds, position.x, position.y);
+            else _plan.Race.FinishAtTick(evt.CompletionTicks, evt.MovesUsed, position.x, position.y);
             if (_rendererFactory.ActiveRenderer is MeshMazeRenderer3D board) board.HideGhost();
             var race = _plan.Race;
-            _plan.Awards = _plan.Mastery.Award(race.Board, _plan.Campaign ? evt.LevelIndex : -1,
+            _plan.Awards = evt.Practice || race.Board == null ? 0 : _plan.Mastery.Award(race.Board, _plan.Campaign ? evt.LevelIndex : -1,
                 evt.CollectiblesTotal > 0 && evt.CollectiblesFound == evt.CollectiblesTotal,
                 !race.Assisted && evt.MovesUsed <= evt.OptimalLength, _plan.Daily, race.Improved && race.Previous != null);
             _plan.Complete(_activeLevelData.Seed, _difficultyProvider.GetNextMazeSettings().TargetDifficultyScore);
@@ -341,6 +375,7 @@ namespace Beatitude.Gameplay.Level
             }
 
             _disposed = true;
+            _plan.EndAttempt();
             _cts?.Cancel();
             _cts?.Dispose();
             _cts = null;

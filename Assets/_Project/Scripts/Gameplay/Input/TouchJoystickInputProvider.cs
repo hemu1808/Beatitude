@@ -61,7 +61,7 @@ namespace Beatitude.Gameplay.Input
         {
             if (pointerId != ActivePointer) return;
             var normalized = Vector2.ClampMagnitude((screenPosition - _touchOrigin) / _joystickRadius, 1f);
-            _currentTilt = _settings.ApplySensitivity(normalized);
+            _currentTilt = _settings.ApplyTouch(normalized);
         }
 
         public void CancelDrag()

@@ -1,6 +1,36 @@
 # Beatitude — Living Engineering Dossier
 
-> 19 December 2026. [Internal playtest handoff](Documentation/PLAYTEST.md) supersedes the earlier readiness assessment. Unity import and mobile verification remain blocked.
+> 20 December 2026. [Internal playtest handoff](Documentation/PLAYTEST.md) supersedes the earlier readiness assessment. Unity import and mobile verification remain blocked.
+
+## Implementation ledger — 20 December 2026, reproducible race checks
+
+- **Goal** — Keep timing and crystal-route fairness measurable as the maze generator changes.
+- **Implementation** — `RaceRegressionTests` exercises five frame schedules and checks the planner against a separate forward search. The managed suite covers 160 boards by default. Use `./Tools/test-managed.ps1 -FullSweep` for 16,000. The touch scene fixture supplies the level index required by migration.
+- **Checks** — [Playtest evidence](Documentation/PLAYTEST.md#validation-evidence) covers 394 managed tests with all 16,000 boards. No changes to gameplay, save data or deployment in this test pass.
+
+## Implementation ledger — 20 December 2026, mobile haptics
+
+- **Goal** — Give pickups, impacts and a successful finish distinct cues. Preserve the app preference and wall cooldown.
+- **Implementation** — `HapticFeedbackService` routes requests to `MobileHaptics`. Android uses view feedback and iOS uses the UIKit bridge in `BeatitudeHaptics.mm`. The plug-in importer enables the source on iOS only.
+- **Data and checks** — No save migration or new permissions. [Playtest evidence](Documentation/PLAYTEST.md#validation-evidence) covers 388 managed tests. Mobile builds and physical feedback still require platform checks.
+
+## Implementation ledger — 20 December 2026, steering profiles
+
+- **Goal** — Offer gentle corrections and shorter one-handed drags while preserving existing controls.
+- **Implementation** — `SteeringPanel` manages sensitivity, dead zone and profile selection. `SensorSettings` applies the chosen radial response before the sensitivity cap. The two tilt providers share a profile and touch has its own.
+- **Data and checks** — Optional version 2 settings `tiltProfile` and `touchProfile` default to Classic. [Playtest evidence](Documentation/PLAYTEST.md#validation-evidence) covers 383 managed tests. Touch and tilt tuning on phones remains open.
+
+## Implementation ledger — 20 December 2026, practice and replay coaching
+
+- **Goal** — Let players repeat a difficult section without affecting records and find where time went in a recorded run.
+- **Implementation** — `PracticeSession` restores one in-memory checkpoint with the board graph, player, pickups and timed mechanisms. `ReplayCoach` compares ordered visits in existing ghosts. `RunPresenter` handles the HUD and results. `BoardEffects` caches triangle indices and skips unchanged reduced-motion frames.
+- **Data and checks** — Larger text and high contrast are optional version 2 preferences. No new ghost format, server change or deployment. [Playtest evidence](Documentation/PLAYTEST.md#validation-evidence) covers 376 managed tests, timing and route checks. Unity licensing still blocks scene validation.
+
+## Implementation ledger — 20 December 2026, Garden Duet
+
+- **Goal** — Introduce a musical crossing in a standalone, unranked challenge. Existing B1 race rules and records stay intact.
+- **Implementation** — `GardenDuet` controls the authored board, notes, hints and connection timing. `GardenBridgeView` draws a reusable rotating deck and retractable stops. `SanctuaryScore` answers the pickups on the final tick. The score preview tool supports `--duet`.
+- **Data and checks** — No new persistent fields, deployment or online integration. [Playtest evidence](Documentation/PLAYTEST.md#validation-evidence) covers 362 managed tests and the remaining PlayMode and device checks.
 
 ## Implementation ledger — 19 December 2026, island themes and shared tiles
 
