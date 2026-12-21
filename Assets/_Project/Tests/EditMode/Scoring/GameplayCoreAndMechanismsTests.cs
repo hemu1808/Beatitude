@@ -570,7 +570,7 @@ namespace Beatitude.Tests.EditMode.Scoring
             Assert.IsFalse(grid.IsConnected(plan.Duet.BridgePlate, plan.Duet.BridgePivot));
         }
 
-        private static ScoreRecord SteerTo(LevelController level, TestPearl player, MazeCell target)
+        internal static ScoreRecord SteerTo(LevelController level, TestPearl player, MazeCell target)
         {
             var previous = player.CurrentCell;
             Assert.IsTrue(level.CurrentGrid.IsConnected(previous, target), $"Blocked from {previous} to {target}");
@@ -807,6 +807,7 @@ namespace Beatitude.Tests.EditMode.Scoring
         [TestCase(14, 20, 44)]
         [TestCase(19, 27, 61)]
         [TestCase(24, 32, 76)]
+        [TestCase(4, 30, 48)]
         public async System.Threading.Tasks.Task FinaleRoutesProgressAndReplaySafely(int index, int direct, int full)
         {
             var puzzle = CampaignPuzzle.At(index);

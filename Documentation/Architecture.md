@@ -59,21 +59,25 @@ The unranked text format is `BG1|size|start|exit|bridgeColumn|switch|gateA|gateB
 
 `GardenReport` searches by cell, collected crystal mask and switch state. A breadth-first search measures the shortest direct and full collection routes. Entering the arch ends a route, so a crystal accessible only through the arch invalidates the board. The report also checks marker conflicts and reachable floor cells. Difficulty uses `MazeDifficultyAnalyzer` on the fully open layout. Waits affect elapsed time but add no moves to par.
 
-`JourneyPlan.SelectGarden` selects a standalone puzzle. Campaign selection uses the same layouts. `GardenDuet` copies the layout and registers its notes. The optional switch latches once, and `MovingWallMechanism` connects the wall edge on tick 25. Generated walls keep their original timing. All south notes and the switch, when present, arm the gold plate. Entering it starts a 37-tick turn. The last tick connects both bridge edges and cues the musical response. Hints use the shared solver and stop at any edge still closed in the collision grid. Practice restores the mechanism progress, connections and pickups.
+`JourneyPlan.SelectPuzzle` opens a standalone built-in puzzle. `SelectGarden` loads a custom board. Campaign selection uses the same layouts. `GardenDuet` copies the layout and registers its notes. The optional switch latches once, and `MovingWallMechanism` connects the wall edge on tick 25. Generated walls keep their original timing. All south notes and the switch, when present, arm the gold plate. Entering it starts a 37-tick turn. The last tick connects both bridge edges and cues the musical response. Hints use the shared solver and stop at any edge still closed in the collision grid. Practice restores the mechanism progress, connections and pickups.
 
 `GardenBridgeView` reuses the deck, stops and lily meshes. The flowers change with the pickup mask and bridge lock, including on rewind. Reduced motion skips intermediate deck rotation. The offline walkthrough uses exported next steps from the same solver with discrete movement. All authored gardens run without race recording or online submission. Only campaign clears award progression.
 
 ### Campaign generation
 
-Maze 25 uses `A1-LOOM` for Sky Loom. A wind platform rotates between four open exits. The level loader, live collision and rendering code share 11 ice tiles and four sand pads. Practice restores the rotation and impulse. Maze 26 starts a fresh generated Stone layout without overwriting first-cycle atlas slots.
+The first four mazes use fixed seeds. Sun Vault keeps maze 5 at 30 moves and introduces two forks with equally short routes. Mazes 6 and 7 use generated layouts. Garden Duet and Reed Court teach the bridge and switch before Bell Garden. Other first-cycle slots use generated mazes between finales. From maze 26 onward all chapters use generated boards.
 
-Maze 20 uses `V1-ECLIPSE` for Eclipse Well. The one-shot portal jumps across twelve steps of a spiral. A route search without required pickups accounts for the shortcut before setting the time target. Practice restores the spent state. A segmented halo marks the exit in the Void.
+`CampaignPuzzle.Finales` lists the five closing boards in order. The game stores their IDs in `Progression.AttemptBoard` and `Mastery.Atlas`. A valid saved B1 attempt for the slot's biome and size cap takes priority when upgrading. The atlas accepts each puzzle ID only in its matching slot. Preserve earlier IDs and their layouts when introducing new revisions.
 
-The first five boards are fixed. During the first Hanging Garden chapter, mazes 6 and 7 use generated layouts. `CampaignPuzzle.Gardens` defines mazes 8–10. Garden Duet teaches the bridge, Reed Court introduces the switch and optional detour, and Bell Garden combines both mechanics. Later visits to the biome use generated boards.
+| Maze | Saved ID | Design |
+|---|---|---|
+| 5 | `S1-VAULT` | Two sun inlays mark equally short alternatives. The old 8×8 B1 board with seed 56434 still resumes. |
+| 8–10 | `G1-DUET`, `G1-REEDS`, `G1-BELLS` | The Garden solver accounts for the order of notes, the switch and the bridge. |
+| 15 | `C1-PRISM` | Three icy straights and an upper detour share 11 ice tiles. Stone at turns restores normal drag. |
+| 20 | `V1-ECLIPSE` | One jump skips twelve steps. The target time uses the legal shortcut. Checkpoints restore the portal state. |
+| 25 | `A1-LOOM` | Four exits surround a rotating wind platform, with 11 ice tiles and four sand pads. Practice restores the angle and impulse. |
 
-The zero-based slots 7–9 use `G1-DUET`, `G1-REEDS` and `G1-BELLS` in `Progression.AttemptBoard` and `Mastery.Atlas`. A valid saved B1 board for the slot's biome and size cap takes priority during upgrades. The atlas accepts each G1 identity only in its matching slot. Tests pin the exact serialized paths, markers and par values. Keep the corresponding layouts available when introducing new revisions.
-
-`CampaignPuzzle.Finales` lists the closing puzzles in journey order. `FinaleLayout` draws orthogonal corridors from fixed corners and places authored crystals and mechanisms. Prism Stair uses `C1-PRISM` at slot 14. `MazeFeatures.IceCells` supplies all 11 ice tiles to the simulation, renderer and browser. The level loader builds a fresh grid and inventory for each run. The standard hint planner and crystal route table operate on this grid.
+`FinaleLayout` draws each non-Garden board from fixed corridor corners. The loader creates a fresh grid and fresh pickups per run. Gameplay and the browser share the mechanism locations and the crystal route table. The offline walkthrough uses discrete steps. Test drag, impulses and render interpolation in Unity.
 
 `JourneyPlan.ChapterPuzzle` distinguishes campaign play from a standalone puzzle selection. A campaign clear records progression, awards mastery, prepares the next slot and saves it before results. Preparing the next slot leaves the completed puzzle available to **Play again**. Both that action and the atlas launch standalone replays. Practice, replays and Workshop puzzles leave the journey unchanged.
 

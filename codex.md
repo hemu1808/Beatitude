@@ -4,11 +4,7 @@
 
 ## Implementation ledger — 21 December 2026, chapter finales
 
-Maze 25 adds Sky Loom. Navigate a four-way wind platform between icy runs and sand pads. See the [finale playtest](Documentation/PLAYTEST.md#chapter-finales).
-
-Maze 20 adds Eclipse Well. Use a one-shot portal and retrace the hidden bend by lantern light. See the [finale playtest](Documentation/PLAYTEST.md#chapter-finales).
-
-The [finale gallery](Documentation/PLAYTEST.md#chapter-finales) uses the same layouts as campaign, Challenges and atlas replays. Prism Stair introduces multiple ice runs and stone braking zones at maze 15. Saved B1 attempts take priority over new layouts. See [validation evidence](Documentation/PLAYTEST.md#validation-evidence) for test results and the remaining Unity checks.
+The [finale gallery](Documentation/PLAYTEST.md#chapter-finales) includes Sun Vault, Bell Garden, Prism Stair, Eclipse Well and Sky Loom. Their layouts are shared across campaign, Challenges and atlas replays. Saved B1 attempts take priority when upgrading. See [campaign generation](Documentation/Architecture.md#campaign-generation) for layout IDs and [validation evidence](Documentation/PLAYTEST.md#validation-evidence) for results and remaining Unity checks.
 
 ## Implementation ledger — 21 December 2026, Hanging Garden campaign
 

@@ -5,6 +5,8 @@ using Beatitude.Systems.Save;
 using Beatitude.Core.MazeGeneration;
 using Beatitude.Core.Difficulty;
 using Beatitude.Gameplay.Level;
+using Beatitude.Systems.Progression;
+using GameTests = Beatitude.Tests.EditMode.Scoring.GameplayCoreAndMechanismsTests;
 using Beatitude.Systems.Settings;
 using NUnit.Framework;
 
@@ -380,16 +382,86 @@ namespace Beatitude.Tests.EditMode.Systems
             Assert.AreEqual(CampaignPuzzle.Duet.Code, atlas[7]);
         }
 
+        [Test]
+        public async Task FullJourneySteersThroughAllFiveChaptersAndReopensAtMaze26()
+        {
+            var settings = DifficultySettings.CreateDefault();
+            var codes = new string[25];
+            for (int chapter = 0; chapter < 5; chapter++)
+            {
+                var plan = new JourneyPlan(_saveService);
+                var progress = new ProgressionService(_saveService);
+                progress.ApplyLoadedData();
+                var events = new GameTests.CompletionRecorder();
+                using var level = new LevelController(progress, levelCompletedPublisher: events);
+                var player = new GameTests.TestPearl();
+                level.BindPlayer(player);
+                await plan.PrepareCampaignAsync(settings);
+                for (int slot = chapter * 5; slot < chapter * 5 + 5; slot++)
+                {
+                    Assert.AreEqual(slot, progress.CurrentLevel);
+                    var data = plan.Create(slot, settings);
+                    plan.Race.Begin(data);
+                    Assert.AreEqual(chapter, (int)data.Biome);
+                    Assert.AreSame(CampaignPuzzle.At(slot), plan.ChapterPuzzle);
+                    Assert.IsTrue(data.AdvancesJourney && plan.Campaign);
+                    codes[slot] = _saveService.CurrentData.Progression.AttemptBoard;
+                    Assert.AreEqual(codes[slot], plan.ChapterPuzzle?.Code ?? plan.Race.Board.Code);
+                    var grid = level.StartLevel(data);
+                    level.ConfigureFeatures(GameTests.TestPearl.World);
+                    player.Body.BindMazeGrid(grid);
+                    var start = grid.StartCell.GetOrElse(default);
+                    player.TeleportTo(GameTests.TestPearl.World(start), start);
+                    plan.BindPractice(level, player.Body);
+                    for (int i = 0; i < grid.CellCount * 3 && !level.IsCompleted; i++)
+                    {
+                        if (level.Duet?.Phase == GardenDuet.Stage.Turning)
+                            for (int t = 0; t < GardenDuet.TurnTicks; t++) level.Tick();
+                        var path = level.HintPath(true);
+                        Assert.Greater(path.Count, 1, $"No route on maze {slot + 1} at move {i}.");
+                        GameTests.SteerTo(level, player, path[1]);
+                    }
+                    Assert.IsTrue(level.IsCompleted, $"Maze {slot + 1}");
+                    var result = events.Last;
+                    Assert.AreEqual(slot, result.LevelIndex);
+                    Assert.AreEqual(result.CollectiblesTotal, result.CollectiblesFound);
+                    Assert.AreEqual(result.ScoringPar, result.MovesUsed);
+                    var pos = player.Body.Position;
+                    plan.Race.FinishAtTick(result.CompletionTicks, result.MovesUsed, pos.x, pos.y);
+                    Assert.AreEqual(!data.Authored, plan.Race.Finished != null);
+                    plan.AwardClear(result);
+                    plan.Complete(data.Seed, settings.TargetDifficultyScore);
+                    await plan.PrepareCampaignAsync(settings);
+                    await _saveService.SaveAsync();
+                }
+                await _saveService.LoadAsync();
+                var restored = _saveService.CurrentData;
+                Assert.AreEqual((chapter + 1) * 5, restored.Progression.CurrentLevel);
+                Assert.AreEqual(restored.Progression.CurrentLevel, restored.Mastery.Atlas.Count);
+                for (int i = 0; i < restored.Progression.CurrentLevel; i++)
+                    Assert.AreEqual(codes[i], restored.Mastery.Atlas[i]);
+                TestContext.WriteLine($"Reloaded after maze {restored.Progression.CurrentLevel}, next {restored.Progression.AttemptBoard}");
+            }
+            var resumed = new JourneyPlan(_saveService);
+            var next = resumed.Create(25, settings);
+            Assert.IsFalse(next.Authored);
+            Assert.AreEqual(BiomeType.Stone, next.Biome);
+            Assert.AreEqual(5, _saveService.CurrentData.Progression.UnlockedBiomes.Count);
+            Assert.IsTrue(resumed.Mastery.Earned(5));
+            Assert.AreEqual(CampaignPuzzle.Vault.Code, resumed.Mastery.Atlas[4]);
+        }
+
         [TestCase(14, "C1-PRISM")]
         [TestCase(19, "V1-ECLIPSE")]
         [TestCase(24, "A1-LOOM")]
+        [TestCase(4, "S1-VAULT")]
         public async Task FinaleKeepsExistingB1AttemptsAndRestoresLayoutHistory(int index, string id)
         {
             var plan = new JourneyPlan(_saveService);
             var settings = DifficultySettings.CreateDefault();
             var progress = _saveService.CurrentData.Progression;
             progress.CurrentLevel = index;
-            var previous = new MazeChallenge(420, index / 5, 8, 3);
+            var previous = new MazeChallenge(index == 4 ? 56434 : 420, index / 5, 8, 3);
             progress.AttemptBoard = previous.Code;
             await plan.PrepareCampaignAsync(settings);
             var carried = plan.Create(index, settings);

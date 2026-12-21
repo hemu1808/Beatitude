@@ -227,6 +227,19 @@ function river() {
 
 function face(c,x,y) {
   const { gateOpen, jumped, crystals } = walk;
+  if(board.forks?.includes(c)) {
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(dx,dy);
+    for (let i=0;i<8;i++) {
+      polygon([[-.051,-.207],[0,-.355],[.051,-.207]],'#a44924');
+      ctx.rotate(Math.PI/4);
+    }
+    circle(0,0,.19,'#9d491f');
+    circle(0,0,.145,'#feb329');
+    circle(0,0,.07,'#fff4b8');
+    ctx.restore();
+  }
   if(c===board.start) diamond(x,y,dx*.33,dy*.34,'#72cbb3');
   if(c===board.goal) {
     if (board.light) {

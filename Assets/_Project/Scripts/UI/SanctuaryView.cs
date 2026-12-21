@@ -129,6 +129,8 @@ namespace Beatitude.UI
                 Run(() => StartSelected(false, null, null, puzzle: CampaignPuzzle.Eclipse));
             _shell.Q<Button>("sky-loom").clicked += () =>
                 Run(() => StartSelected(false, null, null, puzzle: CampaignPuzzle.Loom));
+            _shell.Q<Button>("sun-vault").clicked += () =>
+                Run(() => StartSelected(false, null, null, puzzle: CampaignPuzzle.Vault));
             var asset = Resources.Load<TextAsset>("Sanctuary/Workshop");
             if (asset != null)
             {

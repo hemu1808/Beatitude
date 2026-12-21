@@ -15,8 +15,10 @@ namespace Beatitude.Core.MazeGeneration
             "The violet portal skips the outer bend. Double back after landing to find its crystal.");
         public static readonly CampaignPuzzle Loom = new CampaignPuzzle(24, "A1-LOOM", "Sky Loom",
             "Cross the teal wind hub. Use amber sand to brake after the ice and visit both side towers.");
+        public static readonly CampaignPuzzle Vault = new CampaignPuzzle(4, "S1-VAULT", "Sun Vault",
+            "At each sun, two paths lead to the same turn. Look for crystals in the outer halls.");
         public static readonly IReadOnlyList<CampaignPuzzle> Gardens = Array.AsReadOnly(new[] { Duet, Reeds, Bells });
-        public static readonly IReadOnlyList<CampaignPuzzle> Finales = Array.AsReadOnly(new[] { Bells, Prism, Eclipse, Loom });
+        public static readonly IReadOnlyList<CampaignPuzzle> Finales = Array.AsReadOnly(new[] { Vault, Bells, Prism, Eclipse, Loom });
 
         public int Index { get; }
         public string Code { get; }

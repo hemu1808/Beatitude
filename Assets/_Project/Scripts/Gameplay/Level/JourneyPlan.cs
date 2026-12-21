@@ -12,8 +12,8 @@ namespace Beatitude.Gameplay.Level
     /// <summary>Only campaign runs update adaptive difficulty and journey progress.</summary>
     public sealed class JourneyPlan
     {
-        private static readonly int[] Sizes = { 5, 5, 6, 7, 8 };
-        private static readonly int[] Seeds = { 1001, 8920, 24758, 32677, 56434 };
+        private static readonly int[] Sizes = { 5, 5, 6, 7 };
+        private static readonly int[] Seeds = { 1001, 8920, 24758, 32677 };
         private readonly ISaveService _save;
         private readonly DailySeedProvider _daily = new DailySeedProvider();
         private DateTime _date;

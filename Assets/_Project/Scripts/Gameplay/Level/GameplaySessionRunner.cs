@@ -275,6 +275,7 @@ namespace Beatitude.Gameplay.Level
                 var (trigger, wall) = features.Gate.Value;
                 board.SetGate(trigger, wall, _levelController.Gate);
             }
+            foreach (var fork in features.Forks) board.MarkSun(fork);
             foreach (var ice in features.IceCells)
                 board.Mark(ice, new Color(0.27f, 0.85f, 0.98f));
             if (features.Wind.HasValue)

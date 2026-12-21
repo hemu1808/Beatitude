@@ -49,6 +49,19 @@ namespace Beatitude.Gameplay.Level
             new[] { C(6,8), C(6,7), C(5,7) },
             new[] { C(6,7), C(8,7) });
 
+        private static readonly FinaleLayout Vault = new FinaleLayout(CampaignPuzzle.Vault, 8,
+            MazeFeatures.WithForks(C(2,3), C(6,5)),
+            new[] { C(7,2), C(0,6), C(4,3) },
+            // Both sun-marked forks offer two equally short paths. The outer galleries reward exploration.
+            new[] { C(0,0), C(6,0), C(6,2), C(2,2), C(2,4), C(6,4), C(6,6), C(2,6), C(2,7), C(7,7) },
+            new[] { C(6,0), C(7,0), C(7,6) },
+            new[] { C(2,2), C(0,2), C(0,7), C(1,7) },
+            new[] { C(0,0), C(0,1), C(5,1) },
+            new[] { C(2,4), C(1,4), C(1,6) },
+            new[] { C(1,4), C(1,3) },
+            new[] { C(2,3), C(6,3), C(6,4) },
+            new[] { C(6,5), C(2,5), C(2,6) });
+
         public CampaignPuzzle Puzzle { get; }
         public MazeFeatures Features { get; }
         private readonly int _size;
@@ -71,6 +84,7 @@ namespace Beatitude.Gameplay.Level
             var layout = puzzle == CampaignPuzzle.Prism ? Prism :
                 puzzle == CampaignPuzzle.Eclipse ? Eclipse :
                 puzzle == CampaignPuzzle.Loom ? Loom :
+                puzzle == CampaignPuzzle.Vault ? Vault :
                 throw new ArgumentException("Unknown finale layout.", nameof(puzzle));
             return new LevelData
             {

@@ -37,6 +37,7 @@ namespace Beatitude.Gameplay.Rendering
         private MeshFilter _floorMeshFilter;
         private MeshFilter _wallMeshFilter;
         private readonly Dictionary<MazeCell, Color> _marks = new Dictionary<MazeCell, Color>();
+        private readonly HashSet<MazeCell> _suns = new HashSet<MazeCell>();
         private GardenDuet _duet;
         private GardenBridgeView _bridge;
         private MovingWallMechanism _gate;
@@ -62,11 +63,14 @@ namespace Beatitude.Gameplay.Rendering
         {
             _highContrast = highContrast;
             _marks.Clear();
+            _suns.Clear();
             _duet = null;
             _bridge?.Hide();
             _gate = null;
             if (_door != null) _door.SetActive(false);
         }
+
+        public void MarkSun(MazeCell cell) => _suns.Add(cell);
 
         public void Mark(MazeCell cell, Color color) => _marks[cell] = color;
 
@@ -373,6 +377,25 @@ namespace Beatitude.Gameplay.Rendering
                     center + new Vector3(half, 0f, half),
                     center + new Vector3(half, 0f, -half),
                     cellColor);
+
+                // Bake the fork markers into the floor. The eight rays distinguish them from pressure plates.
+                if (_suns.Contains(cell))
+                {
+                    var sun = center + Vector3.up * .008f;
+                    var bronze = _highContrast ? palette.WallShadow : new Color(.61f, .25f, .07f);
+                    for (int i = 0; i < 8; i++)
+                    {
+                        float a = i * Mathf.PI / 4;
+                        var radial = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a));
+                        var side = new Vector3(radial.z, 0, -radial.x);
+                        var middle = sun + radial * .235f;
+                        AddQuad(floorVerts, floorColors, floorUvs, floorTris,
+                            sun + radial * .19f, middle - side * .052f, sun + radial * .37f, middle + side * .052f, bronze);
+                        var rim = sun + radial * .165f;
+                        AddQuad(floorVerts, floorColors, floorUvs, floorTris,
+                            sun, rim - side * .0684f, sun + radial * .18f, rim + side * .0684f, new Color(1f, .62f, .03f));
+                    }
+                }
 
                 if (_marks.TryGetValue(cell, out Color mark))
                 {

@@ -45,13 +45,14 @@ test('the finale gallery uses the campaign boards and legal routes through every
   const ordered = [...finales, gardens.find(g => g.finale)].sort((a,b) => a.mazeNumber-b.mazeNumber);
   assert.deepEqual(gallery.finales, ordered);
   assert.deepEqual(finales.map(b => [b.mazeNumber, b.title, b.par, b.collectionPar]), [
+    [5, 'Sun Vault', 30, 48],
     [15, 'Prism Stair', 20, 44],
     [20, 'Eclipse Well', 27, 61],
     [25, 'Sky Loom', 32, 76]
   ]);
   for (const board of finales) {
     assert.equal(distances(board.neighbors, board.start).size, board.size ** 2);
-    const markers = [board.start,board.goal,...board.iceCells,...board.crystals,...(board.portal || []),
+    const markers = [board.start,board.goal,...board.forks,...board.iceCells,...board.crystals,...(board.portal || []),
       board.wind,...board.sandCells].filter(c => c != null);
     assert.equal(new Set(markers).size, markers.length, board.title);
     for (const all of [false,true]) {
@@ -92,6 +93,19 @@ test('Sky Loom returns through the wind hub for both side towers', () => {
       if (run.pearl === board.wind) visits++;
     }
     assert.equal(visits, all ? 3 : 1);
+  }
+});
+
+test('both Sun Vault forks offer two ways to keep the original opening par', () => {
+  const vault = finales.find(b => b.mazeNumber === 5);
+  const fromStart = distances(vault.neighbors, vault.start);
+  const toEnd = distances(vault.neighbors, vault.goal);
+  assert.equal(vault.par, 30);
+  assert.equal(vault.forks.length, 2);
+  for (const fork of vault.forks) {
+    const choices = vault.neighbors[fork].filter(cell =>
+      fromStart.get(fork) + 1 + toEnd.get(cell) === vault.par);
+    assert.equal(choices.length, 2);
   }
 });
 

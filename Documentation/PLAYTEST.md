@@ -44,8 +44,11 @@ Open `artifacts/Finales.html` to compare both routes in the offline gallery. In 
 
 | Maze | Puzzle | Direct moves | All crystals | Unity checks |
 |---|---|---:|---:|---|
+| 5 | Sun Vault | 30 | 48 | Try both ways at each sun. Check the older generated save and the Hanging Garden unlock. |
 | 10 | Bell Garden | 31 | 39 | Check wall and bridge checkpoints, then enter Crystal Cavern. |
 | 15 | Prism Stair | 20 | 44 | Check the three icy straights, stone braking zones and upper detour. Retry on ice and enter Obsidian Void. |
+| 20 | Eclipse Well | 27 | 61 | Mark before and after the jump. Turn right at the landing for the northern crystal. Verify the Cloud Citadel unlock. |
+| 25 | Sky Loom | 32 | 76 | Rewind mid-turn. Try each side tower, check braking on all four sand pads and enter Stone Sanctuary at maze 26. |
 
 ## Hanging Garden campaign
 
@@ -56,8 +59,6 @@ Mazes 6 and 7 are adaptive. On the first visit to Hanging Garden, the next three
 | 8 | Garden Duet | Collect both southern notes in either order, then turn the deck. | 16 | 16 |
 | 9 | Reed Court | Move right to the switch. Return left to the open gate and find the southern crystal. After crossing, turn right for the optional crystal or left for the arch. | 21 | 25 |
 | 10 | Bell Garden | Find the remote switch and both southern crystals. The third crystal is northwest of the landing. | 31 | 39 |
-| 20 | Eclipse Well | 27 | 61 | Mark before and after the jump. Turn right at the landing for the northern crystal. Verify the Cloud Citadel unlock. |
-| 25 | Sky Loom | 32 | 76 | Rewind mid-turn. Try each side tower, check braking on all four sand pads and enter Stone Sanctuary at maze 26. |
 
 1. Continue a journey from maze 8. Confirm the menu names the next puzzle. Ask for a hint, restart, save and reopen. The puzzle, retry count and assistance history should persist. Repeat with an older save that already has a generated maze in this slot. Confirm its original layout remains playable.
 2. Clear each puzzle. Verify **Next maze** advances only one slot. Use **Play again** from results and finish the replay. Confirm the next campaign slot and mastery remain unchanged. These puzzles have no race ghost or copyable B1 code.
@@ -216,6 +217,13 @@ Run `./Tools/test-managed.ps1 -FullSweep` for all 16,000 configurations. Without
 `RaceRegressionTests` schedules the opening route at 5, 30, 60, 90 and 120 FPS. It checks completion ticks, elapsed time, moves and encoded ghost data using the managed physics body and level. For each generated board, a forward search tracks collected crystals, gate access and one-use portal state independently of the route planner. It verifies legal direct and collection walks, then drives cell events with the time target met to isolate the scoring rule. The route check does not measure how fast a person can roll the pearl.
 
 ## Validation evidence
+
+### 21 December 2026 — Sun Vault and the full journey
+
+- All 428 managed tests passed. `FullJourneySteersThroughAllFiveChaptersAndReopensAtMaze26` steered through 25 mazes with the default difficulty settings and collected every crystal at collection par. It saved after each clear, reloaded at 5, 10, 15, 20 and 25, compared the atlas entries, and resumed at a generated Stone maze. The independent regression sweep covered 3,200 generated boards in each biome.
+- Sun Vault took 30 moves directly and 48 with its three crystals. The browser route checks confirmed both sun markers offer two shortest paths. The save test retained the previous fifth board with seed 56434. Chrome completed the collection route, restarted and passed the viewport checks.
+- Portable validation passed 240 tests, 24 Node tests and ten audio checks. It checked 341 GUIDs and 223 UI references and built all three offline walkthroughs. The final gallery includes five finales and the main walkthrough includes twelve mazes.
+- The twelve assemblies compiled against the local Unity references. Separate runtime compilations with Android, iOS and WebGL symbols passed. The isolated Editor run stopped before PlayMode with license error 198. Main scene rendering, player input, native builds and on-device performance remain open.
 
 ### 21 December 2026 — Sky Loom
 

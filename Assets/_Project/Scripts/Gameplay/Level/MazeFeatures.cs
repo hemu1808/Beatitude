@@ -5,9 +5,14 @@ using Beatitude.Core.Utilities;
 
 namespace Beatitude.Gameplay.Level
 {
-    /// <summary>Initial B1 mechanism positions shared by gameplay, challenge cards and replay diagrams.</summary>
+    /// <summary>Mechanism positions shared by gameplay and previews. B1 layouts derive their markers from the route.</summary>
     public sealed class MazeFeatures
     {
+        private MazeCell[] _forks = Array.Empty<MazeCell>();
+        public IReadOnlyList<MazeCell> Forks => _forks;
+        internal static MazeFeatures WithForks(params MazeCell[] cells) =>
+            new MazeFeatures { _forks = cells };
+
         public (MazeCell plate, MazeCell wall)? Gate { get; }
         private readonly MazeCell[] _ice = Array.Empty<MazeCell>();
         public IReadOnlyList<MazeCell> IceCells => _ice;
@@ -19,7 +24,8 @@ namespace Beatitude.Gameplay.Level
         public MazeCell? Sand => _sand.Length > 0 ? _sand[0] : (MazeCell?)null;
 
         // Presentation only. Shared B1 boards must keep exactly the same pickup and trigger cells.
-        public bool HasFloorMarker(MazeCell cell) => cell == Gate?.plate || Array.IndexOf(_ice, cell) >= 0 ||
+        public bool HasFloorMarker(MazeCell cell) => cell == Gate?.plate || Array.IndexOf(_forks, cell) >= 0 ||
+            Array.IndexOf(_ice, cell) >= 0 ||
             cell == Portal?.entry || cell == Portal?.landing || cell == Wind?.pivot || Array.IndexOf(_sand, cell) >= 0;
 
         // Authored layouts specify their own mechanisms instead of deriving them from a B1 path.

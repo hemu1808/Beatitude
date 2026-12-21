@@ -23,6 +23,7 @@
                 <ui:Label text="Challenges" class="heading" />
                 <ui:ScrollView name="challenge-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
                     <ui:Button name="open-online" text="Weekly race &amp; online" class="secondary" />
+                    <ui:Button name="sun-vault" text="Sun Vault · Twin passages" class="secondary" />
                     <ui:Button name="garden-duet" text="Garden Duet · Musical bridge" class="secondary" />
                     <ui:Button name="reed-court" text="Reed Court · Remote switch" class="secondary" />
                     <ui:Button name="bell-garden" text="Bell Garden · Linked gates" class="secondary" />
