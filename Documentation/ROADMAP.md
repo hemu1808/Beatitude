@@ -1,4 +1,52 @@
-# Beatitude — Master Engineering Roadmap & Production TODO
+# Beatitude engineering roadmap
+
+## Active roadmap
+
+Updated 20 December 2026 · Unity `6000.6.10f1` · [Playtest guide](PLAYTEST.md) · [Runtime architecture](Architecture.md#current-runtime)
+
+**Start with the Unity license.** The last Editor run exited with code 198 before PlayMode. The [managed test results](PLAYTEST.md#validation-evidence) cover 394 tests and 16,000 generated boards. Gameplay in the Unity scene and on phones still needs verification.
+
+Keep each item open until its check passes. Record the build, device or test environment and outcome in the playtest guide. The older sprint plans below are historical.
+
+### Unity and phone validation
+
+- [ ] **Activate the Unity 6000.6.10f1 license — blocked at last attempt.** Activate a valid Editor entitlement, open the checkout and confirm the project imports. Run [the Unity validation script](PLAYTEST.md#reproducible-checks-on-windows) and retain the EditMode and PlayMode reports.
+- [ ] **Verify actual gameplay, rendering and physics — pending.** Play the Main scene from first movement to a saved clear. Check collision, ice, wind, portal jumps, moving walls, bridge timing and practice retries. Verify that visible passages match the collision grid and that replay and HUD controls remain usable in both orientations.
+- [ ] **Test gyroscope calibration on physical devices — pending.** On Android and iOS, calibrate in a comfortable pose and check all four directions against the reticle and pearl. Repeat after recalibration, rotation and suspend/resume. Check for drift and stale input, then compare accelerometer and touch fallback. Use the [controls checklist](PLAYTEST.md#timing-and-controls).
+
+### Campaign and puzzle design
+
+- [ ] **Advanced maze designer.** Add Unity Editor tools to place objectives, mechanisms and authored paths. Show reachability, direct and collection par, difficulty and overlapping markers. Round-trip a board and flag an unsolvable example before export.
+- [ ] **Advanced environmental puzzles.** Link plates, moving walls and rotating platforms in a combined puzzle. Verify that activation order, collisions, hints and checkpoint restoration agree across each possible state.
+- [ ] **Handcrafted campaign progression.** Mix authored teaching sequences with generated boards. Introduce each mechanic in isolation before combining it with earlier ones. Preserve the selected board and progress across retries and upgrades.
+- [ ] **Additional handcrafted chapter finales.** Design a distinct closing puzzle for each biome. Use [Garden Duet](PLAYTEST.md#garden-duet) as a standalone prototype. Test each finale from entry through the next chapter unlock, including hints and recovery from a failed attempt.
+
+### Biomes and presentation
+
+- [ ] **Fog of war in Obsidian Void — implemented, awaiting visual verification.** Check the [existing lantern](PLAYTEST.md#obsidian-void-lantern) in Unity and on phones. It should illuminate corridors up to four open steps from the moving pearl, leave explored paths dim and keep the arch visible. Check walls, portal landings, restart, Reduce Motion and Show full Void maze.
+- [ ] **Biome-specific artwork.** Give each island a distinct architectural silhouette, wall treatment and materials. Compare all five at phone size and check that the pearl, crystals, mechanisms and exit remain easy to distinguish.
+- [ ] **Living environments.** Make weather, vegetation and architecture respond to crystal pickups, plates and the final chord. Keep the board state readable with effects reduced or disabled.
+- [ ] **Advanced visual effects.** Improve lighting, material response and animated interactions around the pearl, gates and bridges. Check visual clarity, frame cost and reduced-motion behavior on the same boards.
+
+### Accessibility and competition
+
+- [ ] **Accessibility and localization.** Extend assistive navigation, focus order and control presets. Build on the existing larger text, high contrast and independent touch and tilt profiles. Move interface strings into localization tables and test long translations, small screens and non-touch navigation.
+- [ ] **Server-verified ghost competitions.** Online scores are currently player-reported. Version the rules, board definition and tick input stream. Replay submissions on the server to derive the finish tick and score. Test valid runs, altered times, illegal movement and incompatible versions. Keep unverified ghosts separate from competitive rankings.
+
+### Mobile optimization and release preparation
+
+Use the [device and release checklist](PLAYTEST.md#device-and-release-gates) to record evidence for each item.
+
+- [ ] **Mobile profiling and optimization.** Profile CPU, GPU, allocations, memory and thermal behavior on supported Android and iOS devices. Include large campaign boards, effect-heavy scenes, saving and 30 level transitions. Recheck the same scenarios after fixes.
+- [ ] **Verify sustained 60 FPS.** Run 20 minutes of gameplay on each supported device. Record display refresh rate, frame-time percentiles, dropped frames and thermal slowdown against the 16.67 ms frame budget. Document any device that misses the target.
+- [ ] **Configure release signing and mobile CI/CD.** Extend the existing Android and iOS build workflows to use protected signing credentials, produce signed release candidates and archive symbols. Verify clean installation, upgrades and rollback before distribution.
+- [ ] **Conduct real-player usability testing.** Observe five new players using touch and tilt. Record time to first movement, wall stalls, assistance, first clear and voluntary second starts. Compare with the initial targets of four unassisted clears and three second starts, then retest the main points of friction.
+
+---
+
+## Historical plans
+
+The December 2 and November 24 snapshots and original sprint sequence describe earlier builds. Use the [active roadmap](#active-roadmap) for current priorities.
 
 > 15 December 2026. The [playtest guide](PLAYTEST.md) records the current implementation, validation evidence and open device gates. Earlier milestones below are historical.
 

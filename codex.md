@@ -2,6 +2,10 @@
 
 > 20 December 2026. [Internal playtest handoff](Documentation/PLAYTEST.md) supersedes the earlier readiness assessment. Unity import and mobile verification remain blocked.
 
+## Implementation ledger — 20 December 2026, active roadmap
+
+The [active roadmap](Documentation/ROADMAP.md#active-roadmap) tracks the remaining engineering, design and release work. Start with the Unity license and scene checks. Record results in the [playtest guide](Documentation/PLAYTEST.md#validation-evidence) as each item is verified.
+
 ## Implementation ledger — 20 December 2026, reproducible race checks
 
 - **Goal** — Keep timing and crystal-route fairness measurable as the maze generator changes.

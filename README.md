@@ -107,6 +107,6 @@ Unity creates `.meta` files automatically. If you add files under `Assets/` with
 
 ## Docs
 
-- [Documentation/ROADMAP.md](Documentation/ROADMAP.md) — master Monument Valley visual/UI/audio/engineering plan of action & TODO
+- [Active engineering roadmap](Documentation/ROADMAP.md#active-roadmap) — Unity and device checks, campaign design, accessibility, verified races and release preparation
 - [Documentation/Architecture.md](Documentation/Architecture.md) — layers, dependency rules, phase decisions
 - [codex.md](codex.md) — engineering dossier and validation/implementation ledger
