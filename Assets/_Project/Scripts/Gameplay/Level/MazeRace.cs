@@ -39,7 +39,7 @@ namespace Beatitude.Gameplay.Level
 
         public void Begin(LevelData level)
         {
-            if (level.Duet != null)
+            if (level.Authored)
             {
                 // Authored puzzles have no B1 identity and must never read or replace a ranked ghost.
                 Board = null;

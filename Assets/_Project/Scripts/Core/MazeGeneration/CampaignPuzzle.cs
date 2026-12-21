@@ -1,0 +1,48 @@
+using System;
+using System.Collections.Generic;
+
+namespace Beatitude.Core.MazeGeneration
+{
+    /// <summary>Versioned journey identities shared by saves, the atlas and handcrafted boards.</summary>
+    public sealed class CampaignPuzzle
+    {
+        public static readonly CampaignPuzzle Duet = new CampaignPuzzle(7, "G1-DUET", "Garden Duet");
+        public static readonly CampaignPuzzle Reeds = new CampaignPuzzle(8, "G1-REEDS", "Reed Court");
+        public static readonly CampaignPuzzle Bells = new CampaignPuzzle(9, "G1-BELLS", "Bell Garden");
+        public static readonly CampaignPuzzle Prism = new CampaignPuzzle(14, "C1-PRISM", "Prism Stair",
+            "Glide across blue ice. Slow down on stone before the next turn.");
+        public static readonly IReadOnlyList<CampaignPuzzle> Gardens = Array.AsReadOnly(new[] { Duet, Reeds, Bells });
+        public static readonly IReadOnlyList<CampaignPuzzle> Finales = Array.AsReadOnly(new[] { Bells, Prism });
+
+        public int Index { get; }
+        public string Code { get; }
+        public string Title { get; }
+        public string Guide { get; }
+        public int Biome => Index / 5;
+        public bool Finale => Index % 5 == 4;
+
+        private CampaignPuzzle(int index, string code, string title, string guide = null)
+        {
+            Index = index;
+            Code = code;
+            Title = title;
+            Guide = guide;
+        }
+
+        public static CampaignPuzzle At(int index)
+        {
+            if (index == Duet.Index) return Duet;
+            if (index == Reeds.Index) return Reeds;
+            for (int i = 0; i < Finales.Count; i++)
+                if (Finales[i].Index == index) return Finales[i];
+            return null;
+        }
+
+        // A saved puzzle is meaningful only in its own campaign slot.
+        public static CampaignPuzzle Saved(int index, string code)
+        {
+            var puzzle = At(index);
+            return puzzle != null && puzzle.Code == code ? puzzle : null;
+        }
+    }
+}

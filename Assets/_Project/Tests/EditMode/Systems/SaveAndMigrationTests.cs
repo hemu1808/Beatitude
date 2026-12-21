@@ -316,13 +316,13 @@ namespace Beatitude.Tests.EditMode.Systems
             var settings = DifficultySettings.CreateDefault();
             var plan = new JourneyPlan(_saveService);
             await plan.PrepareCampaignAsync(settings);
-            var puzzle = GardenPuzzle.At(index);
+            var puzzle = CampaignPuzzle.At(index);
             Assert.AreEqual(puzzle.Code, progress.AttemptBoard);
             var level = plan.Create(index, settings);
             plan.Race.Begin(level);
             plan.Restart();
             plan.RequestHint();
-            plan.SelectGarden(GardenPuzzle.Bells);
+            plan.SelectPuzzle(CampaignPuzzle.Bells);
             Assert.IsFalse(plan.Create(index, settings).AdvancesJourney);
             plan.Complete(0, 1f);
             Assert.AreEqual(puzzle.Code, progress.AttemptBoard);
@@ -357,27 +357,61 @@ namespace Beatitude.Tests.EditMode.Systems
         public async Task AtlasKeepsOnlyKnownPuzzlesInTheirOwnSlotsAndRetainsLegacyReplays()
         {
             var data = _saveService.CurrentData;
-            foreach (var puzzle in GardenPuzzle.Sequence)
+            foreach (var puzzle in CampaignPuzzle.Gardens)
                 data.Mastery.Award(puzzle, puzzle.Finale, false);
-            data.Mastery.Atlas[1] = GardenPuzzle.Bells.Code;
+            data.Mastery.Atlas[1] = CampaignPuzzle.Bells.Code;
             data.Mastery.Atlas[6] = "G2-UNKNOWN";
             await _saveService.SaveAsync();
             await _saveService.LoadAsync();
             var mastery = _saveService.CurrentData.Mastery;
             Assert.AreEqual(3, mastery.Atlas.Count);
-            foreach (var puzzle in GardenPuzzle.Sequence)
-                Assert.AreSame(puzzle, GardenPuzzle.Saved(puzzle.Index, mastery.Atlas[puzzle.Index]));
+            foreach (var puzzle in CampaignPuzzle.Gardens)
+                Assert.AreSame(puzzle, CampaignPuzzle.Saved(puzzle.Index, mastery.Atlas[puzzle.Index]));
             Assert.IsTrue(mastery.Earned(1));
             Assert.IsNotNull(mastery.UnlockedTheme(1));
             var legacy = new MazeChallenge(99, 1, 7, 3);
             mastery.Atlas[8] = legacy.Code;
-            mastery.Atlas[9] = GardenPuzzle.Duet.Code;
+            mastery.Atlas[9] = CampaignPuzzle.Duet.Code;
             await _saveService.SaveAsync();
             await _saveService.LoadAsync();
             var atlas = _saveService.CurrentData.Mastery.Atlas;
             Assert.AreEqual(legacy.Code, atlas[8]);
             Assert.IsFalse(atlas.ContainsKey(9));
-            Assert.AreEqual(GardenPuzzle.Duet.Code, atlas[7]);
+            Assert.AreEqual(CampaignPuzzle.Duet.Code, atlas[7]);
+        }
+
+        [TestCase(14, "C1-PRISM")]
+        public async Task FinaleKeepsExistingB1AttemptsAndRestoresLayoutHistory(int index, string id)
+        {
+            var plan = new JourneyPlan(_saveService);
+            var settings = DifficultySettings.CreateDefault();
+            var progress = _saveService.CurrentData.Progression;
+            progress.CurrentLevel = index;
+            var previous = new MazeChallenge(420, index / 5, 8, 3);
+            progress.AttemptBoard = previous.Code;
+            await plan.PrepareCampaignAsync(settings);
+            var carried = plan.Create(index, settings);
+            plan.Race.Begin(carried);
+            Assert.AreEqual(previous.Code, plan.Race.Board.Code);
+            progress.AttemptBoard = null;
+            await plan.PrepareCampaignAsync(settings);
+            var current = plan.Create(index, settings);
+            Assert.AreEqual(id, progress.AttemptBoard);
+            plan.Race.Begin(current);
+            plan.RequestHint();
+            plan.Restart();
+            plan.Mastery.Award(plan.ChapterPuzzle, true, false);
+            await _saveService.SaveAsync();
+            await _saveService.LoadAsync();
+            var restored = new JourneyPlan(_saveService);
+            await restored.PrepareCampaignAsync(settings);
+            var data = restored.Create(index, settings);
+            Assert.AreEqual(id, data.Finale.Puzzle.Code);
+            Assert.AreEqual(id, restored.Mastery.Atlas[index]);
+            Assert.AreEqual(1, restored.Retries);
+            Assert.IsTrue(restored.UsedAssistance);
+            Assert.IsNull(CampaignPuzzle.Saved(index + 1, id));
+            Assert.IsNull(CampaignPuzzle.At(index + 25));
         }
 
         private static SaveData LargeJourney(int count)

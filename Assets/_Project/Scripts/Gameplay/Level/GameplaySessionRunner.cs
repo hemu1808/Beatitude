@@ -275,7 +275,7 @@ namespace Beatitude.Gameplay.Level
                 var (trigger, wall) = features.Gate.Value;
                 board.SetGate(trigger, wall, _levelController.Gate);
             }
-            if (features.Ice is MazeCell ice)
+            foreach (var ice in features.IceCells)
                 board.Mark(ice, new Color(0.27f, 0.85f, 0.98f));
             if (features.Wind.HasValue)
                 board.Mark(features.Wind.Value.pivot, new Color(0.26f, 0.69f, 0.68f));
@@ -348,7 +348,7 @@ namespace Beatitude.Gameplay.Level
             }
 
             var position = _playerController.PhysicsBody.Position;
-            if (_plan.Duet != null || evt.Practice) _plan.Race.Sample(evt.CompletionTimeSeconds, position.x, position.y);
+            if (_plan.Authored || evt.Practice) _plan.Race.Sample(evt.CompletionTimeSeconds, position.x, position.y);
             else _plan.Race.FinishAtTick(evt.CompletionTicks, evt.MovesUsed, position.x, position.y);
             if (_rendererFactory.ActiveRenderer is MeshMazeRenderer3D board) board.HideGhost();
             _plan.AwardClear(evt);

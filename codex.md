@@ -2,6 +2,10 @@
 
 > 21 December 2026. [Internal playtest handoff](Documentation/PLAYTEST.md) supersedes the earlier readiness assessment. Unity import and mobile verification remain blocked.
 
+## Implementation ledger — 21 December 2026, chapter finales
+
+The [finale gallery](Documentation/PLAYTEST.md#chapter-finales) uses the same layouts as campaign, Challenges and atlas replays. Prism Stair introduces multiple ice runs and stone braking zones at maze 15. Saved B1 attempts take priority over new layouts. See [validation evidence](Documentation/PLAYTEST.md#validation-evidence) for test results and the remaining Unity checks.
+
 ## Implementation ledger — 21 December 2026, Hanging Garden campaign
 
 - **Goal** — Combine generated mazes with a sequence that teaches the bridge and remote switch before the finale.

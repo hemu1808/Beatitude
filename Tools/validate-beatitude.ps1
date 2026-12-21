@@ -48,6 +48,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Offline maze export failed.' }
     & $sdk run --project Tools/MazePreview/MazePreview.csproj -c Release --no-build -- artifacts/HangingGarden.html --gardens
     if ($LASTEXITCODE -ne 0) { throw 'Hanging Garden chapter export failed.' }
+    & $sdk run --project Tools/MazePreview/MazePreview.csproj -c Release --no-build -- artifacts/Finales.html --finales
+    if ($LASTEXITCODE -ne 0) { throw 'Chapter finale export failed.' }
     if (Get-Command node -ErrorAction SilentlyContinue) {
         & node --check Tools/MazePreview/board.js
         if ($LASTEXITCODE -ne 0) { throw 'Invalid maze viewer script.' }

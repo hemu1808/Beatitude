@@ -548,7 +548,7 @@ namespace Beatitude.Tests.PlayMode
             var level = Object.FindAnyObjectByType<GameplayLifetimeScope>().Container.Resolve<LevelController>();
             var player = Object.FindAnyObjectByType<PlayerController>();
             Submit(screens, "play");
-            foreach (var puzzle in GardenPuzzle.Sequence)
+            foreach (var puzzle in CampaignPuzzle.Gardens)
             {
                 yield return WaitForPage(screens, "hud");
                 yield return null;
@@ -590,8 +590,8 @@ namespace Beatitude.Tests.PlayMode
                 replay.SendEvent(submit);
             }
             yield return WaitForPage(screens, "hud");
-            Assert.IsTrue(current.StandaloneGarden);
-            Assert.AreEqual(GardenPuzzle.Bells.Title, current.Duet.Title);
+            Assert.IsTrue(current.StandalonePuzzle);
+            Assert.AreEqual(CampaignPuzzle.Bells.Title, current.Duet.Title);
             Assert.AreEqual(10, reloaded.Resolve<IProgressionService>().CurrentLevel);
         }
 

@@ -15,18 +15,18 @@ namespace Beatitude.Tests.EditMode.MazeGeneration
         public void ChapterSlotsHaveStableIdentitiesAndIncreasingRouteLengths(
             int slot, string code, int direct, int full, string layout)
         {
-            var puzzle = GardenPuzzle.Saved(slot, code);
+            var puzzle = CampaignPuzzle.Saved(slot, code);
             Assert.IsNotNull(puzzle);
-            Assert.IsNull(GardenPuzzle.Saved(slot + 1, code));
-            Assert.IsNull(GardenPuzzle.Saved(slot, null));
-            Assert.IsNull(GardenPuzzle.At(slot + 25));
+            Assert.IsNull(CampaignPuzzle.Saved(slot + 1, code));
+            Assert.IsNull(CampaignPuzzle.Saved(slot, null));
+            Assert.IsNull(CampaignPuzzle.At(slot + 25));
             var board = GardenBoard.FromPuzzle(puzzle);
             Assert.AreEqual(layout, board.Export());
             Assert.IsTrue(GardenBoard.TryRead(layout, out var loaded, out var error), error);
             var report = loaded.Analyze();
             Assert.AreEqual(direct, report.Direct.Count - 1);
             Assert.AreEqual(full, report.Collection.Count - 1);
-            if (puzzle == GardenPuzzle.Reeds)
+            if (puzzle == CampaignPuzzle.Reeds)
             {
                 Assert.AreEqual(loaded.Switch, loaded.Id(report.Direct[1]));
                 CollectionAssert.DoesNotContain(report.Direct, loaded.Cell(29));

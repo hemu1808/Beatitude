@@ -27,7 +27,7 @@ namespace Beatitude.UI
         private JourneyPlan _plan;
         private SensorSettings _sensors;
         private Beatitude.Systems.Save.ISaveService _save;
-        private static readonly string[] Chapters = { "Stone Sanctuary", "Hanging Garden", "Crystal Cavern", "Obsidian Void", "Cloud Citadel" };
+        internal static readonly string[] Chapters = { "Stone Sanctuary", "Hanging Garden", "Crystal Cavern", "Obsidian Void", "Cloud Citadel" };
         private IGameStateMachine _machine;
         private bool _lostInput;
         private double _lastReading;
@@ -118,11 +118,13 @@ namespace Beatitude.UI
                 _online.Open(_challenges.Choice);
             };
             _shell.Q<Button>("garden-duet").clicked += () =>
-                Run(() => StartSelected(false, null, null, puzzle: GardenPuzzle.Duet));
+                Run(() => StartSelected(false, null, null, puzzle: CampaignPuzzle.Duet));
             _shell.Q<Button>("reed-court").clicked += () =>
-                Run(() => StartSelected(false, null, null, puzzle: GardenPuzzle.Reeds));
+                Run(() => StartSelected(false, null, null, puzzle: CampaignPuzzle.Reeds));
             _shell.Q<Button>("bell-garden").clicked += () =>
-                Run(() => StartSelected(false, null, null, puzzle: GardenPuzzle.Bells));
+                Run(() => StartSelected(false, null, null, puzzle: CampaignPuzzle.Bells));
+            _shell.Q<Button>("prism-stair").clicked += () =>
+                Run(() => StartSelected(false, null, null, puzzle: CampaignPuzzle.Prism));
             var asset = Resources.Load<TextAsset>("Sanctuary/Workshop");
             if (asset != null)
             {
@@ -207,10 +209,10 @@ namespace Beatitude.UI
             Run(() => StartSelected(daily, challenge, rival));
 
         private async Task StartSelected(bool daily, MazeChallenge challenge, MazeBest rival,
-            GardenBoard garden = null, GardenPuzzle puzzle = null)
+            GardenBoard garden = null, CampaignPuzzle puzzle = null)
         {
             _showingChallenges = _showingOnline = false;
-            if (puzzle != null) _plan.SelectGarden(puzzle);
+            if (puzzle != null) _plan.SelectPuzzle(puzzle);
             else if (garden != null) _plan.SelectGarden(garden);
             else if (challenge == null) _plan.Select(daily, DateTime.UtcNow);
             else _plan.SelectChallenge(challenge, rival);
@@ -295,7 +297,7 @@ namespace Beatitude.UI
 
         private void CloseMap() => Run(() => LeaveAtlas(false, null));
 
-        private async Task LeaveAtlas(bool play, MazeChallenge maze, GardenPuzzle puzzle = null)
+        private async Task LeaveAtlas(bool play, MazeChallenge maze, CampaignPuzzle puzzle = null)
         {
             if (_atlas.HasEdits)
             {
@@ -481,7 +483,7 @@ namespace Beatitude.UI
             if (_shell == null) return;
             int level = _progress.CurrentLevel;
             _shell.Q<Button>("chapter").text = $"{Chapters[level / 5 % 5].ToUpperInvariant()}    /    MAP";
-            var puzzle = GardenPuzzle.Saved(level, _save.CurrentData.Progression.AttemptBoard);
+            var puzzle = CampaignPuzzle.Saved(level, _save.CurrentData.Progression.AttemptBoard);
             _shell.Q<Label>("welcome").text = _plan.StartError ?? (puzzle == null ? "Guide the pearl to the golden arch." :
                 puzzle.Finale ? $"Chapter finale   ·   {puzzle.Title}" : $"Maze {level + 1:00}   ·   {puzzle.Title}");
             _shell.Q<Button>("daily").text = _plan.CompletedToday ? $"Daily · {_plan.Streak}d" : "Daily";

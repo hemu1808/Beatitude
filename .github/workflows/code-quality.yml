@@ -80,6 +80,7 @@ jobs:
           path: |
             artifacts/Beatitude.html
             artifacts/HangingGarden.html
+            artifacts/Finales.html
 
       - name: Keep the audio and quality report for review
         if: always()

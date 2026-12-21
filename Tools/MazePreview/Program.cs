@@ -8,11 +8,12 @@ using Beatitude.Gameplay.Level;
 var output = Path.GetFullPath(args.FirstOrDefault() ?? "artifacts/Beatitude.html");
 if (!Path.GetExtension(output).Equals(".html", StringComparison.OrdinalIgnoreCase))
 {
-    Console.Error.WriteLine("Usage: MazePreview [output.html [B1-code ... | --gardens [layout.txt]]]");
+    Console.Error.WriteLine("Usage: MazePreview [output.html [B1-code ... | --gardens [layout.txt] | --finales]]");
     return 1;
 }
 bool gardensOnly = args.Length > 1 && args[1] == "--gardens";
-var codes = gardensOnly ? Array.Empty<string>() : args.Length > 1 ? args.Skip(1) : MazeChallenge.Samples;
+bool finalesOnly = args.Length == 2 && args[1] == "--finales";
+var codes = gardensOnly || finalesOnly ? Array.Empty<string>() : args.Length > 1 ? args.Skip(1) : MazeChallenge.Samples;
 var gardens = new List<object>();
 if (gardensOnly && args.Length > 2)
 {
@@ -32,9 +33,19 @@ if (gardensOnly && args.Length > 2)
 }
 else if (gardensOnly || args.Length <= 1)
 {
-    foreach (var puzzle in GardenPuzzle.Sequence)
+    foreach (var puzzle in CampaignPuzzle.Gardens)
         gardens.Add(BuildGarden(GardenBoard.FromPuzzle(puzzle), puzzle.Title, puzzle));
 }
+var finales = new List<object>();
+if (finalesOnly || args.Length <= 1)
+    foreach (var puzzle in CampaignPuzzle.Finales)
+    {
+        if (puzzle == CampaignPuzzle.Bells)
+        {
+            if (finalesOnly) finales.Add(BuildGarden(GardenBoard.Bells(), puzzle.Title, puzzle));
+        }
+        else finales.Add(BuildBoard(FinaleLayout.Level(puzzle, true), null));
+    }
 var boards = new List<object>();
 foreach (var code in codes)
 {
@@ -43,7 +54,7 @@ foreach (var code in codes)
         Console.Error.WriteLine($"Invalid B1 code {code}");
         return 1;
     }
-    boards.Add(BuildBoard(challenge));
+    boards.Add(BuildBoard(LevelData.FromChallenge(challenge), challenge.Code));
 }
 var sounds = new Dictionary<string, string>
 {
@@ -56,13 +67,13 @@ var sounds = new Dictionary<string, string>
 string Read(string file) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, file));
 var script = Read("walkthrough.mjs") + "\n" + Read("board.js");
 var html = Read("preview.html").Replace("/*BOARD_SCRIPT*/", script)
-    .Replace("/*BOARD_DATA*/", JsonSerializer.Serialize(new { boards, gardens, sounds }));
+    .Replace("/*BOARD_DATA*/", JsonSerializer.Serialize(new { boards, gardens, finales, sounds }));
 Directory.CreateDirectory(Path.GetDirectoryName(output)!);
 File.WriteAllText(output, html);
-Console.WriteLine($"Exported {boards.Count + gardens.Count} offline maze(s) to {output}");
+Console.WriteLine($"Exported {boards.Count + gardens.Count + finales.Count} offline maze(s) to {output}");
 return 0;
 
-static object BuildGarden(GardenBoard board, string title, GardenPuzzle? puzzle = null)
+static object BuildGarden(GardenBoard board, string title, CampaignPuzzle? puzzle = null)
 {
     var report = board.Analyze();
     if (!report.Valid) throw new InvalidDataException(report.Error);
@@ -94,12 +105,12 @@ static object BuildGarden(GardenBoard board, string title, GardenPuzzle? puzzle 
     };
 }
 
-static object BuildBoard(MazeChallenge challenge)
+static object BuildBoard(LevelData level, string? code)
 {
-    var level = LevelData.FromChallenge(challenge);
+    var story = level.Finale?.Puzzle;
     var loader = new LevelLoader();
     var grid = loader.BuildMaze(level);
-    var layout = new MazeFeatures(grid, level.Biome);
+    var layout = level.Finale?.Features ?? new MazeFeatures(grid, level.Biome);
     var solver = new MazeSolver();
     var cells = grid.GetAllCells().ToArray();
     int Id(MazeCell cell) => cell.Y * grid.Width + cell.X;
@@ -116,7 +127,7 @@ static object BuildBoard(MazeChallenge challenge)
     int[] Routes() => cells.Select(cell =>
     {
         var path = solver.SolveFrom(grid, cell, goal).GetOrElse(null)
-            ?? throw new InvalidDataException($"Disconnected cell on {challenge.Code}");
+            ?? throw new InvalidDataException($"Disconnected cell on {code ?? story?.Title}");
         return Id(path[Math.Min(1, path.Count - 1)]);
     }).ToArray();
 
@@ -142,7 +153,10 @@ static object BuildBoard(MazeChallenge challenge)
 
     return new
     {
-        code = challenge.Code, biome = challenge.Biome, size = grid.Width, start = Id(start), goal = Id(goal),
+        code, biome = (int)level.Biome, size = grid.Width, start = Id(start), goal = Id(goal),
+        title = story?.Title, guide = story?.Guide, mazeNumber = story?.Index + 1,
+        par = new CrystalRoute(grid, Array.Empty<ICollectible>(), layout.Gate, layout.Portal).FullCollectionMoves,
+        collectionPar = collect.FullCollectionMoves, iceCells = layout.IceCells.Select(Id).ToArray(),
         crystals, neighbors, next, afterGate, gate, portal, light,
         detours = Detours(false), afterTrigger = gate != null || portal != null ? Detours(true) : null,
         ice = Marker(layout.Ice), wind = Marker(layout.Wind?.pivot), sand = Marker(layout.Sand)

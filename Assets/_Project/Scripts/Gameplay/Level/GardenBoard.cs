@@ -140,11 +140,11 @@ namespace Beatitude.Gameplay.Level
             foreach (int x in columns) SetPath(y * Size + x, (y + 1) * Size + x, true);
         }
 
-        public static GardenBoard FromPuzzle(GardenPuzzle puzzle)
+        public static GardenBoard FromPuzzle(CampaignPuzzle puzzle)
         {
-            if (puzzle == GardenPuzzle.Duet) return Duet();
-            if (puzzle == GardenPuzzle.Reeds) return Reeds();
-            if (puzzle == GardenPuzzle.Bells) return Bells();
+            if (puzzle == CampaignPuzzle.Duet) return Duet();
+            if (puzzle == CampaignPuzzle.Reeds) return Reeds();
+            if (puzzle == CampaignPuzzle.Bells) return Bells();
             throw new ArgumentException("Unknown Garden puzzle.", nameof(puzzle));
         }
 

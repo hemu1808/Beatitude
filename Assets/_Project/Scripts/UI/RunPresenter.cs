@@ -106,9 +106,9 @@ namespace Beatitude.UI
             RefreshHud();
             _shell.Q<Label>("finished-maze").text = Title(_result.LevelIndex);
             var race = _plan.Race;
-            bool duet = _plan.Duet != null;
-            _shell.Q<Button>("copy-paused").EnableInClassList("hidden", duet);
-            _shell.Q<Button>("copy-result").EnableInClassList("hidden", duet);
+            bool authored = _plan.Authored;
+            _shell.Q<Button>("copy-paused").EnableInClassList("hidden", authored);
+            _shell.Q<Button>("copy-result").EnableInClassList("hidden", authored);
             string copy = "Copy   ·   " + race.Board?.Code;
             _shell.Q<Button>("copy-paused").text = copy;
             _shell.Q<Button>("copy-result").text = copy;
@@ -128,7 +128,7 @@ namespace Beatitude.UI
             _shell.Q<Label>("save-status").EnableInClassList("hidden", !failed);
             _shell.Q<Label>("save-status").text = "Could not save progress. Free some space and retry.";
             _shell.Q<Button>("continue").text = failed ? "Retry save" : !_plan.Campaign ? "Finish" :
-                _plan.ChapterPuzzle?.Finale == true ? "Enter Crystal Cavern" : "Next maze";
+                _plan.ChapterPuzzle?.Finale == true ? "Enter " + SanctuaryView.Chapters[(_plan.ChapterPuzzle.Biome + 1) % SanctuaryView.Chapters.Length] : "Next maze";
             _shell.Q<Button>("review-result").EnableInClassList("hidden", race.Finished?.Ghost == null);
             _shell.Q<Button>("race-again").SetEnabled(!failed);
             _shell.Q<Button>("home").EnableInClassList("hidden", !_plan.Campaign);
@@ -140,8 +140,8 @@ namespace Beatitude.UI
         {
             if (_plan.Practicing) return "Practice complete   ·   Unranked";
             if (_plan.ChapterPuzzle != null) return _plan.ChapterPuzzle.Finale
-                ? "Hanging Garden complete" : $"Maze {_plan.ChapterPuzzle.Index + 1:00} complete";
-            if (_plan.Duet != null) return "Puzzle complete   ·   Unranked";
+                ? SanctuaryView.Chapters[_plan.ChapterPuzzle.Biome] + " complete" : $"Maze {_plan.ChapterPuzzle.Index + 1:00} complete";
+            if (_plan.Authored) return "Puzzle complete   ·   Unranked";
             if (race.Assisted) return "Assisted clear   ·   Unranked";
             if (race.Previous == null) return "First clear on this board";
             return race.Improved
@@ -152,15 +152,15 @@ namespace Beatitude.UI
         private string ReplayLabel(MazeRace race)
         {
             if (_plan.Practicing) return "Retry checkpoint";
-            if (_plan.Duet != null) return "Play again";
+            if (_plan.Authored) return "Play again";
             if (race.Assisted) return "Try again";
             return race.Previous == null ? "Race your time" : "Race again";
         }
 
-        private string Title(int index) => _plan.Practicing ? "PRACTICE" : _plan.Duet != null ? _plan.Duet.Title.ToUpperInvariant() : _plan.Daily ? "DAILY MAZE"
+        private string Title(int index) => _plan.Practicing ? "PRACTICE" : _plan.Authored ? (_plan.ActivePuzzle?.Title ?? _plan.Duet.Title).ToUpperInvariant() : _plan.Daily ? "DAILY MAZE"
             : _plan.Challenge != null ? "CHALLENGE" : $"MAZE {index + 1:00}";
 
-        private string FeatureGuide() => (_plan.Race.Board?.Biome ?? 0) switch
+        private string FeatureGuide() => _plan.ActivePuzzle?.Guide ?? ((_plan.Race.Board?.Biome ?? 0) switch
         {
             1 => "Roll over the gold diamond to open a passage.",
             2 => "The blue diamond is slippery.",
@@ -168,7 +168,7 @@ namespace Beatitude.UI
                 : "The violet portal jumps once.",
             4 => "The teal platform turns and pushes. Amber slows.",
             _ => "Reach the golden arch."
-        };
+        });
 
         public string MovementGuide() => _input.ActiveProvider switch
         {
@@ -222,7 +222,7 @@ namespace Beatitude.UI
             else
                 label.text = _plan.Race.Assisted
                     ? "Assisted run   ·   Tap Hint to see the route again."
-                    : MovementGuide() + " " + FeatureGuide() + (_plan.Campaign ? "" : " Hints disable ranking.");
+                    : MovementGuide() + " " + FeatureGuide() + (_plan.Campaign || _plan.Authored ? "" : " Hints disable ranking.");
         }
 
         public void Tick()

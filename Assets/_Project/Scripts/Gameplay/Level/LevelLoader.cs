@@ -19,6 +19,7 @@ namespace Beatitude.Gameplay.Level
         {
             if (level.Duet != null) return level.Duet.RegisterNotes(registry);
             registry.Clear();
+            if (level.Finale != null) return level.Finale.PlaceCrystals(registry);
             if (level.Biome == BiomeType.Garden) features ??= new MazeFeatures(grid, level.Biome);
             return _spawner.Spawn(grid, registry, new SeededRandom(level.Seed ^ 0x5A5A),
                 level.CollectibleCount, features?.Gate);
@@ -61,6 +62,7 @@ namespace Beatitude.Gameplay.Level
         public MazeGrid BuildMaze(LevelData levelData)
         {
             if (levelData?.Duet != null) return levelData.Duet.Reset();
+            if (levelData?.Finale != null) return levelData.Finale.BuildGrid();
             int width = levelData != null && levelData.Width > 0 ? levelData.Width : 8;
             int height = levelData != null && levelData.Height > 0 ? levelData.Height : 8;
             int seed = levelData?.Seed ?? 42;

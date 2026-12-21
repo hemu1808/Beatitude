@@ -65,9 +65,12 @@ namespace Beatitude.Gameplay.Level
         public MazeRace Race { get; }
         public MazeChallenge Challenge { get; private set; }
         public GardenDuet Duet { get; private set; }
-        public GardenPuzzle ChapterPuzzle { get; private set; }
-        public bool StandaloneGarden => Duet != null && ChapterPuzzle == null;
-        public bool Campaign => !Daily && Challenge == null && !StandaloneGarden && !Practicing;
+        public CampaignPuzzle ChapterPuzzle { get; private set; }
+        private CampaignPuzzle _replay;
+        public CampaignPuzzle ActivePuzzle => ChapterPuzzle ?? _replay;
+        public bool Authored => ActivePuzzle != null || Duet != null;
+        public bool StandalonePuzzle => Authored && ChapterPuzzle == null;
+        public bool Campaign => !Daily && Challenge == null && !StandalonePuzzle && !Practicing;
         public bool Daily { get; private set; }
         public int Retries { get; private set; }
         public bool UsedAssistance => Race.Assisted || (Campaign && _save?.CurrentData.Progression.AttemptHint == true);
@@ -88,13 +91,14 @@ namespace Beatitude.Gameplay.Level
             Challenge = null;
             Duet = null;
             ChapterPuzzle = null;
+            _replay = null;
             Daily = daily;
             Retries = 0;
             _date = utc.Date;
             StartError = null;
         }
 
-        public void SelectDuet() => SelectGarden(GardenPuzzle.Duet);
+        public void SelectDuet() => SelectPuzzle(CampaignPuzzle.Duet);
 
         public void SelectGarden(GardenBoard board, string title = "Workshop")
         {
@@ -103,14 +107,20 @@ namespace Beatitude.Gameplay.Level
             Duet = puzzle;
         }
 
-        public void SelectGarden(GardenPuzzle puzzle) =>
-            SelectGarden(GardenBoard.FromPuzzle(puzzle), puzzle.Title);
+        public void SelectPuzzle(CampaignPuzzle puzzle)
+        {
+            if (puzzle == null) throw new ArgumentNullException(nameof(puzzle));
+            Select(false, default);
+            _replay = puzzle;
+            if (puzzle.Biome == (int)BiomeType.Garden)
+                Duet = new GardenDuet(GardenBoard.FromPuzzle(puzzle), puzzle.Title);
+        }
 
         // Replay a finished campaign puzzle as a standalone board. The journey has already advanced.
         public bool SelectReplay()
         {
-            if (ChapterPuzzle != null) SelectGarden(ChapterPuzzle);
-            else if (!StandaloneGarden)
+            if (ChapterPuzzle != null) SelectPuzzle(ChapterPuzzle);
+            else if (!StandalonePuzzle)
             {
                 if (Race.Board == null) return false;
                 SelectChallenge(Race.Board, Race.Rival);
@@ -129,7 +139,7 @@ namespace Beatitude.Gameplay.Level
         {
             _hintUntil = 0f;
             Awards = 0;
-            if (StandaloneGarden) return Duet.Level();
+            if (StandalonePuzzle) return Duet?.Level() ?? FinaleLayout.Level(_replay, true);
             if (Challenge != null) return LevelData.FromChallenge(Challenge);
             if (Daily)
                 return new LevelData { IsDaily = true, Width = 7, Height = 7, Seed = _daily.GetDailySeed(_date),
@@ -145,8 +155,9 @@ namespace Beatitude.Gameplay.Level
                 Retries = Math.Min(1000, Math.Max(0, progress.AttemptRetries));
             }
             ChapterPuzzle = puzzle;
-            Duet = puzzle == null ? null : new GardenDuet(GardenBoard.FromPuzzle(puzzle), puzzle.Title);
-            if (puzzle != null) return Duet.Level(puzzle);
+            Duet = puzzle?.Biome == (int)BiomeType.Garden
+                ? new GardenDuet(GardenBoard.FromPuzzle(puzzle), puzzle.Title) : null;
+            if (puzzle != null) return Duet?.Level(puzzle) ?? FinaleLayout.Level(puzzle, false);
             return new LevelData
             {
                 LevelIndex = index, Seed = board.Seed, Biome = (BiomeType)board.Biome,
@@ -171,7 +182,7 @@ namespace Beatitude.Gameplay.Level
                 progress.AttemptBoard = board.puzzle?.Code ?? board.generated.Code;
         }
 
-        private static (MazeChallenge generated, GardenPuzzle puzzle) CampaignBoard(
+        private static (MazeChallenge generated, CampaignPuzzle puzzle) CampaignBoard(
             int index, DifficultySettings settings, string code)
         {
             bool guided = index < Sizes.Length;
@@ -191,7 +202,7 @@ namespace Beatitude.Gameplay.Level
                 return (saved, null);
 
             // Preserve a valid B1 attempt chosen by a previous game version, even in a new story slot.
-            var puzzle = GardenPuzzle.At(index);
+            var puzzle = CampaignPuzzle.At(index);
             if (puzzle != null) return (null, puzzle);
             if (!guided) level.Seed = CampaignSelector.SelectSeed(level, settings.TargetDifficultyScore);
             return (new MazeChallenge(level.Seed, (int)level.Biome, level.Width, level.CollectibleCount), null);
@@ -200,7 +211,7 @@ namespace Beatitude.Gameplay.Level
         public void AwardClear(LevelCompletedEvent result)
         {
             Awards = 0;
-            if (result.Practice || Practicing || StandaloneGarden) return;
+            if (result.Practice || Practicing || StandalonePuzzle) return;
             bool all = result.CollectiblesTotal > 0 && result.CollectiblesFound == result.CollectiblesTotal;
             bool par = !Race.Assisted && result.MovesUsed <= result.OptimalLength;
             if (ChapterPuzzle != null)
@@ -213,7 +224,7 @@ namespace Beatitude.Gameplay.Level
         public void Complete(int seed, float difficulty)
         {
             Retries = 0;
-            if (Challenge != null || StandaloneGarden || Practicing) return;
+            if (Challenge != null || StandalonePuzzle || Practicing) return;
             if (Campaign)
             {
                 var progress = _save.CurrentData.Progression;

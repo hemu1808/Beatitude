@@ -57,8 +57,8 @@ namespace Beatitude.Systems.Save
             return Award(board.Code, board.Biome, campaignLevel, allCrystals, par, daily, faster);
         }
 
-        public int Award(GardenPuzzle puzzle, bool allCrystals, bool par) =>
-            Award(puzzle.Code, puzzle.Index / 5, puzzle.Index, allCrystals, par, false, false);
+        public int Award(CampaignPuzzle puzzle, bool allCrystals, bool par) =>
+            Award(puzzle.Code, puzzle.Biome, puzzle.Index, allCrystals, par, false, false);
 
         private int Award(string code, int biome, int campaignLevel, bool allCrystals, bool par, bool daily, bool faster)
         {
@@ -92,7 +92,7 @@ namespace Beatitude.Systems.Save
                 for (int i = 0; i < 25; i++)
                 {
                     string code = (atlas[i.ToString()] as JValue)?.Value as string;
-                    if (GardenPuzzle.Saved(i, code) != null) result.Atlas[i] = code;
+                    if (CampaignPuzzle.Saved(i, code) != null) result.Atlas[i] = code;
                     else if (MazeChallenge.TryParse(code, out var maze) && maze.Biome == i / 5)
                         result.Atlas[i] = maze.Code;
                 }

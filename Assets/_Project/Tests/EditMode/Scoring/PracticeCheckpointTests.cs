@@ -129,7 +129,7 @@ namespace Beatitude.Tests.EditMode.Scoring
             _plan.AwardClear(_finish);
             _plan.Complete(data.Seed, 1f);
             Assert.AreEqual(9, progress.CurrentLevel);
-            Assert.AreEqual(GardenPuzzle.Bells.Code, progress.AttemptBoard);
+            Assert.AreEqual(CampaignPuzzle.Bells.Code, progress.AttemptBoard);
             Assert.IsFalse(progress.AttemptHint);
             Assert.IsFalse(progress.UnlockedBiomes.Contains(2));
             Assert.AreEqual(0, _plan.Mastery.Atlas.Count);

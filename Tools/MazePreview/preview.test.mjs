@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { Walkthrough } from './walkthrough.mjs';
 
 const html = readFileSync(new URL('../../artifacts/Beatitude.html', import.meta.url), 'utf8');
-const { boards, gardens, sounds } = JSON.parse(html.match(/id="data">([^<]+)<\/script>/)[1]);
+const { boards, gardens, finales, sounds } = JSON.parse(html.match(/id="data">([^<]+)<\/script>/)[1]);
 
 test('the chapter export contains the same playable gardens in order without generated challenges', () => {
   const file = readFileSync(new URL('../../artifacts/HangingGarden.html', import.meta.url), 'utf8');
@@ -13,6 +13,56 @@ test('the chapter export contains the same playable gardens in order without gen
   assert.deepEqual(chapter.boards, []);
   assert.deepEqual(chapter.gardens, gardens);
   assert.deepEqual(chapter.sounds, sounds);
+});
+
+// Independent forward search. Entering the arch ends play even with pickups left.
+function finalePar(board, all) {
+  const remaining = all ? (1 << board.crystals.length) - 1 : 0;
+  const queue = [[board.start, remaining, false, 0]];
+  const seen = new Set();
+  for (const [cell, mask, used, moves] of queue) {
+    const key = [cell, mask, used].join('/');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (cell === board.goal) {
+      if (mask === 0) return moves;
+      continue;
+    }
+    for (const aim of board.neighbors[cell]) {
+      const jump = !used && board.portal?.[0] === aim;
+      const to = jump ? board.portal[1] : aim;
+      let left = mask;
+      board.crystals.forEach((c,i) => { if (c === aim || c === to) left &= ~(1 << i); });
+      queue.push([to, left, used || jump, moves + 1]);
+    }
+  }
+  throw Error('No route on ' + board.title);
+}
+
+test('the finale gallery uses the campaign boards and legal routes through every reward', () => {
+  const file = readFileSync(new URL('../../artifacts/Finales.html', import.meta.url), 'utf8');
+  const gallery = JSON.parse(file.match(/id="data">([^<]+)<\/script>/)[1]);
+  const ordered = [...finales, gardens.find(g => g.finale)].sort((a,b) => a.mazeNumber-b.mazeNumber);
+  assert.deepEqual(gallery.finales, ordered);
+  assert.deepEqual(finales.map(b => [b.mazeNumber, b.title, b.par, b.collectionPar]), [
+    [15, 'Prism Stair', 20, 44]
+  ]);
+  for (const board of finales) {
+    assert.equal(distances(board.neighbors, board.start).size, board.size ** 2);
+    const markers = [board.start,board.goal,...board.iceCells,...board.crystals,...(board.portal || []),
+      board.wind,board.sand].filter(c => c != null);
+    assert.equal(new Set(markers).size, markers.length, board.title);
+    for (const all of [false,true]) {
+      const par = finalePar(board, all);
+      assert.equal(par, all ? board.collectionPar : board.par, board.title);
+      const run = new Walkthrough(board);
+      for (let i=0; i<par && !run.won; i++) assert.ok(run.move(run.route(all)[0]), board.title);
+      assert.ok(run.won);
+      assert.equal(run.moves, par);
+      assert.equal(run.crystals.size === 0, all);
+      assert.equal(run.jumped, !!board.portal);
+    }
+  }
 });
 
 function distances(graph, start) {

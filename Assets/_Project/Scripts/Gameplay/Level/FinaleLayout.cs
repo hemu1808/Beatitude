@@ -1,0 +1,86 @@
+using System;
+using System.Collections.Generic;
+using Beatitude.Core.Collectibles;
+using Beatitude.Core.MazeGeneration;
+
+namespace Beatitude.Gameplay.Level
+{
+    /// <summary>Hand-drawn corridors. Each path joins its corners in order, starting at the southwest origin.</summary>
+    public sealed class FinaleLayout
+    {
+        private static readonly FinaleLayout Prism = new FinaleLayout(CampaignPuzzle.Prism, 7,
+            new MazeFeatures(C(2,0), C(3,0), C(4,0), C(4,2), C(3,2), C(2,2), C(2,4), C(3,4), C(4,4), C(4,6), C(3,6)),
+            new[] { C(2,1), C(4,3), C(1,3), C(2,6) },
+            // Three alternating ice runs with stone at each hairpin.
+            new[] { C(0,0), C(5,0), C(5,2), C(1,2), C(1,4), C(5,4), C(5,6), C(6,6) },
+            new[] { C(5,0), C(6,0), C(6,3), C(4,3) },
+            new[] { C(0,0), C(0,1), C(4,1) },
+            new[] { C(1,2), C(0,2), C(0,5), C(4,5) },
+            new[] { C(1,4), C(1,3), C(3,3) },
+            new[] { C(5,4), C(6,4), C(6,5) },
+            new[] { C(5,6), C(0,6) });
+
+        public CampaignPuzzle Puzzle { get; }
+        public MazeFeatures Features { get; }
+        private readonly int _size;
+        private readonly MazeCell[] _crystals;
+        private readonly MazeCell[][] _paths;
+        private static MazeCell C(int x, int y) => new MazeCell(x, y);
+
+        private FinaleLayout(CampaignPuzzle puzzle, int size, MazeFeatures features,
+            MazeCell[] crystals, params MazeCell[][] paths)
+        {
+            Puzzle = puzzle;
+            Features = features;
+            _size = size;
+            _crystals = crystals;
+            _paths = paths;
+        }
+
+        public static LevelData Level(CampaignPuzzle puzzle, bool standalone)
+        {
+            var layout = puzzle == CampaignPuzzle.Prism ? Prism :
+                throw new ArgumentException("Unknown finale layout.", nameof(puzzle));
+            return new LevelData
+            {
+                Finale = layout, IsChallenge = standalone, LevelIndex = puzzle.Index,
+                Seed = 21000 + puzzle.Index, Biome = (BiomeType)puzzle.Biome, RouteTiming = true,
+                Width = layout._size, Height = layout._size, CollectibleCount = layout._crystals.Length
+            };
+        }
+
+        internal MazeGrid BuildGrid()
+        {
+            var grid = new MazeGrid(_size, _size);
+            grid.SetStart(_paths[0][0]);
+            grid.SetEnd(_paths[0][_paths[0].Length - 1]);
+            foreach (var path in _paths)
+            {
+                var cell = path[0];
+                for (int i = 1; i < path.Length; i++)
+                {
+                    int dx = Math.Sign(path[i].X - cell.X), dy = Math.Sign(path[i].Y - cell.Y);
+                    if ((dx == 0) == (dy == 0)) throw new InvalidOperationException("Expected an orthogonal corridor.");
+                    while (cell != path[i])
+                    {
+                        var next = C(cell.X + dx, cell.Y + dy);
+                        grid.Connect(cell, next);
+                        cell = next;
+                    }
+                }
+            }
+            return grid;
+        }
+
+        internal IReadOnlyList<ICollectible> PlaceCrystals(CollectibleRegistry registry)
+        {
+            var items = new ICollectible[_crystals.Length];
+            for (int i = 0; i < items.Length; i++)
+            {
+                var data = new CollectibleData(Puzzle.Code + "-" + i, CollectibleType.LightOrb);
+                registry.Register(items[i] = new CollectibleInstance(data, _crystals[i]));
+            }
+            return items;
+        }
+    }
+}

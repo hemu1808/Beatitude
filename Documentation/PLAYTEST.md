@@ -38,6 +38,15 @@ The five chapters repeat. Adaptive boards are capped at 12 cells per side for re
 5. Toggle **Larger text** and **High contrast** separately and together. Check the menu, HUD, Pause, Controls, results and replay in portrait and short landscape. Make sure every action is reachable, the maze remains legible after resuming and both options survive a relaunch.
 6. In the Unity Profiler, watch `Beatitude.BoardEffects.Upload` on a stationary board with Reduce Motion enabled. It should disappear on unchanged frames and return after a hint, portal use or wind turn. Check animated weather, wake, hints and portal rings after switching back. Record CPU time and allocations on device before drawing performance conclusions.
 
+## Chapter finales
+
+Open `artifacts/Finales.html` to compare both routes in the offline gallery. In Unity use **Challenges** to replay an individual layout without changing progress. Then finish each finale in the journey, save, reload and replay it from the map. Check that the next slot remains selected and that a valid B1 attempt from an older build retains its original maze.
+
+| Maze | Puzzle | Direct moves | All crystals | Unity checks |
+|---|---|---:|---:|---|
+| 10 | Bell Garden | 31 | 39 | Check wall and bridge checkpoints, then enter Crystal Cavern. |
+| 15 | Prism Stair | 20 | 44 | Check the three icy straights, stone braking zones and upper detour. Retry on ice and enter Obsidian Void. |
+
 ## Hanging Garden campaign
 
 Mazes 6 and 7 are adaptive. On the first visit to Hanging Garden, the next three slots teach the crossing in stages. A valid generated board saved by an earlier version stays in its original slot.
@@ -100,7 +109,7 @@ dotnet run --project Tools/MazePreview/MazePreview.csproj -c Release -- artifact
 
 ## Browser walkthrough
 
-Open `artifacts/Beatitude.html` after a portable run, or extract the **beatitude-mazes** artifact from Code Quality. The single file includes five sample challenges, Garden Duet, Reed Court, Bell Garden, the route maps and audio cues. Use **Sound off** to turn the chimes on. Try the arrow keys, WASD, a tap on a connected cell or a swipe. **Hint** stays on until toggled. **Follow route** heads to the arch. Enable **Route via crystals** to take the shortest route through all remaining crystals first. Pause it or move manually to explore. **Restart** resets the gate, portal, crystals and lantern memory.
+Open `artifacts/Beatitude.html` after a portable run, or extract the **beatitude-mazes** artifact from Code Quality. The single file includes five sample challenges, the three Garden puzzles, the other chapter finales, route maps and audio cues. Use **Sound off** to turn the chimes on. Try the arrow keys, WASD, a tap on a connected cell or a swipe. **Hint** stays on until toggled. **Follow route** heads to the arch. Enable **Route via crystals** to take the shortest route through all remaining crystals first. Pause it or move manually to explore. **Restart** resets the gate, portal, crystals and lantern memory.
 
 To export the two Garden scoring examples into one file, run this from the repository root with .NET 8.
 
@@ -205,6 +214,10 @@ Run `./Tools/test-managed.ps1 -FullSweep` for all 16,000 configurations. Without
 `RaceRegressionTests` schedules the opening route at 5, 30, 60, 90 and 120 FPS. It checks completion ticks, elapsed time, moves and encoded ghost data using the managed physics body and level. For each generated board, a forward search tracks collected crystals, gate access and one-use portal state independently of the route planner. It verifies legal direct and collection walks, then drives cell events with the time target met to isolate the scoring rule. The route check does not measure how fast a person can roll the pearl.
 
 ## Validation evidence
+
+### 21 December 2026 — Prism Stair
+
+All 419 managed tests, 240 portable tests and 21 Node tests passed. Managed steering reached the arch in 20 moves directly and 44 with four crystals. Chrome completed the collection route and restarted the board. An independent search verified both route lengths. Unity scene and phone tests remain pending.
 
 ### 21 December 2026 — Hanging Garden campaign
 

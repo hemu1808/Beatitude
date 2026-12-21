@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Beatitude.Core.MazeGeneration;
 using Beatitude.Core.Utilities;
 
@@ -7,17 +9,19 @@ namespace Beatitude.Gameplay.Level
     public sealed class MazeFeatures
     {
         public (MazeCell plate, MazeCell wall)? Gate { get; }
-        public MazeCell? Ice { get; }
+        private readonly MazeCell[] _ice = Array.Empty<MazeCell>();
+        public IReadOnlyList<MazeCell> IceCells => _ice;
+        public MazeCell? Ice => _ice.Length > 0 ? _ice[0] : (MazeCell?)null;
         public (MazeCell entry, MazeCell landing)? Portal { get; }
         public (MazeCell pivot, Direction direction)? Wind { get; }
         public MazeCell? Sand { get; }
 
         // Presentation only. Shared B1 boards must keep exactly the same pickup and trigger cells.
-        public bool HasFloorMarker(MazeCell cell) => cell == Gate?.plate || cell == Ice ||
+        public bool HasFloorMarker(MazeCell cell) => cell == Gate?.plate || Array.IndexOf(_ice, cell) >= 0 ||
             cell == Portal?.entry || cell == Portal?.landing || cell == Wind?.pivot || cell == Sand;
 
         // Authored layouts specify their own mechanisms instead of deriving them from a B1 path.
-        internal MazeFeatures() { }
+        internal MazeFeatures(params MazeCell[] ice) => _ice = ice;
 
         public MazeFeatures(MazeGrid grid, BiomeType biome)
         {
@@ -32,7 +36,7 @@ namespace Beatitude.Gameplay.Level
                     Gate = LevelLoader.GardenGate(grid, path);
                     break;
                 case BiomeType.Crystal:
-                    Ice = tile;
+                    _ice = new[] { tile };
                     break;
                 case BiomeType.Void:
                     Portal = (tile, path[middle + 2]);

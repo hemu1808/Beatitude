@@ -15,6 +15,8 @@ namespace Beatitude.Gameplay.Level
         public bool IsDaily { get; set; }
         public bool IsChallenge { get; set; }
         public GardenDuet Duet { get; internal set; }
+        public FinaleLayout Finale { get; internal set; }
+        public bool Authored => Duet != null || Finale != null;
         public bool AdvancesJourney => !IsDaily && !IsChallenge;
 
         public static LevelData FromChallenge(MazeChallenge maze) => new LevelData

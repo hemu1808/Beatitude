@@ -151,7 +151,7 @@ namespace Beatitude.Gameplay.Level
             _iceCells.Clear();
             _sandCells.Clear();
             _mechanisms.Clear();
-            Features = Duet != null ? new MazeFeatures() : new MazeFeatures(_currentGrid, _currentLevelData.Biome);
+            Features = _currentLevelData.Finale?.Features ?? (Duet != null ? new MazeFeatures() : new MazeFeatures(_currentGrid, _currentLevelData.Biome));
             _featuresBound = false;
             Gate = null;
             Wind = null;
@@ -180,7 +180,7 @@ namespace Beatitude.Gameplay.Level
                 CollectiblesTotal = _collectibleRegistry.TotalCount,
                 Width = _currentGrid.Width,
                 Height = _currentGrid.Height,
-                Algorithm = Duet?.Title ?? algo.Name,
+                Algorithm = Duet?.Title ?? _currentLevelData.Finale?.Puzzle.Title ?? algo.Name,
                 Seed = _currentLevelData.Seed,
                 DifficultyScore = metrics.NormalizedScore
             });
@@ -207,7 +207,7 @@ namespace Beatitude.Gameplay.Level
                 RegisterMechanism(new PressurePlateMechanism("sun", trigger, new IMechanism[] { Gate }, tickLinked: false));
                 RegisterMechanism(Gate);
             }
-            if (features.Ice is MazeCell ice) RegisterIceCell(ice);
+            foreach (var ice in features.IceCells) RegisterIceCell(ice);
             if (features.Portal.HasValue)
             {
                 var (entry, landing) = features.Portal.Value;
@@ -256,7 +256,7 @@ namespace Beatitude.Gameplay.Level
                 return Option<ScoreRecord>.None;
             }
 
-            if (Duet != null && !_currentGrid.IsConnected(_lastPlayerCell, cell))
+            if (_currentLevelData.Authored && !_currentGrid.IsConnected(_lastPlayerCell, cell))
                 return Option<ScoreRecord>.None;
             _lastPlayerCell = cell;
             _movesUsed++;

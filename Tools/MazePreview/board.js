@@ -1,8 +1,8 @@
 // Bundled after walkthrough.mjs in the exported HTML module.
-const { boards, sounds, gardens = [] } = JSON.parse(document.getElementById('data').textContent);
+const { boards, sounds, gardens = [], finales = [] } = JSON.parse(document.getElementById('data').textContent);
 const chapter = !boards.length && gardens.length > 0 && gardens.every(g => g.mazeNumber);
 const cleared = new Set();
-boards.push(...gardens);
+boards.push(...gardens, ...finales);
 let mechanismFrame;
 const byId = id => document.getElementById(id);
 const canvas = document.querySelector('canvas');
@@ -246,7 +246,7 @@ function face(c,x,y) {
     diamond(x,y,dx*.30,dy*.30,'#392060');
     if (c===board.portal[0]) diamond(x,y,dx*.155,dy*.155,'#faf1ec');
   }
-  const tile=c===board.ice?'#67c9ff':c===board.sand?'#e59134':c===board.wind?'#1f938b':null;
+  const tile=board.iceCells?.includes(c)?'#67c9ff':c===board.sand?'#e59134':c===board.wind?'#1f938b':null;
   if(tile) {
     diamond(x,y,dx*.36,dy*.35,tile);
     for(const k of [-1,0,1]) diamond(x+k*dx*.096,y,dx*.035,dy*.11,'#fffcea');
@@ -357,6 +357,11 @@ function refresh(message = '') {
     const par = byId('collect').checked ? board.collectionPar : board.par;
     const label = board.finale ? 'Garden finale' : board.mazeNumber ? 'Maze ' + number(board.mazeNumber) : 'Workshop';
     byId('code').textContent = label + '   ·   Par ' + par;
+  }
+  if (board.guide) {
+    const par = byId('collect').checked ? board.collectionPar : board.par;
+    byId('code').textContent = 'Maze ' + number(board.mazeNumber) + '   ·   Par ' + par;
+    byId('guide').textContent = won ? names[board.biome] + ' complete.' : board.guide;
   }
   canvas.setAttribute('aria-label', 'Maze. Move with arrow keys or WASD. ' + position);
   byId('message').textContent = won

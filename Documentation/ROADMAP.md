@@ -4,7 +4,7 @@
 
 Updated 21 December 2026 · Unity `6000.6.10f1` · [Playtest guide](PLAYTEST.md) · [Runtime architecture](Architecture.md#current-runtime)
 
-**Start with the Unity license.** The last Editor run exited with code 198 before PlayMode. The [managed test results](PLAYTEST.md#validation-evidence) cover 417 tests and 16,000 generated boards. Gameplay in the Unity scene and on phones still needs verification.
+**Start with the Unity license.** The last Editor run exited with code 198 before PlayMode. The [managed test results](PLAYTEST.md#validation-evidence) include a sweep of 16,000 generated boards. Gameplay in the Unity scene and on phones still needs verification.
 
 Keep each item open until its check passes. Record the build, device or test environment and outcome in the playtest guide. The older sprint plans below are historical.
 
@@ -19,7 +19,7 @@ Keep each item open until its check passes. Record the build, device or test env
 - [ ] **Advanced maze designer — Garden tools implemented, Editor review pending.** Follow the [designer checklist](PLAYTEST.md#maze-designer-and-bell-garden). Verify undo, both route previews, blocked export, file round trips and loading a custom Workshop board in Challenges.
 - [ ] **Advanced environmental puzzles — Bell Garden implemented, scene review pending.** Check the remote switch, sliding wall, crystal order and rotating bridge in the [Main scene playtest](PLAYTEST.md#play-bell-garden). Compare hints, collisions and practice retries while each mechanism is moving.
 - [ ] **Handcrafted campaign progression — Hanging Garden implemented.** Complete the [campaign playtest](PLAYTEST.md#hanging-garden-campaign) for mazes 8–10, including older saves and replay from the map. Review the learning curve with players and extend the approach to the other chapters.
-- [ ] **Additional handcrafted chapter finales.** Verify the Bell Garden finale and Crystal Cavern unlock in Unity. Design distinct finales for Stone Sanctuary, Crystal Cavern, Obsidian Void and Cloud Citadel. Check hints, retries, the next unlock and the final transition back to the first biome.
+- [ ] **Chapter finales — Bell Garden and Prism Stair implemented.** Complete the [finale checks](PLAYTEST.md#chapter-finales) in Unity. Design distinct finales for Stone Sanctuary, Obsidian Void and Cloud Citadel. Verify the wrap back to the first biome.
 
 ### Biomes and presentation
 

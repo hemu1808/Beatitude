@@ -44,7 +44,7 @@ namespace Beatitude.Gameplay.Level
         public (MazeCell trigger, MazeCell a, MazeCell b)? Door => _board.Switch < 0 ? null :
             (_board.Cell(_board.Switch), _board.Cell(_board.GateA), _board.Cell(_board.GateB));
 
-        public GardenDuet() : this(GardenBoard.Duet(), GardenPuzzle.Duet.Title) { }
+        public GardenDuet() : this(GardenBoard.Duet(), CampaignPuzzle.Duet.Title) { }
 
         internal GardenDuet(GardenBoard board, string title)
         {
@@ -56,7 +56,7 @@ namespace Beatitude.Gameplay.Level
             CollectionPar = report.Collection.Count - 1;
         }
 
-        internal LevelData Level(GardenPuzzle chapter = null) => new LevelData
+        internal LevelData Level(CampaignPuzzle chapter = null) => new LevelData
         {
             IsChallenge = chapter == null, LevelIndex = chapter?.Index ?? 0,
             Duet = this, Biome = BiomeType.Garden, Width = _board.Size, Height = _board.Size,

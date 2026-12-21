@@ -65,11 +65,13 @@ The unranked text format is `BG1|size|start|exit|bridgeColumn|switch|gateA|gateB
 
 ### Campaign generation
 
-The first five boards are fixed. During the first Hanging Garden chapter, mazes 6 and 7 use generated layouts. `GardenPuzzle.Sequence` defines mazes 8–10. Garden Duet teaches the bridge, Reed Court introduces the switch and optional detour, and Bell Garden combines both mechanics. Later visits to the biome use generated boards.
+The first five boards are fixed. During the first Hanging Garden chapter, mazes 6 and 7 use generated layouts. `CampaignPuzzle.Gardens` defines mazes 8–10. Garden Duet teaches the bridge, Reed Court introduces the switch and optional detour, and Bell Garden combines both mechanics. Later visits to the biome use generated boards.
 
 The zero-based slots 7–9 use `G1-DUET`, `G1-REEDS` and `G1-BELLS` in `Progression.AttemptBoard` and `Mastery.Atlas`. A valid saved B1 board for the slot's biome and size cap takes priority during upgrades. The atlas accepts each G1 identity only in its matching slot. Tests pin the exact serialized paths, markers and par values. Keep the corresponding layouts available when introducing new revisions.
 
-`JourneyPlan.ChapterPuzzle` distinguishes campaign play from a standalone Garden selection. A campaign clear records progression, awards mastery, prepares the next slot and saves it before results. Preparing the next slot leaves the completed puzzle available to **Play again**. Both that action and the atlas launch standalone replays. Practice, replays and Workshop puzzles leave the journey unchanged.
+`CampaignPuzzle.Finales` lists the closing puzzles in journey order. `FinaleLayout` draws orthogonal corridors from fixed corners and places authored crystals and mechanisms. Prism Stair uses `C1-PRISM` at slot 14. `MazeFeatures.IceCells` supplies all 11 ice tiles to the simulation, renderer and browser. The level loader builds a fresh grid and inventory for each run. The standard hint planner and crystal route table operate on this grid.
+
+`JourneyPlan.ChapterPuzzle` distinguishes campaign play from a standalone puzzle selection. A campaign clear records progression, awards mastery, prepares the next slot and saves it before results. Preparing the next slot leaves the completed puzzle available to **Play again**. Both that action and the atlas launch standalone replays. Practice, replays and Workshop puzzles leave the journey unchanged.
 
 Generated campaign boards after maze 5 use a deterministic ranking of seven seeds within the chapter size limit. Route length, forks, turns, branch depth, crystal detours and mechanisms contribute to rank. Hints and retries temper the difficulty adjustment on completion. The selected board code, retries and hint history travel with the current level at save time. Daily boards and challenges retain their own seeds.
 
