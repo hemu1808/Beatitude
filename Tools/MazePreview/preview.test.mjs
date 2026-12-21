@@ -46,12 +46,13 @@ test('the finale gallery uses the campaign boards and legal routes through every
   assert.deepEqual(gallery.finales, ordered);
   assert.deepEqual(finales.map(b => [b.mazeNumber, b.title, b.par, b.collectionPar]), [
     [15, 'Prism Stair', 20, 44],
-    [20, 'Eclipse Well', 27, 61]
+    [20, 'Eclipse Well', 27, 61],
+    [25, 'Sky Loom', 32, 76]
   ]);
   for (const board of finales) {
     assert.equal(distances(board.neighbors, board.start).size, board.size ** 2);
     const markers = [board.start,board.goal,...board.iceCells,...board.crystals,...(board.portal || []),
-      board.wind,board.sand].filter(c => c != null);
+      board.wind,...board.sandCells].filter(c => c != null);
     assert.equal(new Set(markers).size, markers.length, board.title);
     for (const all of [false,true]) {
       const par = finalePar(board, all);
@@ -76,6 +77,22 @@ test('Eclipse Well jumps outside lantern range and the collection hint returns f
   assert.equal(run.route(true)[0], run.neighbor('right'));
   assert.ok(run.move(run.neighbor('right')));
   assert.ok(run.lit.has(62));
+});
+
+test('Sky Loom returns through the wind hub for both side towers', () => {
+  const board = finales.find(b => b.mazeNumber === 25);
+  assert.deepEqual(new Set(board.neighbors[board.wind]), new Set(board.sandCells));
+  assert.equal(board.sandCells.length,4);
+  assert.equal(board.iceCells.length,11);
+  for (const all of [false,true]) {
+    const run = new Walkthrough(board);
+    let visits = 0;
+    while (!run.won && run.moves < board.collectionPar) {
+      assert.ok(run.move(run.route(all)[0]));
+      if (run.pearl === board.wind) visits++;
+    }
+    assert.equal(visits, all ? 3 : 1);
+  }
 });
 
 function distances(graph, start) {

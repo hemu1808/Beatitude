@@ -257,6 +257,37 @@ namespace Beatitude.Tests.EditMode.Scoring
         }
 
         [Test]
+        public void SkyLoomRestoresTheWindAndBothSurfaceTypes()
+        {
+            _save.CurrentData.Progression.CurrentLevel = 24;
+            var data = _plan.Create(24, DifficultySettings.CreateDefault());
+            _plan.Race.Begin(data);
+            var grid = _level.StartLevel(data);
+            var features = _level.ConfigureFeatures(c => new Vector3(c.X, 0, c.Y));
+            _body.BindMazeGrid(grid);
+            _body.ResetAt(Vector2.zero);
+            _plan.BindPractice(_level, _body);
+            Assert.AreEqual(4, grid.GetConnectedNeighbors(_level.Wind.Pivot).Count);
+            Assert.AreEqual(4, features.SandCells.Count);
+            Assert.AreEqual(11, features.IceCells.Count);
+            for (int i = 0; i < 16; i++) Enter(_level.HintPath()[1]);
+            Assert.AreEqual(_level.Wind.Pivot, CurrentCell);
+            Advance(85);
+            Assert.IsTrue(_plan.Practice.Mark());
+            Advance(112);
+            var angle = _level.Wind.CurrentAngleDegrees;
+            var velocity = _body.Velocity;
+            Assert.Greater(velocity.magnitude, 0);
+            Enter(new MazeCell(5, 4));
+            Enter(new MazeCell(6, 4));
+            Assert.IsTrue(_plan.Practice.Retry());
+            Assert.AreEqual(_level.Wind.Pivot, CurrentCell);
+            Advance(112);
+            Assert.AreEqual(angle, _level.Wind.CurrentAngleDegrees);
+            Assert.AreEqual(velocity, _body.Velocity);
+        }
+
+        [Test]
         public void EclipseWellRewindsTheJumpAndRestoresTheReturnDetour()
         {
             _save.CurrentData.Progression.CurrentLevel = 19;

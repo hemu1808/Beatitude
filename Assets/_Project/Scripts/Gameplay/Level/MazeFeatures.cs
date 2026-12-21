@@ -14,15 +14,24 @@ namespace Beatitude.Gameplay.Level
         public MazeCell? Ice => _ice.Length > 0 ? _ice[0] : (MazeCell?)null;
         public (MazeCell entry, MazeCell landing)? Portal { get; }
         public (MazeCell pivot, Direction direction)? Wind { get; }
-        public MazeCell? Sand { get; }
+        private readonly MazeCell[] _sand = Array.Empty<MazeCell>();
+        public IReadOnlyList<MazeCell> SandCells => _sand;
+        public MazeCell? Sand => _sand.Length > 0 ? _sand[0] : (MazeCell?)null;
 
         // Presentation only. Shared B1 boards must keep exactly the same pickup and trigger cells.
         public bool HasFloorMarker(MazeCell cell) => cell == Gate?.plate || Array.IndexOf(_ice, cell) >= 0 ||
-            cell == Portal?.entry || cell == Portal?.landing || cell == Wind?.pivot || cell == Sand;
+            cell == Portal?.entry || cell == Portal?.landing || cell == Wind?.pivot || Array.IndexOf(_sand, cell) >= 0;
 
         // Authored layouts specify their own mechanisms instead of deriving them from a B1 path.
         internal MazeFeatures(params MazeCell[] ice) => _ice = ice;
         internal MazeFeatures((MazeCell entry, MazeCell landing) portal) => Portal = portal;
+
+        internal MazeFeatures(MazeCell pivot, MazeCell[] ice, MazeCell[] sand)
+        {
+            Wind = (pivot, Direction.North);
+            _ice = ice;
+            _sand = sand;
+        }
 
         public MazeFeatures(MazeGrid grid, BiomeType biome)
         {
@@ -49,7 +58,7 @@ namespace Beatitude.Gameplay.Level
                         Wind = (tile, edge.dir);
                         break;
                     }
-                    Sand = path[middle + 2];
+                    _sand = new[] { path[middle + 2] };
                     break;
             }
         }

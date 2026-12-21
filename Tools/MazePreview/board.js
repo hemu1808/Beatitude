@@ -257,7 +257,21 @@ function face(c,x,y) {
     diamond(x,y,dx*.30,dy*.30,'#392060');
     if (c===board.portal[0]) diamond(x,y,dx*.155,dy*.155,'#faf1ec');
   }
-  const tile=board.iceCells?.includes(c)?'#67c9ff':c===board.sand?'#e59134':c===board.wind?'#1f938b':null;
+  if (c===board.wind && board.guide) {
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(dx,dy);
+    circle(0,0,.408,'#145d64');
+    circle(0,0,.364,'#7dd3c7');
+    for (let k=0; k<4; k++) {
+      polygon([[0,-.342],[.132,-.14],[.04,-.17],[0,-.065],[-.062,-.20]],'#136567');
+      ctx.rotate(Math.PI/2);
+    }
+    circle(0,0,.085,'#ffdc80');
+    ctx.restore();
+    return;
+  }
+  const tile=board.iceCells?.includes(c)?'#67c9ff':board.sandCells?.includes(c)?'#e59134':c===board.wind?'#1f938b':null;
   if(tile) {
     diamond(x,y,dx*.36,dy*.35,tile);
     for(const k of [-1,0,1]) diamond(x+k*dx*.096,y,dx*.035,dy*.11,'#fffcea');

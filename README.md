@@ -6,7 +6,7 @@ See the [playtest guide](Documentation/PLAYTEST.md) for the five chapters, UTC d
 
 Gyroscope tilt-to-roll maze game for iOS/Android (Unity 6000.6, URP, VContainer, MessagePipe, UniTask).
 
-### Try nine mazes in a browser
+### Try eleven mazes in a browser
 
 Open `artifacts/Beatitude.html` after the portable checks, or download and extract **beatitude-mazes** from a successful GitHub Code Quality run. To build just this file with .NET 8, run `dotnet run --project Tools/MazePreview/MazePreview.csproj -c Release`.
 
@@ -34,6 +34,8 @@ Play through the journey or select a puzzle from **Challenges**. Open `artifacts
 |---|---|---:|---:|---|
 | 10 | Bell Garden | 31 | 39 | Link a sliding wall to a turning bridge. |
 | 15 | Prism Stair | 20 | 44 | Coast over ice and brake on stone before the hairpins. |
+| 20 | Eclipse Well | 27 | 61 | Use a one-shot portal and retrace the hidden bend by lantern light. |
+| 25 | Sky Loom | 32 | 76 | Navigate a four-way wind platform between icy runs and sand pads. |
 
 ## Hanging Garden campaign
 

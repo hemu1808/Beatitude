@@ -806,6 +806,7 @@ namespace Beatitude.Tests.EditMode.Scoring
 
         [TestCase(14, 20, 44)]
         [TestCase(19, 27, 61)]
+        [TestCase(24, 32, 76)]
         public async System.Threading.Tasks.Task FinaleRoutesProgressAndReplaySafely(int index, int direct, int full)
         {
             var puzzle = CampaignPuzzle.At(index);

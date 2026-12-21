@@ -279,7 +279,7 @@ namespace Beatitude.Gameplay.Level
                 board.Mark(ice, new Color(0.27f, 0.85f, 0.98f));
             if (features.Wind.HasValue)
                 board.Mark(features.Wind.Value.pivot, new Color(0.26f, 0.69f, 0.68f));
-            if (features.Sand is MazeCell sand)
+            foreach (var sand in features.SandCells)
                 board.Mark(sand, new Color(0.91f, 0.64f, 0.32f));
         }
 

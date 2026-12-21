@@ -157,6 +157,7 @@ static object BuildBoard(LevelData level, string? code)
         title = story?.Title, guide = story?.Guide, mazeNumber = story?.Index + 1,
         par = new CrystalRoute(grid, Array.Empty<ICollectible>(), layout.Gate, layout.Portal).FullCollectionMoves,
         collectionPar = collect.FullCollectionMoves, iceCells = layout.IceCells.Select(Id).ToArray(),
+        sandCells = layout.SandCells.Select(Id).ToArray(),
         crystals, neighbors, next, afterGate, gate, portal, light,
         detours = Detours(false), afterTrigger = gate != null || portal != null ? Detours(true) : null,
         ice = Marker(layout.Ice), wind = Marker(layout.Wind?.pivot), sand = Marker(layout.Sand)

@@ -30,6 +30,25 @@ namespace Beatitude.Gameplay.Level
             new[] { C(0,3), C(1,3), C(1,5) },
             new[] { C(1,3), C(4,3), C(4,4) });
 
+        private static readonly FinaleLayout Loom = new FinaleLayout(CampaignPuzzle.Loom, 9,
+            new MazeFeatures(C(4,4),
+                new[] { C(2,0), C(3,0), C(4,0), C(7,2), C(6,2), C(2,4), C(6,4), C(1,6), C(2,6), C(4,8), C(5,8) },
+                new[] { C(4,3), C(3,4), C(5,4), C(4,5) }),
+            new[] { C(2,1), C(2,2), C(6,6), C(8,7) },
+            // Four sand pads surround a wind hub. Each side tower leads back to that same pivot.
+            new[] { C(0,0), C(8,0), C(8,2), C(4,2), C(4,6), C(0,6), C(0,8), C(8,8) },
+            new[] { C(4,4), C(0,4), C(0,2), C(3,2) },
+            new[] { C(4,4), C(8,4), C(8,6), C(5,6) },
+            new[] { C(0,0), C(0,1), C(3,1) },
+            new[] { C(7,0), C(7,1), C(4,1) },
+            new[] { C(1,4), C(1,3), C(3,3) },
+            new[] { C(8,4), C(8,3), C(5,3) },
+            new[] { C(0,4), C(0,5), C(3,5) },
+            new[] { C(7,4), C(7,5), C(5,5) },
+            new[] { C(1,8), C(1,7), C(4,7) },
+            new[] { C(6,8), C(6,7), C(5,7) },
+            new[] { C(6,7), C(8,7) });
+
         public CampaignPuzzle Puzzle { get; }
         public MazeFeatures Features { get; }
         private readonly int _size;
@@ -51,6 +70,7 @@ namespace Beatitude.Gameplay.Level
         {
             var layout = puzzle == CampaignPuzzle.Prism ? Prism :
                 puzzle == CampaignPuzzle.Eclipse ? Eclipse :
+                puzzle == CampaignPuzzle.Loom ? Loom :
                 throw new ArgumentException("Unknown finale layout.", nameof(puzzle));
             return new LevelData
             {

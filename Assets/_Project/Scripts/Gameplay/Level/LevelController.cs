@@ -223,7 +223,7 @@ namespace Beatitude.Gameplay.Level
                 Wind = RotatingPlatformMechanism.Wind(_currentGrid, pivot, direction);
                 RegisterMechanism(Wind);
             }
-            if (features.Sand is MazeCell sand) RegisterSandCell(sand);
+            foreach (var sand in features.SandCells) RegisterSandCell(sand);
             _featuresBound = true;
             return features;
         }

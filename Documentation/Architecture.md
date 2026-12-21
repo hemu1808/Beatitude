@@ -65,6 +65,10 @@ The unranked text format is `BG1|size|start|exit|bridgeColumn|switch|gateA|gateB
 
 ### Campaign generation
 
+Maze 25 uses `A1-LOOM` for Sky Loom. A wind platform rotates between four open exits. The level loader, live collision and rendering code share 11 ice tiles and four sand pads. Practice restores the rotation and impulse. Maze 26 starts a fresh generated Stone layout without overwriting first-cycle atlas slots.
+
+Maze 20 uses `V1-ECLIPSE` for Eclipse Well. The one-shot portal jumps across twelve steps of a spiral. A route search without required pickups accounts for the shortcut before setting the time target. Practice restores the spent state. A segmented halo marks the exit in the Void.
+
 The first five boards are fixed. During the first Hanging Garden chapter, mazes 6 and 7 use generated layouts. `CampaignPuzzle.Gardens` defines mazes 8–10. Garden Duet teaches the bridge, Reed Court introduces the switch and optional detour, and Bell Garden combines both mechanics. Later visits to the biome use generated boards.
 
 The zero-based slots 7–9 use `G1-DUET`, `G1-REEDS` and `G1-BELLS` in `Progression.AttemptBoard` and `Mastery.Atlas`. A valid saved B1 board for the slot's biome and size cap takes priority during upgrades. The atlas accepts each G1 identity only in its matching slot. Tests pin the exact serialized paths, markers and par values. Keep the corresponding layouts available when introducing new revisions.

@@ -56,6 +56,8 @@ Mazes 6 and 7 are adaptive. On the first visit to Hanging Garden, the next three
 | 8 | Garden Duet | Collect both southern notes in either order, then turn the deck. | 16 | 16 |
 | 9 | Reed Court | Move right to the switch. Return left to the open gate and find the southern crystal. After crossing, turn right for the optional crystal or left for the arch. | 21 | 25 |
 | 10 | Bell Garden | Find the remote switch and both southern crystals. The third crystal is northwest of the landing. | 31 | 39 |
+| 20 | Eclipse Well | 27 | 61 | Mark before and after the jump. Turn right at the landing for the northern crystal. Verify the Cloud Citadel unlock. |
+| 25 | Sky Loom | 32 | 76 | Rewind mid-turn. Try each side tower, check braking on all four sand pads and enter Stone Sanctuary at maze 26. |
 
 1. Continue a journey from maze 8. Confirm the menu names the next puzzle. Ask for a hint, restart, save and reopen. The puzzle, retry count and assistance history should persist. Repeat with an older save that already has a generated maze in this slot. Confirm its original layout remains playable.
 2. Clear each puzzle. Verify **Next maze** advances only one slot. Use **Play again** from results and finish the replay. Confirm the next campaign slot and mastery remain unchanged. These puzzles have no race ghost or copyable B1 code.
@@ -214,6 +216,14 @@ Run `./Tools/test-managed.ps1 -FullSweep` for all 16,000 configurations. Without
 `RaceRegressionTests` schedules the opening route at 5, 30, 60, 90 and 120 FPS. It checks completion ticks, elapsed time, moves and encoded ghost data using the managed physics body and level. For each generated board, a forward search tracks collected crystals, gate access and one-use portal state independently of the route planner. It verifies legal direct and collection walks, then drives cell events with the time target met to isolate the scoring rule. The route check does not measure how fast a person can roll the pearl.
 
 ## Validation evidence
+
+### 21 December 2026 — Sky Loom
+
+425 managed tests, 240 portable tests and 23 Node tests passed. The 32-move direct route crosses the wind hub once and the 76-move collection route crosses it three times. Managed tests covered a mid-turn checkpoint, the next generated Stone maze and the stored campaign board. Chrome finished with four crystals. The browser marks surfaces and the hub. Wind force and drag need testing in Unity.
+
+### 21 December 2026 — Eclipse Well
+
+422 managed tests, 240 portable tests and 22 Node tests passed. Both managed routes reached the arch at par. Retrying on either side of the portal restored its state. Chrome collected all four crystals in 61 moves and restarted. Unity lantern rendering and device testing remain open.
 
 ### 21 December 2026 — Prism Stair
 

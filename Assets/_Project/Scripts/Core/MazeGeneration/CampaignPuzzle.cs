@@ -13,8 +13,10 @@ namespace Beatitude.Core.MazeGeneration
             "Glide across blue ice. Slow down on stone before the next turn.");
         public static readonly CampaignPuzzle Eclipse = new CampaignPuzzle(19, "V1-ECLIPSE", "Eclipse Well",
             "The violet portal skips the outer bend. Double back after landing to find its crystal.");
+        public static readonly CampaignPuzzle Loom = new CampaignPuzzle(24, "A1-LOOM", "Sky Loom",
+            "Cross the teal wind hub. Use amber sand to brake after the ice and visit both side towers.");
         public static readonly IReadOnlyList<CampaignPuzzle> Gardens = Array.AsReadOnly(new[] { Duet, Reeds, Bells });
-        public static readonly IReadOnlyList<CampaignPuzzle> Finales = Array.AsReadOnly(new[] { Bells, Prism, Eclipse });
+        public static readonly IReadOnlyList<CampaignPuzzle> Finales = Array.AsReadOnly(new[] { Bells, Prism, Eclipse, Loom });
 
         public int Index { get; }
         public string Code { get; }

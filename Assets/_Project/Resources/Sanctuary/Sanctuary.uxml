@@ -28,6 +28,7 @@
                     <ui:Button name="bell-garden" text="Bell Garden · Linked gates" class="secondary" />
                     <ui:Button name="prism-stair" text="Prism Stair · Ice terraces" class="secondary" />
                     <ui:Button name="eclipse-well" text="Eclipse Well · Lantern spiral" class="secondary" />
+                    <ui:Button name="sky-loom" text="Sky Loom · Four winds" class="secondary" />
                     <ui:Button name="workshop" text="Workshop · Custom garden" class="secondary hidden" />
                     <ui:Label text="Create a maze or enter a friend’s code." class="body" />
                     <ui:VisualElement class="code-row">

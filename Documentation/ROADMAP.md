@@ -19,7 +19,7 @@ Keep each item open until its check passes. Record the build, device or test env
 - [ ] **Advanced maze designer — Garden tools implemented, Editor review pending.** Follow the [designer checklist](PLAYTEST.md#maze-designer-and-bell-garden). Verify undo, both route previews, blocked export, file round trips and loading a custom Workshop board in Challenges.
 - [ ] **Advanced environmental puzzles — Bell Garden implemented, scene review pending.** Check the remote switch, sliding wall, crystal order and rotating bridge in the [Main scene playtest](PLAYTEST.md#play-bell-garden). Compare hints, collisions and practice retries while each mechanism is moving.
 - [ ] **Handcrafted campaign progression — Hanging Garden implemented.** Complete the [campaign playtest](PLAYTEST.md#hanging-garden-campaign) for mazes 8–10, including older saves and replay from the map. Review the learning curve with players and extend the approach to the other chapters.
-- [ ] **Chapter finales — Bell Garden and Prism Stair implemented.** Complete the [finale checks](PLAYTEST.md#chapter-finales) in Unity. Design distinct finales for Stone Sanctuary, Obsidian Void and Cloud Citadel. Verify the wrap back to the first biome.
+- [ ] **Chapter finales — four implemented.** Complete the [finale checks](PLAYTEST.md#chapter-finales) for Bell Garden, Prism Stair, Eclipse Well and Sky Loom. Build the Stone Sanctuary finale and verify the chapter transitions in Unity.
 
 ### Biomes and presentation
 
