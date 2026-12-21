@@ -381,6 +381,7 @@ namespace Beatitude.Tests.EditMode.Systems
         }
 
         [TestCase(14, "C1-PRISM")]
+        [TestCase(19, "V1-ECLIPSE")]
         public async Task FinaleKeepsExistingB1AttemptsAndRestoresLayoutHistory(int index, string id)
         {
             var plan = new JourneyPlan(_saveService);

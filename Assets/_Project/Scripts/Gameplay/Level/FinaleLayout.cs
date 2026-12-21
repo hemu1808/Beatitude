@@ -20,6 +20,16 @@ namespace Beatitude.Gameplay.Level
             new[] { C(5,4), C(6,4), C(6,5) },
             new[] { C(5,6), C(0,6) });
 
+        private static readonly FinaleLayout Eclipse = new FinaleLayout(CampaignPuzzle.Eclipse, 8,
+            new MazeFeatures((C(7,1), C(1,7))),
+            new[] { C(3,1), C(6,7), C(3,6), C(4,4) },
+            // The one-shot portal crosses the outer bend. The northern crystal is beyond lantern range.
+            new[] { C(0,0), C(7,0), C(7,7), C(0,7), C(0,2), C(5,2), C(5,5), C(2,5), C(2,4), C(3,4) },
+            new[] { C(0,0), C(0,1), C(6,1) },
+            new[] { C(0,6), C(6,6), C(6,2) },
+            new[] { C(0,3), C(1,3), C(1,5) },
+            new[] { C(1,3), C(4,3), C(4,4) });
+
         public CampaignPuzzle Puzzle { get; }
         public MazeFeatures Features { get; }
         private readonly int _size;
@@ -40,6 +50,7 @@ namespace Beatitude.Gameplay.Level
         public static LevelData Level(CampaignPuzzle puzzle, bool standalone)
         {
             var layout = puzzle == CampaignPuzzle.Prism ? Prism :
+                puzzle == CampaignPuzzle.Eclipse ? Eclipse :
                 throw new ArgumentException("Unknown finale layout.", nameof(puzzle));
             return new LevelData
             {

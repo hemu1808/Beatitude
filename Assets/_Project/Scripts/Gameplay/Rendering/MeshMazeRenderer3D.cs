@@ -429,6 +429,21 @@ namespace Beatitude.Gameplay.Rendering
             // A brass arch marks the exit even when start and finish colors appear similar.
             var exit = new Vector3(endCell.X * _cellSize, 0f, endCell.Y * _cellSize);
             var brass = new Color(0.94f, 0.67f, 0.25f);
+            // A broken violet halo frames the Void exit. Bake it once into the board mesh.
+            if (_currentBiome.BiomeType == BiomeType.Void)
+            {
+                Vector3 halo = exit + Vector3.up * .022f;
+                for (int i = 0; i < 32; i++)
+                {
+                    float a = i * Mathf.PI / 16f;
+                    float b = a + Mathf.PI * .052f;
+                    var left = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a));
+                    var right = new Vector3(Mathf.Sin(b), 0, Mathf.Cos(b));
+                    AddQuad(floorVerts, floorColors, floorUvs, floorTris,
+                        halo + left * .375f, halo + left * .44f, halo + right * .44f, halo + right * .375f,
+                        i % 4 == 0 ? brass : new Color(.77f, .62f, 1f));
+                }
+            }
             const float radius = 0.32f;
             const float sill = 0.54f;
             for (int side = -1; side <= 1; side += 2)

@@ -45,7 +45,8 @@ test('the finale gallery uses the campaign boards and legal routes through every
   const ordered = [...finales, gardens.find(g => g.finale)].sort((a,b) => a.mazeNumber-b.mazeNumber);
   assert.deepEqual(gallery.finales, ordered);
   assert.deepEqual(finales.map(b => [b.mazeNumber, b.title, b.par, b.collectionPar]), [
-    [15, 'Prism Stair', 20, 44]
+    [15, 'Prism Stair', 20, 44],
+    [20, 'Eclipse Well', 27, 61]
   ]);
   for (const board of finales) {
     assert.equal(distances(board.neighbors, board.start).size, board.size ** 2);
@@ -63,6 +64,18 @@ test('the finale gallery uses the campaign boards and legal routes through every
       assert.equal(run.jumped, !!board.portal);
     }
   }
+});
+
+test('Eclipse Well jumps outside lantern range and the collection hint returns for the hidden crystal', () => {
+  const board = finales.find(b => b.mazeNumber === 20);
+  const run = new Walkthrough(board);
+  for (let i=0; i<board.par && !run.jumped; i++) assert.ok(run.move(run.route()[0]));
+  assert.equal(run.pearl, board.portal[1]);
+  assert.ok(!run.seen.has(62));
+  assert.equal(run.route()[0], run.neighbor('left'));
+  assert.equal(run.route(true)[0], run.neighbor('right'));
+  assert.ok(run.move(run.neighbor('right')));
+  assert.ok(run.lit.has(62));
 });
 
 function distances(graph, start) {

@@ -11,8 +11,10 @@ namespace Beatitude.Core.MazeGeneration
         public static readonly CampaignPuzzle Bells = new CampaignPuzzle(9, "G1-BELLS", "Bell Garden");
         public static readonly CampaignPuzzle Prism = new CampaignPuzzle(14, "C1-PRISM", "Prism Stair",
             "Glide across blue ice. Slow down on stone before the next turn.");
+        public static readonly CampaignPuzzle Eclipse = new CampaignPuzzle(19, "V1-ECLIPSE", "Eclipse Well",
+            "The violet portal skips the outer bend. Double back after landing to find its crystal.");
         public static readonly IReadOnlyList<CampaignPuzzle> Gardens = Array.AsReadOnly(new[] { Duet, Reeds, Bells });
-        public static readonly IReadOnlyList<CampaignPuzzle> Finales = Array.AsReadOnly(new[] { Bells, Prism });
+        public static readonly IReadOnlyList<CampaignPuzzle> Finales = Array.AsReadOnly(new[] { Bells, Prism, Eclipse });
 
         public int Index { get; }
         public string Code { get; }

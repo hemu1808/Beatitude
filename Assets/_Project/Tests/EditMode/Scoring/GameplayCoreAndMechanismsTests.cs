@@ -805,6 +805,7 @@ namespace Beatitude.Tests.EditMode.Scoring
         }
 
         [TestCase(14, 20, 44)]
+        [TestCase(19, 27, 61)]
         public async System.Threading.Tasks.Task FinaleRoutesProgressAndReplaySafely(int index, int direct, int full)
         {
             var puzzle = CampaignPuzzle.At(index);
@@ -830,6 +831,8 @@ namespace Beatitude.Tests.EditMode.Scoring
                 Assert.IsNull(plan.Race.Board);
                 var grid = level.StartLevel(data);
                 var features = level.ConfigureFeatures(TestPearl.World);
+                Assert.AreEqual(12f + direct * LevelController.SecondsPerMove + data.CollectibleCount * 2f,
+                    data.TargetTimeSeconds, .001f);
                 var start = grid.StartCell.GetOrElse(default);
                 player.Body.BindMazeGrid(grid);
                 player.Body.ResetAt(new Vector2(start.X, start.Y));

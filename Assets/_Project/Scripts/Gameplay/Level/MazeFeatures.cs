@@ -22,6 +22,7 @@ namespace Beatitude.Gameplay.Level
 
         // Authored layouts specify their own mechanisms instead of deriving them from a B1 path.
         internal MazeFeatures(params MazeCell[] ice) => _ice = ice;
+        internal MazeFeatures((MazeCell entry, MazeCell landing) portal) => Portal = portal;
 
         public MazeFeatures(MazeGrid grid, BiomeType biome)
         {

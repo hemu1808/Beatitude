@@ -228,7 +228,18 @@ function river() {
 function face(c,x,y) {
   const { gateOpen, jumped, crystals } = walk;
   if(c===board.start) diamond(x,y,dx*.33,dy*.34,'#72cbb3');
-  if(c===board.goal) arch(x,y);
+  if(c===board.goal) {
+    if (board.light) {
+      ctx.lineWidth = dx*.055;
+      for (let i=0; i<32; i++) {
+        ctx.beginPath();
+        ctx.strokeStyle = i%4 ? '#d6b6ff' : '#ffcb65';
+        ctx.ellipse(x,y,dx*.415,dy*.415,0,i*Math.PI/16,(i+.78)*Math.PI/16);
+        ctx.stroke();
+      }
+    }
+    arch(x,y);
+  }
   if (c===board.trigger) {
     diamond(x,y,dx*.39,dy*.4,'#1c546a');
     diamond(x,y,dx*.31,dy*.33,walk.switched?'#477774':'#27bed3');
@@ -361,7 +372,9 @@ function refresh(message = '') {
   if (board.guide) {
     const par = byId('collect').checked ? board.collectionPar : board.par;
     byId('code').textContent = 'Maze ' + number(board.mazeNumber) + '   ·   Par ' + par;
-    byId('guide').textContent = won ? names[board.biome] + ' complete.' : board.guide;
+    byId('guide').textContent = won ? names[board.biome] + ' complete.'
+      : board.portal && walk.jumped ? 'The portal is spent. The outer bend now opens both ways.'
+      : board.guide;
   }
   canvas.setAttribute('aria-label', 'Maze. Move with arrow keys or WASD. ' + position);
   byId('message').textContent = won

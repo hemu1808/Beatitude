@@ -257,6 +257,38 @@ namespace Beatitude.Tests.EditMode.Scoring
         }
 
         [Test]
+        public void EclipseWellRewindsTheJumpAndRestoresTheReturnDetour()
+        {
+            _save.CurrentData.Progression.CurrentLevel = 19;
+            var data = _plan.Create(19, DifficultySettings.CreateDefault());
+            _plan.Race.Begin(data);
+            var grid = _level.StartLevel(data);
+            var portal = _level.ConfigureFeatures(c => new Vector3(c.X, 0, c.Y)).Portal.Value;
+            _body.BindMazeGrid(grid);
+            _body.ResetAt(Vector2.zero);
+            _plan.BindPractice(_level, _body);
+            for (int x = 1; x < 8; x++) Enter(new MazeCell(x, 0));
+            Assert.IsTrue(_plan.Practice.Mark());
+            for (int i = 0; i < 2; i++)
+            {
+                Assert.IsTrue(_level.HasActivePortal);
+                Enter(portal.entry);
+                Assert.AreEqual(portal.landing, CurrentCell);
+                Assert.IsFalse(_level.HasActivePortal);
+                Assert.AreEqual(new MazeCell(0, 7), _level.HintPath()[1]);
+                Assert.AreEqual(new MazeCell(2, 7), _level.HintPath(true)[1]);
+                if (i == 0) Assert.IsTrue(_plan.Practice.Retry());
+            }
+            Assert.IsTrue(_plan.Practice.Mark());
+            for (int x = 2; x <= 6; x++) Enter(new MazeCell(x, 7));
+            Assert.AreEqual(1, _level.Collectibles.CollectedCount);
+            Assert.IsTrue(_plan.Practice.Retry());
+            Assert.IsFalse(_level.HasActivePortal);
+            Assert.AreEqual(0, _level.Collectibles.CollectedCount);
+            Assert.AreEqual(portal.landing, CurrentCell);
+        }
+
+        [Test]
         public void AConsumedPortalResetsEveryTimeIncludingItsCooldown()
         {
             Begin(3);

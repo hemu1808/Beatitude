@@ -141,6 +141,10 @@ namespace Beatitude.Gameplay.Level
             var metrics = _difficultyAnalyzer.Analyze(_currentGrid);
             _optimalLength = Duet?.Par ?? Math.Max(0, metrics.OptimalPathLength - 1);
 
+            // Price an authored portal jump from the start so the adaptive target matches the legal route.
+            if (_currentLevelData.Finale?.Features.Portal is { } jump)
+                _optimalLength = new CrystalRoute(_currentGrid, Array.Empty<ICollectible>(), portal: jump).FullCollectionMoves;
+
             if (_currentLevelData.RouteTiming)
             {
                 _currentLevelData.TargetTimeSeconds = 12f + _optimalLength * SecondsPerMove + _currentLevelData.CollectibleCount * 2f;
@@ -294,8 +298,11 @@ namespace Beatitude.Gameplay.Level
                     // Consume the jump once so the return route and all crystals stay accessible.
                     _portals.Remove(cell);
                     CollectAt(cell);
-                    int skipped = Math.Max(0, _solver.GetPathLength(_currentGrid, cell, portal.DestinationCell) - 1);
-                    _optimalLength = Math.Max(1, _optimalLength - skipped);
+                    if (_currentLevelData.Finale == null)
+                    {
+                        int skipped = Math.Max(0, _solver.GetPathLength(_currentGrid, cell, portal.DestinationCell) - 1);
+                        _optimalLength = Math.Max(1, _optimalLength - skipped);
+                    }
                     cell = portal.DestinationCell;
                     _lastPlayerCell = cell;
                 }
