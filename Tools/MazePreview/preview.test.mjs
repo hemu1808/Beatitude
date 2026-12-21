@@ -4,7 +4,16 @@ import { readFileSync } from 'node:fs';
 import { Walkthrough } from './walkthrough.mjs';
 
 const html = readFileSync(new URL('../../artifacts/Beatitude.html', import.meta.url), 'utf8');
-const { boards, sounds } = JSON.parse(html.match(/id="data">([^<]+)<\/script>/)[1]);
+const { boards, gardens, sounds } = JSON.parse(html.match(/id="data">([^<]+)<\/script>/)[1]);
+
+test('the chapter export contains the same playable gardens in order without generated challenges', () => {
+  const file = readFileSync(new URL('../../artifacts/HangingGarden.html', import.meta.url), 'utf8');
+  const chapter = JSON.parse(file.match(/id="data">([^<]+)<\/script>/)[1]);
+  assert.doesNotMatch(file, /\/\*BOARD_|<script[^>]+src=/);
+  assert.deepEqual(chapter.boards, []);
+  assert.deepEqual(chapter.gardens, gardens);
+  assert.deepEqual(chapter.sounds, sounds);
+});
 
 function distances(graph, start) {
   const distance = new Map([[start, 0]]);
@@ -120,6 +129,82 @@ test('switching to crystals after a gate or jump uses the current board state', 
       assert.ok(run.move(run.route(true)[0]));
     }
     assert.equal(run.crystals.size, 0);
+  }
+});
+
+test('authored gardens follow live hint maps for both objectives and wait for each mechanism', () => {
+  assert.deepEqual(gardens.map(g => [g.mazeNumber, g.title, g.par, g.collectionPar, g.finale]), [
+    [8, 'Garden Duet',16,16,false], [9, 'Reed Court',21,25,false], [10, 'Bell Garden',31,39,true]
+  ]);
+  for (const garden of gardens) for (const all of [false,true]) {
+    const run = new Walkthrough(garden);
+    const [plate,pivot,landing] = garden.bridge;
+    assert.equal(garden.lilies.length, garden.crystals.length);
+    assert.ok(garden.lilies.every(([x]) => x !== pivot % garden.size));
+    for (let i=0; i<100 && !run.won; i++) {
+      const route = run.route(all);
+      assert.ok(route.length, 'no hint on move ' + i);
+      let cell = run.pearl;
+      for (const c of route) {
+        assert.ok(run.linked(cell, c));
+        cell = c;
+      }
+      assert.ok(run.move(route[0]));
+      if (run.wallLeft) {
+        assert.equal(run.pearl, garden.trigger);
+        run.advance(garden.gateTicks-1);
+        assert.equal(run.linked(...garden.gate), false);
+        run.advance(1);
+        assert.equal(run.linked(...garden.gate), true);
+      }
+      if (run.turnLeft) {
+        assert.equal(run.pearl, plate);
+        run.advance(garden.bridgeTicks-1);
+        assert.equal(run.move(pivot), null);
+        assert.equal(run.linked(pivot, landing), false);
+        assert.deepEqual(run.route(all), []);
+        run.advance(1);
+        assert.equal(run.linked(plate, pivot), true);
+        assert.equal(run.linked(landing, pivot), true);
+      }
+    }
+    assert.ok(run.won);
+    assert.equal(run.moves, all ? garden.collectionPar : garden.par);
+    assert.equal(run.crystals.size, !all && garden.gate ? 1 : 0);
+    assert.ok(!new Walkthrough(garden).linked(plate, pivot));
+  }
+});
+
+test('Reed Court puts the switch one step east and makes the northern reward optional', () => {
+  const garden = gardens.find(g => g.mazeNumber === 9);
+  const run = new Walkthrough(garden);
+  assert.equal(run.route()[0], run.neighbor('right'));
+  assert.ok(run.move(run.neighbor('right')).gate);
+  run.advance(garden.gateTicks);
+  assert.ok(run.linked(...garden.gate));
+  assert.ok(!run.armed);
+  for (let i = 0; i < garden.par && !run.bridgeOpen; i++) {
+    assert.ok(run.move(run.route()[0]));
+    run.advance(garden.bridgeTicks);
+  }
+  assert.ok(run.bridgeOpen);
+  assert.equal(run.crystals.size, 1);
+  assert.equal(run.route()[0], run.neighbor('up'));
+  assert.ok(run.move(run.route()[0]));
+  assert.ok(run.move(run.route()[0]));
+  assert.equal(run.route()[0], run.neighbor('left'));
+  assert.equal(run.route(true)[0], run.neighbor('right'));
+});
+
+test('the gold plate cannot bypass the switch or the required south crystals', () => {
+  for (const garden of gardens) {
+    const run = new Walkthrough(garden);
+    const [plate,pivot] = garden.bridge;
+    run.pearl = garden.neighbors[plate][0];
+    assert.ok(run.move(plate));
+    run.advance(100);
+    assert.equal(run.linked(plate, pivot), false);
+    assert.ok(!run.waiting);
   }
 });
 

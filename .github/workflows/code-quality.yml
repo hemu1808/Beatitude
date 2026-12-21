@@ -71,13 +71,15 @@ jobs:
         shell: pwsh
         run: ./Tools/validate-beatitude.ps1 -PortableOnly -RequireNode
 
-      - name: Keep the standalone maze walkthrough for review
+      - name: Keep the offline maze and chapter walkthroughs for review
         uses: actions/upload-artifact@v4
         with:
           name: beatitude-mazes
           retention-days: 7
           if-no-files-found: error
-          path: artifacts/Beatitude.html
+          path: |
+            artifacts/Beatitude.html
+            artifacts/HangingGarden.html
 
       - name: Keep the audio and quality report for review
         if: always()

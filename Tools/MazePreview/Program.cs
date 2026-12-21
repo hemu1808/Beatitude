@@ -8,10 +8,33 @@ using Beatitude.Gameplay.Level;
 var output = Path.GetFullPath(args.FirstOrDefault() ?? "artifacts/Beatitude.html");
 if (!Path.GetExtension(output).Equals(".html", StringComparison.OrdinalIgnoreCase))
 {
-    Console.Error.WriteLine("Usage: MazePreview [output.html [B1-code ...]]");
+    Console.Error.WriteLine("Usage: MazePreview [output.html [B1-code ... | --gardens [layout.txt]]]");
     return 1;
 }
-var codes = args.Length > 1 ? args.Skip(1) : MazeChallenge.Samples;
+bool gardensOnly = args.Length > 1 && args[1] == "--gardens";
+var codes = gardensOnly ? Array.Empty<string>() : args.Length > 1 ? args.Skip(1) : MazeChallenge.Samples;
+var gardens = new List<object>();
+if (gardensOnly && args.Length > 2)
+{
+    try
+    {
+        if (args.Length != 3 || !File.Exists(args[2]) || new FileInfo(args[2]).Length > 2048)
+            throw new InvalidDataException("Expected one small BG1 garden file.");
+        if (!GardenBoard.TryRead(File.ReadAllText(args[2]), out var custom, out var error))
+            throw new InvalidDataException(error);
+        gardens.Add(BuildGarden(custom, "Workshop"));
+    }
+    catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+    {
+        Console.Error.WriteLine(ex.Message);
+        return 1;
+    }
+}
+else if (gardensOnly || args.Length <= 1)
+{
+    foreach (var puzzle in GardenPuzzle.Sequence)
+        gardens.Add(BuildGarden(GardenBoard.FromPuzzle(puzzle), puzzle.Title, puzzle));
+}
 var boards = new List<object>();
 foreach (var code in codes)
 {
@@ -33,11 +56,43 @@ var sounds = new Dictionary<string, string>
 string Read(string file) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, file));
 var script = Read("walkthrough.mjs") + "\n" + Read("board.js");
 var html = Read("preview.html").Replace("/*BOARD_SCRIPT*/", script)
-    .Replace("/*BOARD_DATA*/", JsonSerializer.Serialize(new { boards, sounds }));
+    .Replace("/*BOARD_DATA*/", JsonSerializer.Serialize(new { boards, gardens, sounds }));
 Directory.CreateDirectory(Path.GetDirectoryName(output)!);
 File.WriteAllText(output, html);
-Console.WriteLine($"Exported {boards.Count} offline maze(s) to {output}");
+Console.WriteLine($"Exported {boards.Count + gardens.Count} offline maze(s) to {output}");
 return 0;
+
+static object BuildGarden(GardenBoard board, string title, GardenPuzzle? puzzle = null)
+{
+    var report = board.Analyze();
+    if (!report.Valid) throw new InvalidDataException(report.Error);
+    var grid = board.BuildGrid();
+    var cells = grid.GetAllCells().ToArray();
+    var neighbors = cells.Select(c => grid.GetConnectedNeighbors(c).Select(n => board.Id(n.neighbor)).ToArray()).ToArray();
+    int states = 1 << board.Notes.Count;
+    // A browser only looks up the next cell. Precompute each mask with the same solver used by Unity.
+    int[][] Routes(bool all) => Enumerable.Range(0, board.Switch >= 0 ? states * 2 : states)
+        .Select(state => cells.Select(c =>
+        {
+            if (!board.OnBank(board.Id(c)) && board.Id(c) != board.Pivot) return -1;
+            var path = GardenReport.Solve(board, c, state % states, state >= states, all);
+            return path.Count > 1 ? board.Id(path[1]) : -1;
+        }).ToArray()).ToArray();
+    return new
+    {
+        title, mazeNumber = puzzle?.Index + 1, finale = puzzle?.Finale ?? false, biome = 1, size = board.Size, start = board.Start, goal = board.Exit, crystals = board.Notes,
+        neighbors, gate = board.Switch < 0 ? null : new[] { board.GateA, board.GateB },
+        trigger = board.Switch, bridge = new[] { board.Plate, board.Pivot, board.Landing },
+        lilies = Enumerable.Range(0, board.Notes.Count).Select(i =>
+        {
+            var lily = board.Lily(i);
+            return new[] { lily.x, lily.y };
+        }).ToArray(),
+        gateTicks = GardenDuet.GateTicks, bridgeTicks = GardenDuet.TurnTicks, tickRate = RaceClock.StepsPerSecond,
+        direct = Routes(false), collection = Routes(true),
+        par = report.Direct.Count - 1, collectionPar = report.Collection.Count - 1
+    };
+}
 
 static object BuildBoard(MazeChallenge challenge)
 {

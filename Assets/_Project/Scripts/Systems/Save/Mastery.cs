@@ -54,8 +54,16 @@ namespace Beatitude.Systems.Save
 
         public int Award(MazeChallenge board, int campaignLevel, bool allCrystals, bool par, bool daily, bool faster)
         {
-            if (campaignLevel >= 0 && campaignLevel < 25) Atlas[campaignLevel] = board.Code;
-            Biomes |= 1 << board.Biome;
+            return Award(board.Code, board.Biome, campaignLevel, allCrystals, par, daily, faster);
+        }
+
+        public int Award(GardenPuzzle puzzle, bool allCrystals, bool par) =>
+            Award(puzzle.Code, puzzle.Index / 5, puzzle.Index, allCrystals, par, false, false);
+
+        private int Award(string code, int biome, int campaignLevel, bool allCrystals, bool par, bool daily, bool faster)
+        {
+            if (campaignLevel >= 0 && campaignLevel < 25) Atlas[campaignLevel] = code;
+            Biomes |= 1 << biome;
             int before = Badges;
             Badges |= 1 | (allCrystals ? 2 : 0) | (par ? 4 : 0) | (daily ? 8 : 0) |
                 (faster ? 16 : 0) | (Biomes == 31 ? 32 : 0);
@@ -82,8 +90,12 @@ namespace Beatitude.Systems.Save
                     result.SetMelody(i, (melodies[i.ToString()] as JValue)?.Value as string);
             if (data?["atlas"] is JObject atlas)
                 for (int i = 0; i < 25; i++)
-                    if (MazeChallenge.TryParse((atlas[i.ToString()] as JValue)?.Value as string, out var maze) && maze.Biome == i / 5)
+                {
+                    string code = (atlas[i.ToString()] as JValue)?.Value as string;
+                    if (GardenPuzzle.Saved(i, code) != null) result.Atlas[i] = code;
+                    else if (MazeChallenge.TryParse(code, out var maze) && maze.Biome == i / 5)
                         result.Atlas[i] = maze.Code;
+                }
             return result;
         }
     }

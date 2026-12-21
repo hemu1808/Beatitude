@@ -1,6 +1,20 @@
 # Beatitude — Living Engineering Dossier
 
-> 20 December 2026. [Internal playtest handoff](Documentation/PLAYTEST.md) supersedes the earlier readiness assessment. Unity import and mobile verification remain blocked.
+> 21 December 2026. [Internal playtest handoff](Documentation/PLAYTEST.md) supersedes the earlier readiness assessment. Unity import and mobile verification remain blocked.
+
+## Implementation ledger — 21 December 2026, Hanging Garden campaign
+
+- **Goal** — Combine generated mazes with a sequence that teaches the bridge and remote switch before the finale.
+- **Implementation** — [Hanging Garden](Documentation/PLAYTEST.md#hanging-garden-campaign) uses Garden Duet, Reed Court and Bell Garden at mazes 8–10. Journey clears grant mastery and advance to Crystal Cavern. Standalone replays from results, Challenges and the map leave progress unchanged.
+- **Data** — [Campaign generation](Documentation/Architecture.md#campaign-generation) preserves existing generated attempts. G1 identities are scoped to their slots and tested against the original BG1 layouts.
+- **Checks** — [Playtest evidence](Documentation/PLAYTEST.md#validation-evidence) covers 417 managed tests, 240 portable tests, 20 Node tests and the browser chapter. The new scene test compiled. Unity license error 198 still blocks execution.
+
+## Implementation ledger — 21 December 2026, Maze Designer and Bell Garden
+
+- **Goal** — Author and test a puzzle with a remote switch, sliding wall and rotating bridge before adding it to a campaign.
+- **Implementation** — The [Maze Designer](Documentation/PLAYTEST.md#maze-designer-and-bell-garden) edits Garden boards and checks both route lengths. Bell Garden links two required crystals to a bridge and rewards a northern detour with a third crystal. Water lilies reflect pickups and rewinds. The browser walkthrough includes both Garden templates.
+- **Data** — [Authored gardens](Documentation/Architecture.md#authored-gardens) use validated BG1 files and an optional Workshop slot. Existing B1 codes and progression are unchanged.
+- **Checks** — [Playtest evidence](Documentation/PLAYTEST.md#validation-evidence) records 404 passing managed tests, the 16,000-board sweep and the 39-move Chrome collection run. Unity exited with license error 198 before PlayMode. Editor interaction, scene rendering and device tests remain open.
 
 ## Implementation ledger — 20 December 2026, active roadmap
 

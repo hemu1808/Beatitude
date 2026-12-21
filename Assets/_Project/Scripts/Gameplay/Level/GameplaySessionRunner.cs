@@ -47,6 +47,7 @@ namespace Beatitude.Gameplay.Level
         private MazeCell _hintOrigin;
         private bool _viaCrystals;
         private GardenDuet.Stage? _hintStage;
+        private bool _hintDoorOpen;
         private bool _loading;
         private bool _levelStarted;
         private bool _disposed;
@@ -135,9 +136,11 @@ namespace Beatitude.Gameplay.Level
                     float displayTime = RaceClock.PresentationSeconds(_levelController.ElapsedTicks, blend);
                     board.TickGate();
                     board.TickBridge(_plan.ReducedMotion);
-                    if (_plan.HintActive && (!_showingHint || _hintOrigin != _playerController.CurrentCell ||
+                    bool doorOpen = _levelController.Gate?.OpenProgress >= 1f;
+                    if (_plan.HintActive && (_hintDoorOpen != doorOpen || !_showingHint || _hintOrigin != _playerController.CurrentCell ||
                         _viaCrystals != _plan.HintViaCrystals || _hintStage != _plan.Duet?.Phase))
                     {
+                        _hintDoorOpen = doorOpen;
                         _hintStage = _plan.Duet?.Phase;
                         _viaCrystals = _plan.HintViaCrystals;
                         _hintOrigin = _playerController.CurrentCell;
@@ -265,7 +268,9 @@ namespace Beatitude.Gameplay.Level
             _showingHint = false;
             var features = _levelController.ConfigureFeatures(board.GetWorldPosition);
             if (_levelController.Duet != null) board.SetBridge(_levelController.Duet);
-            if (features.Gate.HasValue)
+            if (_levelController.Duet?.Door is { } door)
+                board.SetGate(door.a, door.b, _levelController.Gate, door.trigger);
+            else if (features.Gate.HasValue)
             {
                 var (trigger, wall) = features.Gate.Value;
                 board.SetGate(trigger, wall, _levelController.Gate);
@@ -346,10 +351,7 @@ namespace Beatitude.Gameplay.Level
             if (_plan.Duet != null || evt.Practice) _plan.Race.Sample(evt.CompletionTimeSeconds, position.x, position.y);
             else _plan.Race.FinishAtTick(evt.CompletionTicks, evt.MovesUsed, position.x, position.y);
             if (_rendererFactory.ActiveRenderer is MeshMazeRenderer3D board) board.HideGhost();
-            var race = _plan.Race;
-            _plan.Awards = evt.Practice || race.Board == null ? 0 : _plan.Mastery.Award(race.Board, _plan.Campaign ? evt.LevelIndex : -1,
-                evt.CollectiblesTotal > 0 && evt.CollectiblesFound == evt.CollectiblesTotal,
-                !race.Assisted && evt.MovesUsed <= evt.OptimalLength, _plan.Daily, race.Improved && race.Previous != null);
+            _plan.AwardClear(evt);
             _plan.Complete(_activeLevelData.Seed, _difficultyProvider.GetNextMazeSettings().TargetDifficultyScore);
             _levelStarted = false;
             _playerController.enabled = false;

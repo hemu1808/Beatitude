@@ -13,7 +13,7 @@ namespace Beatitude.UI
         public IslandMusicBox Music { get; }
         private readonly ISaveService _save;
         private readonly string[] _names;
-        private readonly Action<MazeChallenge> _play;
+        private readonly Action<MazeChallenge, GardenPuzzle> _play;
         private readonly Vector3[] _centers = new Vector3[5];
         private readonly int[] _order = { 0, 1, 2, 3, 4 };
         private static readonly Color[] Hues = { new Color(.94f,.72f,.46f), new Color(.43f,.81f,.61f),
@@ -34,7 +34,7 @@ namespace Beatitude.UI
         }
         private const float Step = 2 * Mathf.PI / 5;
 
-        public JourneyAtlas(VisualElement root, ISaveService save, string[] names, Action<MazeChallenge> play, Beatitude.Audio.SanctuaryChimes sound)
+        public JourneyAtlas(VisualElement root, ISaveService save, string[] names, Action<MazeChallenge, GardenPuzzle> play, Beatitude.Audio.SanctuaryChimes sound)
         {
             _root = root;
             _save = save;
@@ -127,11 +127,17 @@ namespace Beatitude.UI
             for (int i = start; i < start + 5; i++)
             {
                 Data.Atlas.TryGetValue(i, out var code);
+                if (i == _current) code = null;
                 MazeChallenge.TryParse(code, out var maze);
+                var puzzle = GardenPuzzle.Saved(i, code);
                 // A launch-era save may predate layout history. Preserve its progress and mark missing replays.
-                var button = new Button(() => _play(maze)) { text = (i + 1).ToString("00") };
+                var button = new Button(() => _play(maze, puzzle))
+                {
+                    text = (i + 1).ToString("00"),
+                    tooltip = puzzle?.Title ?? (i == _current ? "Continue journey" : maze?.Code ?? "")
+                };
                 button.AddToClassList("secondary");
-                button.SetEnabled(i == _current || (i < _current && maze != null));
+                button.SetEnabled(i == _current || (i < _current && (maze != null || puzzle != null)));
                 row.Add(button);
             }
         }

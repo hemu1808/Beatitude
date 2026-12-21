@@ -1,5 +1,9 @@
 // Bundled after walkthrough.mjs in the exported HTML module.
-const { boards, sounds } = JSON.parse(document.getElementById('data').textContent);
+const { boards, sounds, gardens = [] } = JSON.parse(document.getElementById('data').textContent);
+const chapter = !boards.length && gardens.length > 0 && gardens.every(g => g.mazeNumber);
+const cleared = new Set();
+boards.push(...gardens);
+let mechanismFrame;
 const byId = id => document.getElementById(id);
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
@@ -120,7 +124,8 @@ function sky() {
 }
 
 function wall(x,y,w,h,gate=false) {
-  const lift = dx*.135;
+  const fraction = gate && board.bridge && walk.wallLeft && !still ? walk.wallLeft / board.gateTicks : 1;
+  const lift = dx*.135*fraction;
   rect(x+4,y+h,w,6,'#3926342e');
   rect(x,y-lift,w,h+lift,gate?'#ab5c19':palette[5]);
   rect(x,y-lift,w,h,gate?'#fdb037':palette[4]);
@@ -163,11 +168,75 @@ function orb(x,y,turn) {
   circle(x-r*.39,y-r*.48,r*.123,'#ffffff');
 }
 
+function river() {
+  const [x,y] = world(board.bridge[1]);
+  const water = ctx.createLinearGradient(0,y-dy/2,0,y+dy/2);
+  water.addColorStop(0,'#184753');
+  water.addColorStop(.42,'#358782');
+  water.addColorStop(.95,'#53aaa0');
+  water.addColorStop(1,'#247777');
+  rect(sideX,y-dy/2,span,dy,water);
+  for (let i=0;i<56;i++) {
+    const a=sideX+6+(i*83)%(span-42), b=y+dy*((i*37%87)/100-.42);
+    rect(a,b,8+i%24,1.6,'#c4f6e33d');
+  }
+  for (let i=0;i<n;i++) {
+    const px=sideX+(i+.38)*dx;
+    if (Math.abs(px-x)<dx*.74 || board.lilies.some(([col]) => col===i)) continue;
+    const py=y+dy*(i%2 ? .16 : -.18);
+    circle(px,py+4,dx*.16,'#13455388',.64);
+    circle(px,py,dx*.16,'#73a656',.64);
+    circle(px+dx*.2,py+dy*.13,dx*.086,'#9bbc62',.64);
+  }
+  board.lilies.forEach(([col,row],i)=>{
+    const px=sideX+(col+.5)*dx, py=topY+(n-row-.5)*dy;
+    const r=dx*(board.lilies.length>=5 ? .155 : .21);
+    circle(px,py+4,r,'#13455388',.69);
+    circle(px,py,r,'#8bb764',.69);
+    polygon([[px,py],[px+r,py-r*.23],[px+r,py+r*.24]],'#338480');
+    if (walk.crystals.has(board.crystals[i])) {
+      diamond(px,py-3,r*.22,r*.39,'#f49a8d');
+      diamond(px,py-5,r*.15,r*.29,'#fff2cf');
+    } else {
+      glow(px,py,r*1.75,'#ffdf9588');
+      for(let k=0;k<8;k++)
+        circle(px+Math.cos(k*Math.PI/4)*r*.48,py+Math.sin(k*Math.PI/4)*r*.34,
+          r*.29,k%2?'#fff1da':'#ffb0a1',.84);
+      circle(px,py,r*.26,walk.bridgeOpen?'#fffce6':'#f7bc47',.88);
+    }
+  });
+  // Draw the turntable in board space so the deck spans both banks only after locking.
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(dx,dy);
+  circle(0,.04,.46,'#173b43');
+  circle(0,0,.45,'#d3a451');
+  circle(0,0,.405,'#195353');
+  const t=walk.bridgeOpen ? 1 : still || !walk.turnLeft ? 0 : 1-walk.turnLeft/board.bridgeTicks;
+  ctx.rotate((1-t*t*(3-2*t))*Math.PI/2);
+  rect(-.33,-.53,.66,1.06,'#8c552b');
+  for(let i=0;i<7;i++) rect(-.26,-.516+i*.15,.52,.136,i%2?'#f7dda7':'#edd1a0');
+  for(const a of [-.32,.27]) {
+    rect(a,-.53,.05,1.06,'#ffc658');
+    for(const b of [-.44,0,.44]) circle(a+.024,b,.028,'#fff3ba');
+  }
+  diamond(0,0,.125,.125,'#216763');
+  diamond(0,0,.068,.068,'#ffd676');
+  ctx.restore();
+}
+
 function face(c,x,y) {
   const { gateOpen, jumped, crystals } = walk;
   if(c===board.start) diamond(x,y,dx*.33,dy*.34,'#72cbb3');
   if(c===board.goal) arch(x,y);
-  if(c===board.gate?.[0] && !gateOpen) {
+  if (c===board.trigger) {
+    diamond(x,y,dx*.39,dy*.4,'#1c546a');
+    diamond(x,y,dx*.31,dy*.33,walk.switched?'#477774':'#27bed3');
+    diamond(x,y,dx*.18,dy*.20,'#c6ffff');
+    diamond(x,y,dx*.085,dy*.1,'#16798a');
+  }
+  if(board.bridge ? c===board.bridge[0] : c===board.gate?.[0] && !gateOpen) {
+    if (walk.armed) glow(x,y,dx*.64,'#f5c744cf');
     diamond(x,y,dx*.35,dy*.37,'#b85f16');
     diamond(x,y,dx*.28,dy*.3,'#ffbc39');
     diamond(x,y,dx*.12,dy*.13,'#ffef9a');
@@ -203,11 +272,13 @@ function draw(now=performance.now()) {
     face(c,x,y);
     if(fog && !lit.has(c) && c!==board.goal) rect(x-dx/2,y-dy/2,dx,dy,'#1e1b3a84');
   }
+  if (board.bridge) river();
   // Draw a closed edge once, including edges touching a corridor in memory.
   for(let c=0;c<n*n;c++) {
     const [x,y]=world(c), left=x-dx/2, top=y-dy/2;
     function edge(other,vertical) {
       if (other!=null && walk.linked(c,other)) return;
+      if (vertical && other!=null && board.bridge && Math.floor(c/n)===Math.floor(board.bridge[1]/n)) return;
       if (other!=null && !visible(c) && !visible(other)) return;
       const gate=board.gate && board.gate.includes(c) && board.gate.includes(other);
       const ox=left+(vertical ? dx : 0), oy=top;
@@ -262,14 +333,31 @@ function refresh(message = '') {
   byId('count').textContent = collected + ' / ' + board.crystals.length;
   byId('hint').setAttribute('aria-pressed', hint);
   byId('hint').disabled = won;
-  byId('auto').textContent = won ? (boards.length>1?'Next maze':'Play again') : timer?'Pause':'Follow route';
+  const complete = chapter && cleared.size === boards.length;
+  byId('auto').textContent = won ? (complete ? 'Replay chapter' : boards.length>1?'Next maze':'Play again') : timer?'Pause':'Follow route';
   byId('still').setAttribute('aria-pressed', still);
   byId('full').checked = still || reveal;
   byId('full').disabled = still;
   const choices = Object.keys(directions).filter(dir => walk.linked(pearl,walk.neighbor(dir)));
   const position = 'Column ' + (pearl%n+1) + ', row ' + (Math.floor(pearl/n)+1) + ' from bottom.';
   const first = hint && route()[0];
-  const hintText = hint ? ' Move ' + choices.find(d => walk.neighbor(d)===first) + ' next.' : '';
+  const hintText = hint && Number.isInteger(first) ? ' Move ' + choices.find(d => walk.neighbor(d)===first) + ' next.' : '';
+  if (board.bridge) {
+    const south = [...crystals].filter(c => c < board.bridge[1]).length;
+    const finish = complete ? 'Hanging Garden complete. All three crossings are open.'
+      : chapter ? 'Crossing complete. Next up is ' + boards[nextPuzzle()].title + '.'
+      : crystals.size ? 'The arch is open. Try the longer route to find every crystal.' : 'Every water lily is in bloom.';
+    byId('guide').textContent = won ? finish
+      : walk.bridgeOpen ? (crystals.size ? 'The bridge is open. Look for optional crystals on the far bank.' : 'Follow the path to the golden arch.')
+      : walk.turnLeft ? 'The deck is turning. Wait for the bridge to lock.'
+      : board.trigger >= 0 && !walk.switched ? 'Find the blue switch to lower the amber wall.'
+      : walk.wallLeft ? 'The amber wall is sliding down.'
+      : south ? 'Collect the ' + (south===1 ? 'last crystal' : south + ' crystals') + ' on this bank to power the bridge.'
+      : 'Roll onto the gold diamond to turn the bridge.';
+    const par = byId('collect').checked ? board.collectionPar : board.par;
+    const label = board.finale ? 'Garden finale' : board.mazeNumber ? 'Maze ' + number(board.mazeNumber) : 'Workshop';
+    byId('code').textContent = label + '   ·   Par ' + par;
+  }
   canvas.setAttribute('aria-label', 'Maze. Move with arrow keys or WASD. ' + position);
   byId('message').textContent = won
     ? 'Arch reached in ' + moves + ' moves with ' + collected + ' of ' + board.crystals.length + ' crystals.'
@@ -280,8 +368,17 @@ function pauseRoute() {
   clearInterval(timer);
   timer = null;
 }
+function nextPuzzle() {
+  if (!chapter) return index + 1;
+  for (let i=1; i<=boards.length; i++) {
+    const next = (index + i) % boards.length;
+    if (!cleared.has(next)) return next;
+  }
+  return 0;
+}
 function choose(i) {
   pauseRoute();
+  cancelAnimationFrame(mechanismFrame);
   index = (i + boards.length) % boards.length;
   board = boards[index];
   n = board.size;
@@ -291,21 +388,45 @@ function choose(i) {
   walk = new Walkthrough(board);
   hint = false;
   motion = pointer = null;
-  byId('title').textContent = names[board.biome];
-  byId('number').textContent = 'Maze ' + number(index+1) + ' / ' + number(boards.length);
+  byId('title').textContent = board.title || names[board.biome];
+  byId('number').textContent = chapter ? 'Hanging Garden' : 'Maze ' + number(index+1) + ' / ' + number(boards.length);
   byId('island').selectedIndex = index;
   byId('guide').textContent = guides[board.biome];
   byId('size').textContent = n + ' × ' + n;
-  byId('code').textContent = board.code;
+  byId('code').textContent = board.code || '';
   byId('code').style.color = board.light ? '#fff5da' : '#483324';
   byId('vision').hidden = !board.light;
-  Array.from(byId('stops').children).forEach((dot,i) => dot.setAttribute('aria-current', i===index));
+  Array.from(byId('stops').children).forEach((dot,i) => {
+    dot.setAttribute('aria-current', i===index);
+    dot.classList.toggle('cleared', cleared.has(i));
+  });
   refresh();
+}
+
+function animateMechanisms() {
+  let last = performance.now();
+  const ms = 1000 / board.tickRate;
+  function step(now) {
+    const ticks = Math.floor((now - last) / ms);
+    if (ticks > 0) {
+      last += ticks * ms;
+      const wall = walk.wallLeft, bridge = walk.turnLeft;
+      walk.advance(ticks);
+      if (bridge && !walk.turnLeft) {
+        sound('gate');
+        refresh('Bridge locked. You can cross.');
+      } else if (wall && !walk.wallLeft) refresh('The wall is down.');
+      else if (!still) draw(now);
+    }
+    if (walk.waiting) mechanismFrame = requestAnimationFrame(step);
+  }
+  mechanismFrame = requestAnimationFrame(step);
 }
 
 function move(to) {
   if (walk.won) return;
   const [x,y] = world(walk.pearl);
+  const waiting = walk.waiting;
   const event = walk.move(to);
   if (!event) {
     refresh('That way is closed. Choose a connected tile.');
@@ -315,7 +436,7 @@ function move(to) {
   motion = still ? null : { x, y, time:performance.now(), jump };
   let message = '';
   if (gate) {
-    message = 'Passage open. The gold wall is down.';
+    message = board.bridge ? 'Switch activated.' : 'Passage open. The gold wall is down.';
     sound('gate');
   }
   if (jump) {
@@ -323,21 +444,27 @@ function move(to) {
     sound('jump');
   }
   if (picked) {
-    message += walk.crystals.size ? ' Crystal collected.' : ' All crystals collected.';
+    message += board.bridge ? ' A water lily opened.' : walk.crystals.size ? ' Crystal collected.' : ' All crystals collected.';
     sound(walk.crystals.size ? 'gem' : 'full');
   }
+  if (walk.waiting && !waiting) animateMechanisms();
   if (walk.won) {
     pauseRoute();
     hint = false;
+    if (chapter) {
+      cleared.add(index);
+      byId('stops').children[index].classList.add('cleared');
+    }
     sound('finish');
   }
   refresh(message.trim());
 }
 
 boards.forEach((item,i) => {
-  byId('island').add(new Option(number(i+1) + ' · ' + names[item.biome], i));
+  const id = chapter ? item.mazeNumber : i+1;
+  byId('island').add(new Option(number(id) + ' · ' + (item.title || names[item.biome]), i));
   const dot = document.createElement('button');
-  dot.setAttribute('aria-label','Maze ' + (i+1) + ', ' + names[item.biome]);
+  dot.setAttribute('aria-label','Maze ' + id + ', ' + (item.title || names[item.biome]));
   dot.onclick = () => choose(i);
   byId('stops').append(dot);
 });
@@ -351,9 +478,17 @@ byId('prev').onclick = () => choose(index-1);
 byId('next').onclick = () => choose(index+1);
 byId('restart').onclick = () => choose(index);
 byId('auto').onclick = () => {
-  if (walk.won) return choose(index+1);
+  if (walk.won) {
+    const next = nextPuzzle();
+    if (chapter && cleared.size === boards.length) cleared.clear();
+    return choose(next);
+  }
   if (timer) pauseRoute();
-  else timer = setInterval(() => move(route()[0]), 360);
+  else timer = setInterval(() => {
+    const next = route()[0];
+    if (Number.isInteger(next)) move(next);
+    else if (!walk.waiting) { pauseRoute(); refresh('No route from here. Restart the maze.'); }
+  }, 360);
   refresh();
 };
 byId('hint').onclick = () => {

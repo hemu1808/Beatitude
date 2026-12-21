@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.IO;
 using Beatitude.Core.GameState;
+using Beatitude.Core.MazeGeneration;
 using Beatitude.Core.GameState.States;
 using Beatitude.Gameplay.Camera;
 using Beatitude.Gameplay.Input;
@@ -534,7 +535,73 @@ namespace Beatitude.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator DuetTurnsTheDeckAndReplaysWithoutCreatingARace()
+        public IEnumerator HangingGardenFinaleSavesTheUnlockAndReplaysFromTheAtlas()
+        {
+            File.WriteAllText(Path.Combine(_directory, "save.json"),
+                "{'version':2,'progression':{'currentLevel':7,'highestUnlockedLevel':7,'unlockedBiomes':[0,1]}," +
+                "'settings':{'inputMode':'Keyboard'}}");
+            _keyboard = InputSystem.AddDevice<Keyboard>();
+            yield return LoadMain();
+            var root = Object.FindAnyObjectByType<ProjectLifetimeScope>().Container;
+            var plan = root.Resolve<JourneyPlan>();
+            var screens = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+            var level = Object.FindAnyObjectByType<GameplayLifetimeScope>().Container.Resolve<LevelController>();
+            var player = Object.FindAnyObjectByType<PlayerController>();
+            Submit(screens, "play");
+            foreach (var puzzle in GardenPuzzle.Sequence)
+            {
+                yield return WaitForPage(screens, "hud");
+                yield return null;
+                Assert.AreSame(puzzle, plan.ChapterPuzzle);
+                Assert.AreEqual(puzzle.Title, level.Duet.Title);
+                Assert.IsTrue(plan.Campaign);
+                for (int i = 0; i < level.Duet.Par && !level.IsCompleted; i++)
+                {
+                    if (level.Duet.Phase == GardenDuet.Stage.Turning || level.Gate?.IsActive == true && level.Gate.OpenProgress < 1f)
+                        for (int t = 0; t <= GardenDuet.TurnTicks; t++) yield return new WaitForFixedUpdate();
+                    var target = level.HintPath()[1];
+                    player.TeleportTo(new Vector3(target.X, 0, target.Y), target);
+                    level.OnPlayerEnteredCell(target);
+                }
+                yield return WaitForPage(screens, "result");
+                Assert.AreEqual(puzzle.Code, plan.Mastery.Atlas[puzzle.Index]);
+                Assert.AreEqual(puzzle.Index + 1, root.Resolve<IProgressionService>().CurrentLevel);
+                Assert.IsNull(plan.Race.Board);
+                Assert.AreEqual(puzzle.Finale ? "Enter Crystal Cavern" : "Next maze", screens.Q<Button>("continue").text);
+                Submit(screens, "continue");
+            }
+            yield return WaitForPage(screens, "hud");
+            yield return null;
+            Assert.IsNull(level.Duet);
+            Assert.AreEqual((int)BiomeType.Crystal, plan.Race.Board.Biome);
+            yield return LoadMain();
+            var reloaded = Object.FindAnyObjectByType<ProjectLifetimeScope>().Container;
+            var current = reloaded.Resolve<JourneyPlan>();
+            Assert.AreEqual(10, reloaded.Resolve<IProgressionService>().CurrentLevel);
+            screens = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+            Submit(screens, "chapter");
+            Submit(screens, "previous-island");
+            var replay = (Button)screens.Q("island-mazes")[4];
+            Assert.AreEqual("10", replay.text);
+            Assert.IsTrue(replay.enabledInHierarchy);
+            using (var submit = NavigationSubmitEvent.GetPooled())
+            {
+                submit.target = replay;
+                replay.SendEvent(submit);
+            }
+            yield return WaitForPage(screens, "hud");
+            Assert.IsTrue(current.StandaloneGarden);
+            Assert.AreEqual(GardenPuzzle.Bells.Title, current.Duet.Title);
+            Assert.AreEqual(10, reloaded.Resolve<IProgressionService>().CurrentLevel);
+        }
+
+        [UnityTest]
+        public IEnumerator DuetTurnsTheDeckAndReplaysWithoutCreatingARace() => PlayGarden(false);
+
+        [UnityTest]
+        public IEnumerator BellGardenLowersTheWallAndKeepsTheSelectedPuzzleOnReplay() => PlayGarden(true);
+
+        private IEnumerator PlayGarden(bool bells)
         {
             File.WriteAllText(Path.Combine(_directory, "save.json"),
                 "{\"version\":1,\"progression\":{\"currentLevel\":0},\"settings\":{\"inputMode\":\"Keyboard\"}}");
@@ -542,7 +609,7 @@ namespace Beatitude.Tests.PlayMode
             yield return LoadMain();
             var screens = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
             Submit(screens, "challenges");
-            Submit(screens, "garden-duet");
+            Submit(screens, bells ? "bell-garden" : "garden-duet");
             yield return WaitForPage(screens, "hud");
             yield return null;
             var scope = Object.FindAnyObjectByType<GameplayLifetimeScope>().Container;
@@ -552,8 +619,18 @@ namespace Beatitude.Tests.PlayMode
             Assert.IsTrue(stops.activeSelf);
             var initial = deck.localRotation;
             var player = Object.FindAnyObjectByType<PlayerController>();
-            for (int i = 0; i < 16 && !level.IsCompleted; i++)
+            string title = bells ? "Bell Garden" : "Garden Duet";
+            Assert.AreEqual(title, level.Duet.Title);
+            var door = bells ? GameObject.Find("Sun gate") : null;
+            if (bells) Assert.IsTrue(door.activeSelf);
+            for (int i = 0; i < level.Duet.Par && !level.IsCompleted; i++)
             {
+                if (bells && level.Gate.IsActive && level.Gate.OpenProgress < 1f)
+                {
+                    for (int t = 0; t <= GardenDuet.GateTicks; t++) yield return new WaitForFixedUpdate();
+                    yield return null;
+                    Assert.IsFalse(door.activeSelf);
+                }
                 if (level.Duet.Phase == GardenDuet.Stage.Turning)
                 {
                     for (int t = 0; t <= GardenDuet.TurnTicks; t++) yield return new WaitForFixedUpdate();
@@ -571,7 +648,9 @@ namespace Beatitude.Tests.PlayMode
             Submit(screens, "race-again");
             yield return WaitForPage(screens, "hud");
             yield return null;
-            Assert.AreEqual(GardenDuet.Stage.Collect, level.Duet.Phase);
+            Assert.AreEqual(title, level.Duet.Title);
+            Assert.AreEqual(bells ? GardenDuet.Stage.Switch : GardenDuet.Stage.Collect, level.Duet.Phase);
+            if (bells) Assert.IsTrue(door.activeSelf);
             Assert.IsTrue(stops.activeSelf);
             Assert.AreEqual(0f, Quaternion.Angle(initial, deck.localRotation), .01f);
         }

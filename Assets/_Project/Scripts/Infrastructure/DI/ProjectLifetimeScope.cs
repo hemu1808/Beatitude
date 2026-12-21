@@ -221,7 +221,7 @@ namespace Beatitude.Infrastructure.DI
                 var difficulty = r.Resolve<IDifficultyProvider>();
                 return new LevelCompleteState(async _ =>
                 {
-                    if (plan.Duet != null || plan.Practicing) return;
+                    if (plan.StandaloneGarden || plan.Practicing) return;
                     if (plan.Campaign) await plan.PrepareCampaignAsync(difficulty.GetNextMazeSettings());
                     await progression.SaveAsync();
                 });

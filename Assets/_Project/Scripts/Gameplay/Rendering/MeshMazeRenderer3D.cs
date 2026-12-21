@@ -73,7 +73,7 @@ namespace Beatitude.Gameplay.Rendering
         public void SetBridge(GardenDuet duet)
         {
             _duet = duet;
-            Mark(GardenDuet.Plate, new Color(1f, .69f, .21f));
+            Mark(duet.BridgePlate, new Color(1f, .69f, .21f));
         }
 
         public void TickBridge(bool reducedMotion)
@@ -81,12 +81,13 @@ namespace Beatitude.Gameplay.Rendering
             if (_duet != null) _bridge?.Pose(_duet, reducedMotion);
         }
 
-        public void SetGate(MazeCell a, MazeCell b, MovingWallMechanism gate)
+        public void SetGate(MazeCell a, MazeCell b, MovingWallMechanism gate, MazeCell? remote = null)
         {
             _gate = gate;
             _gateA = a;
             _gateB = b;
-            Mark(a, new Color(1f, 0.69f, 0.21f));
+            if (remote.HasValue) Mark(remote.Value, new Color(.10f, .78f, .88f));
+            else Mark(a, new Color(1f, 0.69f, 0.21f));
         }
 
         private bool GateEdge(MazeCell cell, int dx, int dy)
@@ -213,7 +214,7 @@ namespace Beatitude.Gameplay.Rendering
             if (_duet != null)
             {
                 _bridge ??= new GardenBridgeView(transform, _sharedDefaultMaterial);
-                _bridge.Show(_cellSize);
+                _bridge.Show(_cellSize, _duet.BridgePivot);
                 TickBridge(false);
             }
 
@@ -356,8 +357,8 @@ namespace Beatitude.Gameplay.Rendering
                 if (!_cellStates.ContainsKey(cell)) _cellStates[cell] = CellVisualState.Default;
                 Vector3 center = new Vector3(cell.X * _cellSize, 0f, cell.Y * _cellSize);
 
-                bool water = _duet != null && cell.Y == GardenDuet.Pivot.Y;
-                bool bridgeEdge = _duet != null && (cell == GardenDuet.Plate || cell == GardenDuet.Pivot);
+                bool water = _duet != null && cell.Y == _duet.BridgePivot.Y;
+                bool bridgeEdge = _duet != null && (cell == _duet.BridgePlate || cell == _duet.BridgePivot);
                 Color cellColor = water ? new Color(.06f, .44f, .51f) : palette.PathColor;
                 if (cell == startCell) cellColor = palette.StartTile;
                 else if (cell == endCell) cellColor = palette.EndTile;

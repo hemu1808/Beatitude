@@ -48,6 +48,7 @@ canvas:focus-visible{outline-offset:-5px}
 #stops button{border:0;min-width:20px;padding:0;position:relative;background:transparent}
 #stops button:before{content:"";display:inline-block;width:8px;height:8px;transform:rotate(45deg);background:#d8ccba}
 #stops button[aria-current=true]:before{width:12px;height:12px;background:var(--gold)}
+#stops button.cleared:before{background:#087b77;box-shadow:inset 0 0 0 2px var(--paper);outline:1px solid #087b77}
 #stops button:hover:before{background:var(--ink)}
 footer{border-top:1px solid var(--line);padding:19px 0 22px;color:var(--sub);gap:18px;font-size:13px}
 footer p:last-child{text-align:right}

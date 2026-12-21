@@ -106,6 +106,38 @@ namespace Beatitude.Tests.EditMode.Scoring
         }
 
         [Test]
+        public void PracticingTheFinaleNeverUnlocksTheNextChapter()
+        {
+            var progress = _save.CurrentData.Progression;
+            progress.CurrentLevel = 9;
+            var data = _plan.Create(9, DifficultySettings.CreateDefault());
+            _plan.Race.Begin(data);
+            var grid = _level.StartLevel(data);
+            _level.ConfigureFeatures(cell => new Vector3(cell.X, 0, cell.Y));
+            _body.BindMazeGrid(grid);
+            _body.ResetAt(new Vector2(3, 0));
+            _plan.BindPractice(_level, _body);
+            Assert.IsTrue(_plan.Practice.Mark());
+            Assert.IsFalse(_plan.Campaign);
+            _plan.RequestHint();
+            for (int i = 0; i < _plan.Duet.Par && !_level.IsCompleted; i++)
+            {
+                Advance(GardenDuet.TurnTicks);
+                Enter(_level.HintPath()[1]);
+            }
+            Assert.IsTrue(_level.IsCompleted && _finish.Practice);
+            _plan.AwardClear(_finish);
+            _plan.Complete(data.Seed, 1f);
+            Assert.AreEqual(9, progress.CurrentLevel);
+            Assert.AreEqual(GardenPuzzle.Bells.Code, progress.AttemptBoard);
+            Assert.IsFalse(progress.AttemptHint);
+            Assert.IsFalse(progress.UnlockedBiomes.Contains(2));
+            Assert.AreEqual(0, _plan.Mastery.Atlas.Count);
+            Assert.IsTrue(_plan.Practice.Retry());
+            Assert.AreEqual(GardenDuet.Stage.Switch, _plan.Duet.Phase);
+        }
+
+        [Test]
         public void ChangingSelectionImmediatelyInvalidatesOldCheckpointBeforeNextGridLoads()
         {
             Begin();
@@ -143,6 +175,62 @@ namespace Beatitude.Tests.EditMode.Scoring
             Assert.IsTrue(_plan.Practice.Retry());
             Assert.IsFalse(_level.IsCompleted);
             Assert.IsFalse(_plan.HintActive);
+        }
+
+        [Test]
+        public void BellGardenRestoresBothMechanismsAndWaitsForTheExactOpeningTicks()
+        {
+            var board = GardenBoard.Bells();
+            _plan.SelectGarden(board);
+            Begin();
+            var puzzle = _plan.Duet;
+            var door = puzzle.Door.Value;
+            var grid = _level.CurrentGrid;
+            var practice = _plan.Practice;
+            Assert.IsTrue(practice.Mark());
+            void ApproachSwitch()
+            {
+                var path = new MazeSolver().SolveFrom(grid, CurrentCell, door.trigger).GetOrElse(null);
+                for (int i = 1; i < path.Count; i++) Enter(path[i]);
+            }
+
+            ApproachSwitch();
+            Advance(GardenDuet.GateTicks);
+            Assert.IsTrue(grid.IsConnected(door.a, door.b));
+            Assert.IsTrue(practice.Retry());
+            Assert.AreEqual(GardenDuet.Stage.Switch, puzzle.Phase);
+            Assert.IsFalse(grid.IsConnected(door.a, door.b));
+            Assert.IsFalse(_level.Gate.IsActive);
+
+            Assert.AreEqual(0, puzzle.CollectedMask);
+            ApproachSwitch();
+            Advance(8);
+            Assert.IsTrue(practice.Mark());
+            Advance(GardenDuet.GateTicks);
+            Assert.IsTrue(practice.Retry());
+            Assert.AreEqual(8f / GardenDuet.GateTicks, _level.Gate.OpenProgress);
+            Advance(GardenDuet.GateTicks - 9);
+            Assert.IsFalse(grid.IsConnected(door.a, door.b));
+            _level.Tick();
+            Assert.IsTrue(grid.IsConnected(door.a, door.b));
+
+            for (int step = 0; step < puzzle.Par && puzzle.Phase != GardenDuet.Stage.Turning; step++)
+                Enter(_level.HintPath()[1]);
+            Assert.AreEqual(GardenDuet.Stage.Turning, puzzle.Phase);
+            Advance(13);
+            Assert.IsTrue(practice.Mark());
+            Advance(GardenDuet.TurnTicks);
+            Assert.IsTrue(grid.IsConnected(puzzle.BridgePivot, puzzle.BridgeLanding));
+            Assert.AreEqual(3, puzzle.CollectedMask);
+            Assert.IsTrue(practice.Retry());
+            Assert.AreEqual(3, puzzle.CollectedMask);
+            Assert.IsTrue(grid.IsConnected(door.a, door.b));
+            Assert.IsFalse(grid.IsConnected(puzzle.BridgePivot, puzzle.BridgeLanding));
+            Advance(GardenDuet.TurnTicks - 14);
+            Assert.IsFalse(grid.IsConnected(puzzle.BridgePlate, puzzle.BridgePivot));
+            _level.Tick();
+            Assert.IsTrue(grid.IsConnected(puzzle.BridgePlate, puzzle.BridgePivot));
+            Assert.IsTrue(grid.IsConnected(puzzle.BridgePivot, puzzle.BridgeLanding));
         }
 
         [Test]

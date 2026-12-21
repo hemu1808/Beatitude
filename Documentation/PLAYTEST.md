@@ -1,4 +1,4 @@
-﻿# Beatitude internal playtest • 20 December 2026
+﻿# Beatitude internal playtest • 21 December 2026
 
 ## What to play
 
@@ -14,7 +14,7 @@ Daily maze uses a seven by seven Garden board shared by UTC date. A run keeps th
 | Obsidian Void | 16 | The pearl lights connected passages. The violet portal jumps forward once and the return path stays open |
 | Cloud Citadel | 21 | The teal platform turns between open paths and pushes while aligned. Amber slows the pearl |
 
-The five chapters repeat. Adaptive boards are capped at 12 cells per side for readability. After the first five, the campaign ranks seven layouts using distance, forks, turns, branch depth, crystal detours and mechanisms. Try restarting twice or asking for a hint, then finishing quickly. Neither should increase difficulty. Leave for a daily challenge and return to check that the same campaign board is waiting. The current size cap, time targets and feedback effects are tuning choices pending observed play. These are initial biome mechanics with shared architecture and palette changes. Each biome still needs an art and game-feel review on a phone.
+The five chapters repeat. Adaptive boards are capped at 12 cells per side for readability. For generated mazes after the first five, the campaign ranks seven layouts using distance, forks, turns, branch depth, crystal detours and mechanisms. Try restarting twice or asking for a hint, then finishing quickly. Neither should increase difficulty. Leave for a daily challenge and return to check that the same campaign board is waiting. The current size cap, time targets and feedback effects are tuning choices pending observed play. These are initial biome mechanics with shared architecture and palette changes. Each biome still needs an art and game-feel review on a phone.
 
 ## Haptics on a phone
 
@@ -38,6 +38,46 @@ The five chapters repeat. Adaptive boards are capped at 12 cells per side for re
 5. Toggle **Larger text** and **High contrast** separately and together. Check the menu, HUD, Pause, Controls, results and replay in portrait and short landscape. Make sure every action is reachable, the maze remains legible after resuming and both options survive a relaunch.
 6. In the Unity Profiler, watch `Beatitude.BoardEffects.Upload` on a stationary board with Reduce Motion enabled. It should disappear on unchanged frames and return after a hint, portal use or wind turn. Check animated weather, wake, hints and portal rings after switching back. Record CPU time and allocations on device before drawing performance conclusions.
 
+## Hanging Garden campaign
+
+Mazes 6 and 7 are adaptive. On the first visit to Hanging Garden, the next three slots teach the crossing in stages. A valid generated board saved by an earlier version stays in its original slot.
+
+| Maze | Puzzle | What to try | Direct | All crystals |
+|---|---|---|---:|---:|
+| 8 | Garden Duet | Collect both southern notes in either order, then turn the deck. | 16 | 16 |
+| 9 | Reed Court | Move right to the switch. Return left to the open gate and find the southern crystal. After crossing, turn right for the optional crystal or left for the arch. | 21 | 25 |
+| 10 | Bell Garden | Find the remote switch and both southern crystals. The third crystal is northwest of the landing. | 31 | 39 |
+
+1. Continue a journey from maze 8. Confirm the menu names the next puzzle. Ask for a hint, restart, save and reopen. The puzzle, retry count and assistance history should persist. Repeat with an older save that already has a generated maze in this slot. Confirm its original layout remains playable.
+2. Clear each puzzle. Verify **Next maze** advances only one slot. Use **Play again** from results and finish the replay. Confirm the next campaign slot and mastery remain unchanged. These puzzles have no race ghost or copyable B1 code.
+3. During Bell Garden, finish in practice and verify that Crystal Cavern stays locked. Restart normally and finish. Expect **Hanging Garden complete** and **Enter Crystal Cavern**. Continue, reopen the game and verify maze 11 is still selected.
+4. Open the map, return to Hanging Garden and replay maze 10. Check that the original layout opens and the next journey board stays at 11. Launch an independent replay from **Challenges → Reed Court**. Check that its wall closes on restart.
+
+For the offline walkthrough, open `artifacts/HangingGarden.html` after portable validation. Complete the three puzzles in any order. The next button should lead to an uncleared puzzle. **Replay chapter** resets the three progress markers. Browser progress lasts for the page session.
+
+## Maze Designer and Bell Garden
+
+### Play Bell Garden
+
+1. Open **Challenges → Bell Garden**. Visit the gold plate before collecting the southern crystals. The bridge should stay closed. Try reaching the eastern crystal before hitting the blue switch on the west bank.
+2. Step on the blue switch. The eastern wall should open after 25 active ticks (0.50 seconds). Pick up both southern crystals and return to the gold plate. The bridge should connect on tick 37 (0.74 seconds). Check that hints never cross a moving barrier early.
+3. Finish directly in 31 moves with two crystals. Restart, enable the route via crystals and visit the northwestern crystal before the arch. Expect 39 moves and three open water lilies. Confirm the run leaves campaign progress, streaks and race records unchanged.
+4. Try **Practice here** during the wall slide and again during the turn. Retry after each mechanism completes. Check the positions, remaining movement, collision, hints and flowers against the checkpoint. Repeat with Reduce motion enabled.
+
+### Edit and share a Garden layout
+
+1. Open **Beatitude → Maze Designer** in the Unity Editor. Select **Bell Garden**. Step through **Direct** and **All crystals**. Confirm 31 and 39 moves, 43 reachable floor cells and a difficulty estimate for the fully open layout.
+2. Use **Crystal** on the gold plate. Expect an overlap warning and disabled export. Undo, redo and undo again. With **Switch**, move the switch to the bottom right cell behind its own wall. Expect an unreachable arch. Undo to recover the valid board.
+3. Use **Passage** or **Wall** on a pair of adjacent bank cells. Escape cancels a pending pair. **Bridge** moves the crossing and its gold plate together. Keep at least one crystal south of the river and leave a route to every floor cell before the finish.
+4. Use **Export...** to save a `BG1` text file, select a different template, then use **Open...** to reload the file. Compare the paths, markers and route lengths. Opening a malformed or unsolvable file should leave the current draft intact.
+5. **Add to Challenges** writes the single Workshop slot at `Assets/_Project/Resources/Sanctuary/Workshop.txt`. Open **Challenges** on the next play session. Confirm the saved board loads and restarting restores its initial state. The designer prompts before replacing an existing slot.
+
+To preview an exported file outside Unity, replace `path/to/layout.txt` with its path. Omit the last argument to preview all three built-in gardens. Open the resulting HTML file in a browser.
+
+```powershell
+dotnet run --project Tools/MazePreview/MazePreview.csproj -c Release -- artifacts/Workshop.html --gardens path/to/layout.txt
+```
+
 ## Garden Duet
 
 1. Choose **Challenges → Garden Duet**. Try the gold plate before collecting either crystal. The bridge should stay closed. Try again with one crystal.
@@ -60,7 +100,7 @@ The five chapters repeat. Adaptive boards are capped at 12 cells per side for re
 
 ## Browser walkthrough
 
-Open `artifacts/Beatitude.html` after a portable run, or extract the **beatitude-mazes** artifact from Code Quality. The single file includes all five sample challenges, the route maps and audio cues. Use **Sound off** to turn the chimes on. Try the arrow keys, WASD, a tap on a connected cell or a swipe. **Hint** stays on until toggled. **Follow route** heads to the arch. Enable **Route via crystals** to take the shortest route through all remaining crystals first. Pause it or move manually to explore. **Restart** resets the gate, portal, crystals and lantern memory.
+Open `artifacts/Beatitude.html` after a portable run, or extract the **beatitude-mazes** artifact from Code Quality. The single file includes five sample challenges, Garden Duet, Reed Court, Bell Garden, the route maps and audio cues. Use **Sound off** to turn the chimes on. Try the arrow keys, WASD, a tap on a connected cell or a swipe. **Hint** stays on until toggled. **Follow route** heads to the arch. Enable **Route via crystals** to take the shortest route through all remaining crystals first. Pause it or move manually to explore. **Restart** resets the gate, portal, crystals and lantern memory.
 
 To export the two Garden scoring examples into one file, run this from the repository root with .NET 8.
 
@@ -165,6 +205,20 @@ Run `./Tools/test-managed.ps1 -FullSweep` for all 16,000 configurations. Without
 `RaceRegressionTests` schedules the opening route at 5, 30, 60, 90 and 120 FPS. It checks completion ticks, elapsed time, moves and encoded ghost data using the managed physics body and level. For each generated board, a forward search tracks collected crystals, gate access and one-use portal state independently of the route planner. It verifies legal direct and collection walks, then drives cell events with the time target met to isolate the scoring rule. The route check does not measure how fast a person can roll the pearl.
 
 ## Validation evidence
+
+### 21 December 2026 — Hanging Garden campaign
+
+- All 417 managed tests passed, including the 16,000-board sweep. Managed physics completed both routes for mazes 8–10 and advanced to the generated Crystal Cavern board. Tests covered the exact layouts, atlas entries, practice and replay isolation, retry and hint history, save reloads and older generated boards in the three slots.
+- All 240 portable tests, 20 Node tests and ten rendered audio checks passed. Static checks covered 340 GUIDs and 219 literal UI references. The twelve assemblies compiled, and the runtime compiled separately with Android, iOS and WebGL symbols.
+- Chrome completed the three full collection routes in 16, 25 and 39 moves. After **Replay chapter**, starting at the finale took 31 moves and led to the first uncleared puzzle. No script errors appeared. Layout checks included 1180×876, 320×700, 768×1024, 844×390 and 390×844.
+- The Main scene test covers the chapter, save reload and map replay. Unity 6000.6.10f1 exited with license error 198 before PlayMode. Scene behavior, native builds, device input and performance remain unverified.
+
+### 21 December 2026 — Maze Designer and Bell Garden
+
+- All 404 managed tests passed, including the 16,000-board regression sweep. Managed steering reached Bell Garden's arch in 31 moves directly and 39 with all crystals. Tests exercised mid-slide and mid-turn practice restores, both template round trips, unreachable switches, overlaps and a crystal beyond the arch.
+- The portable run passed all 237 tests, 18 Node tests and ten rendered audio checks. Static checks covered 339 GUIDs and 218 literal UI references. All twelve assemblies compiled against Unity references. Separate runtime compilations with Android, iOS and WebGL symbols passed. Platform builds and device tests remain open.
+- Chrome loaded the offline gardens at 1180×876 and 390×844. The phone-sized viewport had no horizontal overflow. **Route via crystals → Follow route** completed Bell Garden with three crystals in 39 moves. Restart and switching to Garden Duet succeeded without script errors. A valid custom file generated a single playable preview. An overlapping marker was rejected without overwriting the previous HTML.
+- Unity 6000.6.10f1 exited with code 198 in an isolated PlayMode attempt because the Editor license was unavailable. The designer window, Main scene, rendered mechanisms, live physics and physical phone input still need verification.
 
 ### 20 December 2026 — reproducible timing and route checks
 

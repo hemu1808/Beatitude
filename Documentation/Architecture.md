@@ -51,15 +51,27 @@ Optional `largerText` and `highContrast` booleans in version 2 settings default 
 
 `BoardEffects` reuses triangle indices and normals until the topology or rain batch changes. With Reduce Motion enabled the upload runs only after invalidation, such as a changed hint path, portal use or a new wind direction. The Profiler marker is `Beatitude.BoardEffects.Upload`.
 
-### Garden Duet
+### Authored gardens
 
-`JourneyPlan.SelectDuet` selects a standalone authored puzzle. `GardenDuet` constructs the two banks, registers two notes and computes par by comparing both collection orders. The closed grid has no path to the arch. Hints solve one reachable objective at a time. Collecting both notes arms the plate. The first visit after arming starts a 37-tick turn. The last tick connects both banks through the pivot and triggers one musical answer. Collision and hints read the same graph.
+`GardenBoard` defines a 5×5 to 12×12 square with two banks and a single bridge. The start and at least one crystal live on the south bank. The arch lives on the north bank. Up to five crystals, an optional south switch and one sliding wall can be placed. `GardenDesigner` edits copies of Garden Duet, Reed Court and Bell Garden or a blank board. **Add to Challenges** saves a single optional `Resources/Sanctuary/Workshop.txt` asset.
 
-`GardenBridgeView` reuses the deck and stop meshes. It reads simulation progress and skips intermediate rotation with reduced motion. The audio callback never decides when to connect cells. This mode has no B1 code, recording, online submission or progression reward. A restart recreates the grid and clears all notes.
+The unranked text format is `BG1|size|start|exit|bridgeColumn|switch|gateA|gateB|notes|paths`. Cell IDs start at zero in the southwest and increase east first. The switch and gate fields use `-1` when absent. Notes are comma-separated IDs. Each path digit holds the east (1) and north (2) bits for one cell. The bridge and gate own their connections. Import and export both require a valid board. Generated B1 challenges use their existing format.
+
+`GardenReport` searches by cell, collected crystal mask and switch state. A breadth-first search measures the shortest direct and full collection routes. Entering the arch ends a route, so a crystal accessible only through the arch invalidates the board. The report also checks marker conflicts and reachable floor cells. Difficulty uses `MazeDifficultyAnalyzer` on the fully open layout. Waits affect elapsed time but add no moves to par.
+
+`JourneyPlan.SelectGarden` selects a standalone puzzle. Campaign selection uses the same layouts. `GardenDuet` copies the layout and registers its notes. The optional switch latches once, and `MovingWallMechanism` connects the wall edge on tick 25. Generated walls keep their original timing. All south notes and the switch, when present, arm the gold plate. Entering it starts a 37-tick turn. The last tick connects both bridge edges and cues the musical response. Hints use the shared solver and stop at any edge still closed in the collision grid. Practice restores the mechanism progress, connections and pickups.
+
+`GardenBridgeView` reuses the deck, stops and lily meshes. The flowers change with the pickup mask and bridge lock, including on rewind. Reduced motion skips intermediate deck rotation. The offline walkthrough uses exported next steps from the same solver with discrete movement. All authored gardens run without race recording or online submission. Only campaign clears award progression.
 
 ### Campaign generation
 
-The first five boards are fixed. Later campaign boards use a deterministic ranking of seven seeds within the chapter size limit. Route length, forks, turns, branch depth, crystal detours and mechanisms contribute to rank. Hints and retries temper the difficulty adjustment on completion. The selected board code, retries and hint history travel with the current level at save time. Daily boards and challenges retain their own seeds.
+The first five boards are fixed. During the first Hanging Garden chapter, mazes 6 and 7 use generated layouts. `GardenPuzzle.Sequence` defines mazes 8–10. Garden Duet teaches the bridge, Reed Court introduces the switch and optional detour, and Bell Garden combines both mechanics. Later visits to the biome use generated boards.
+
+The zero-based slots 7–9 use `G1-DUET`, `G1-REEDS` and `G1-BELLS` in `Progression.AttemptBoard` and `Mastery.Atlas`. A valid saved B1 board for the slot's biome and size cap takes priority during upgrades. The atlas accepts each G1 identity only in its matching slot. Tests pin the exact serialized paths, markers and par values. Keep the corresponding layouts available when introducing new revisions.
+
+`JourneyPlan.ChapterPuzzle` distinguishes campaign play from a standalone Garden selection. A campaign clear records progression, awards mastery, prepares the next slot and saves it before results. Preparing the next slot leaves the completed puzzle available to **Play again**. Both that action and the atlas launch standalone replays. Practice, replays and Workshop puzzles leave the journey unchanged.
+
+Generated campaign boards after maze 5 use a deterministic ranking of seven seeds within the chapter size limit. Route length, forks, turns, branch depth, crystal detours and mechanisms contribute to rank. Hints and retries temper the difficulty adjustment on completion. The selected board code, retries and hint history travel with the current level at save time. Daily boards and challenges retain their own seeds.
 
 ### Persistence and compatibility
 

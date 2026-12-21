@@ -137,7 +137,7 @@ namespace Beatitude.Gameplay.Level
         {
             _checkpoint = null;
             _currentLevelData = levelData ?? new LevelData();
-            _currentGrid = Duet?.Reset() ?? _loader.BuildMaze(_currentLevelData);
+            _currentGrid = _loader.BuildMaze(_currentLevelData);
             var metrics = _difficultyAnalyzer.Analyze(_currentGrid);
             _optimalLength = Duet?.Par ?? Math.Max(0, metrics.OptimalPathLength - 1);
 
@@ -151,14 +151,13 @@ namespace Beatitude.Gameplay.Level
             _iceCells.Clear();
             _sandCells.Clear();
             _mechanisms.Clear();
-            Features = new MazeFeatures(_currentGrid, _currentLevelData.Biome);
+            Features = Duet != null ? new MazeFeatures() : new MazeFeatures(_currentGrid, _currentLevelData.Biome);
             _featuresBound = false;
             Gate = null;
             Wind = null;
             _crystalRoute = null;
             _crystalHint.Clear();
-            _crystals = Duet?.RegisterNotes(_collectibleRegistry) ??
-                _loader.PlaceCrystals(_currentGrid, _currentLevelData, _collectibleRegistry, Features);
+            _crystals = _loader.PlaceCrystals(_currentGrid, _currentLevelData, _collectibleRegistry, Features);
 
             _combo.ResetAll();
             ElapsedTicks = 0;
@@ -181,7 +180,7 @@ namespace Beatitude.Gameplay.Level
                 CollectiblesTotal = _collectibleRegistry.TotalCount,
                 Width = _currentGrid.Width,
                 Height = _currentGrid.Height,
-                Algorithm = Duet != null ? "Garden Duet" : algo.Name,
+                Algorithm = Duet?.Title ?? algo.Name,
                 Seed = _currentLevelData.Seed,
                 DifficultyScore = metrics.NormalizedScore
             });
@@ -195,7 +194,13 @@ namespace Beatitude.Gameplay.Level
             if (_featuresBound) return Features;
             if (_currentGrid == null) throw new InvalidOperationException("Start the maze before placing mechanisms.");
             var features = Features;
-            if (features.Gate.HasValue)
+            if (Duet?.Door is { } door)
+            {
+                Gate = new MovingWallMechanism("bell", _currentGrid, door.a, door.b, openingTicks: GardenDuet.GateTicks);
+                RegisterMechanism(new PressurePlateMechanism("bell-switch", door.trigger, new IMechanism[] { Gate }, tickLinked: false));
+                RegisterMechanism(Gate);
+            }
+            else if (features.Gate.HasValue)
             {
                 var (trigger, wall) = features.Gate.Value;
                 Gate = new MovingWallMechanism("vine", _currentGrid, trigger, wall);
@@ -306,10 +311,10 @@ namespace Beatitude.Gameplay.Level
                 _isCompleted = true;
                 // Only the actual pickups choose the objective. Compass and speed records keep direct par.
                 int scoringPar = _optimalLength;
-                if (Duet == null && _crystals.Count > 0 && _crystals.Count <= MazeChallenge.MaxCrystals &&
+                if (_crystals.Count > 0 && _crystals.Count <= MazeChallenge.MaxCrystals &&
                     _collectibleRegistry.CollectedCount == _crystals.Count)
                 {
-                    int fullPar = CollectionRoute.FullCollectionMoves;
+                    int fullPar = Duet?.CollectionPar ?? CollectionRoute.FullCollectionMoves;
                     if (fullPar > 0) scoringPar = fullPar;
                 }
                 ScoreRecord record = _evaluator.EvaluateCompletion(
@@ -350,7 +355,7 @@ namespace Beatitude.Gameplay.Level
         public IReadOnlyList<MazeCell> HintPath(bool viaCrystals = false)
         {
             if (_currentGrid == null || _isCompleted) return Array.Empty<MazeCell>();
-            if (Duet != null) return Duet.Hint(_lastPlayerCell);
+            if (Duet != null) return Duet.Hint(_lastPlayerCell, viaCrystals);
             if (viaCrystals && _crystals.Count <= MazeChallenge.MaxCrystals)
             {
                 bool activated = Gate?.IsActive == true || (Features.Portal.HasValue && !HasActivePortal);
@@ -373,6 +378,12 @@ namespace Beatitude.Gameplay.Level
 
         private void OpenGate(PressurePlateMechanism plate)
         {
+            if (Duet != null)
+            {
+                plate.Activate();
+                _audioService?.PlayOneShot(AudioEvents.Collect_Key);
+                return; // The authored par already accounts for the switch detour.
+            }
             // A passage back toward the start cannot shorten the approach to its own switch.
             var cell = plate.TriggerCell;
             int approach = _solver.GetPathLength(_currentGrid, _currentGrid.StartCell.GetOrElse(cell), cell);

@@ -16,6 +16,9 @@ namespace Beatitude.Gameplay.Level
         public bool HasFloorMarker(MazeCell cell) => cell == Gate?.plate || cell == Ice ||
             cell == Portal?.entry || cell == Portal?.landing || cell == Wind?.pivot || cell == Sand;
 
+        // Authored layouts specify their own mechanisms instead of deriving them from a B1 path.
+        internal MazeFeatures() { }
+
         public MazeFeatures(MazeGrid grid, BiomeType biome)
         {
             if (biome == BiomeType.Stone) return;

@@ -24,6 +24,9 @@
                 <ui:ScrollView name="challenge-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
                     <ui:Button name="open-online" text="Weekly race &amp; online" class="secondary" />
                     <ui:Button name="garden-duet" text="Garden Duet · Musical bridge" class="secondary" />
+                    <ui:Button name="reed-court" text="Reed Court · Remote switch" class="secondary" />
+                    <ui:Button name="bell-garden" text="Bell Garden · Linked gates" class="secondary" />
+                    <ui:Button name="workshop" text="Workshop · Custom garden" class="secondary hidden" />
                     <ui:Label text="Create a maze or enter a friend’s code." class="body" />
                     <ui:VisualElement class="code-row">
                         <ui:TextField name="challenge-code" max-length="40" />

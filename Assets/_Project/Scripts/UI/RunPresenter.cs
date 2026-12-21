@@ -83,9 +83,7 @@ namespace Beatitude.UI
                 await _machine.ReplaceStateAsync<GameplayState>();
                 return;
             }
-            if (_plan.Duet != null) _plan.SelectDuet();
-            else if (_plan.Race.Board != null) _plan.SelectChallenge(_plan.Race.Board, _plan.Race.Rival);
-            else return;
+            if (!_plan.SelectReplay()) return;
             await _machine.ReplaceStateAsync<GameplayState>();
         }
 
@@ -129,7 +127,8 @@ namespace Beatitude.UI
             bool failed = _machine.CurrentState is LevelCompleteState state && state.SaveFailed;
             _shell.Q<Label>("save-status").EnableInClassList("hidden", !failed);
             _shell.Q<Label>("save-status").text = "Could not save progress. Free some space and retry.";
-            _shell.Q<Button>("continue").text = failed ? "Retry save" : _plan.Campaign ? "Next maze" : "Finish";
+            _shell.Q<Button>("continue").text = failed ? "Retry save" : !_plan.Campaign ? "Finish" :
+                _plan.ChapterPuzzle?.Finale == true ? "Enter Crystal Cavern" : "Next maze";
             _shell.Q<Button>("review-result").EnableInClassList("hidden", race.Finished?.Ghost == null);
             _shell.Q<Button>("race-again").SetEnabled(!failed);
             _shell.Q<Button>("home").EnableInClassList("hidden", !_plan.Campaign);
@@ -140,7 +139,9 @@ namespace Beatitude.UI
         private string DescribeRecord(MazeRace race)
         {
             if (_plan.Practicing) return "Practice complete   ·   Unranked";
-            if (_plan.Duet != null) return "Duet complete   ·   Unranked";
+            if (_plan.ChapterPuzzle != null) return _plan.ChapterPuzzle.Finale
+                ? "Hanging Garden complete" : $"Maze {_plan.ChapterPuzzle.Index + 1:00} complete";
+            if (_plan.Duet != null) return "Puzzle complete   ·   Unranked";
             if (race.Assisted) return "Assisted clear   ·   Unranked";
             if (race.Previous == null) return "First clear on this board";
             return race.Improved
@@ -156,7 +157,7 @@ namespace Beatitude.UI
             return race.Previous == null ? "Race your time" : "Race again";
         }
 
-        private string Title(int index) => _plan.Practicing ? "PRACTICE" : _plan.Duet != null ? "GARDEN DUET" : _plan.Daily ? "DAILY MAZE"
+        private string Title(int index) => _plan.Practicing ? "PRACTICE" : _plan.Duet != null ? _plan.Duet.Title.ToUpperInvariant() : _plan.Daily ? "DAILY MAZE"
             : _plan.Challenge != null ? "CHALLENGE" : $"MAZE {index + 1:00}";
 
         private string FeatureGuide() => (_plan.Race.Board?.Biome ?? 0) switch
@@ -200,9 +201,11 @@ namespace Beatitude.UI
             {
                 label.text = _duetStage.Value switch
                 {
-                    GardenDuet.Stage.Collect => "Collect both crystals, then touch the gold diamond.",
-                    GardenDuet.Stage.Armed => "Both notes are ready. Roll onto the gold diamond.",
+                    GardenDuet.Stage.Switch => "Touch the blue switch to lower the sliding wall.",
+                    GardenDuet.Stage.Collect => "Collect the crystals on this bank to arm the bridge.",
+                    GardenDuet.Stage.Armed => "The bridge is ready. Roll onto the gold diamond.",
                     GardenDuet.Stage.Turning => "The bridge is turning…",
+                    _ when _pickups < _totalCrystals => "Cross the bridge. Collect the remaining crystals for a bonus.",
                     _ => "Cross the bridge and reach the golden arch."
                 };
                 return;

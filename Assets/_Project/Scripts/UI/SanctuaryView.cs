@@ -96,7 +96,7 @@ namespace Beatitude.UI
             BindBoardInput(_shell.Q("hud"));
             _tiltPreview = new TiltPreview(_shell, _calibration);
             document.rootVisualElement.RegisterCallback<GeometryChangedEvent>(_ => FitScreen());
-            _atlas = new JourneyAtlas(_shell, _save, Chapters, maze => Run(() => LeaveAtlas(true, maze)), _chimes);
+            _atlas = new JourneyAtlas(_shell, _save, Chapters, (maze, puzzle) => Run(() => LeaveAtlas(true, maze, puzzle)), _chimes);
             _shell.RegisterCallback<ClickEvent>(evt =>
             {
                 if (evt.target is Button button && !button.ClassListContains("note-pad")) _audio.PlayOneShot(AudioEvents.UI_ButtonTap);
@@ -118,7 +118,22 @@ namespace Beatitude.UI
                 _online.Open(_challenges.Choice);
             };
             _shell.Q<Button>("garden-duet").clicked += () =>
-                Run(() => StartSelected(false, null, null, duet: true));
+                Run(() => StartSelected(false, null, null, puzzle: GardenPuzzle.Duet));
+            _shell.Q<Button>("reed-court").clicked += () =>
+                Run(() => StartSelected(false, null, null, puzzle: GardenPuzzle.Reeds));
+            _shell.Q<Button>("bell-garden").clicked += () =>
+                Run(() => StartSelected(false, null, null, puzzle: GardenPuzzle.Bells));
+            var asset = Resources.Load<TextAsset>("Sanctuary/Workshop");
+            if (asset != null)
+            {
+                if (GardenBoard.TryRead(asset.text, out var custom, out var error))
+                {
+                    var workshop = _shell.Q<Button>("workshop");
+                    workshop.RemoveFromClassList("hidden");
+                    workshop.clicked += () => Run(() => StartSelected(false, null, null, garden: custom));
+                }
+                else Debug.LogWarning("Workshop layout ignored. " + error);
+            }
             _shell.Q<Button>("online-back").clicked += CloseOnline;
             _shell.Q<Button>("challenges").clicked += () =>
             {
@@ -191,10 +206,12 @@ namespace Beatitude.UI
         private void Begin(bool daily, MazeChallenge challenge = null, MazeBest rival = null) =>
             Run(() => StartSelected(daily, challenge, rival));
 
-        private async Task StartSelected(bool daily, MazeChallenge challenge, MazeBest rival, bool duet = false)
+        private async Task StartSelected(bool daily, MazeChallenge challenge, MazeBest rival,
+            GardenBoard garden = null, GardenPuzzle puzzle = null)
         {
             _showingChallenges = _showingOnline = false;
-            if (duet) _plan.SelectDuet();
+            if (puzzle != null) _plan.SelectGarden(puzzle);
+            else if (garden != null) _plan.SelectGarden(garden);
             else if (challenge == null) _plan.Select(daily, DateTime.UtcNow);
             else _plan.SelectChallenge(challenge, rival);
             _lostInput = false;
@@ -278,7 +295,7 @@ namespace Beatitude.UI
 
         private void CloseMap() => Run(() => LeaveAtlas(false, null));
 
-        private async Task LeaveAtlas(bool play, MazeChallenge maze)
+        private async Task LeaveAtlas(bool play, MazeChallenge maze, GardenPuzzle puzzle = null)
         {
             if (_atlas.HasEdits)
             {
@@ -296,7 +313,7 @@ namespace Beatitude.UI
             }
             if (_atlas.Music.IsOpen) _atlas.Music.Toggle();
             _showingMap = false;
-            if (play) await StartSelected(false, maze, null);
+            if (play) await StartSelected(false, maze, null, puzzle: puzzle);
             else
             {
                 ShowState();
@@ -464,7 +481,9 @@ namespace Beatitude.UI
             if (_shell == null) return;
             int level = _progress.CurrentLevel;
             _shell.Q<Button>("chapter").text = $"{Chapters[level / 5 % 5].ToUpperInvariant()}    /    MAP";
-            _shell.Q<Label>("welcome").text = _plan.StartError ?? "Guide the pearl to the golden arch.";
+            var puzzle = GardenPuzzle.Saved(level, _save.CurrentData.Progression.AttemptBoard);
+            _shell.Q<Label>("welcome").text = _plan.StartError ?? (puzzle == null ? "Guide the pearl to the golden arch." :
+                puzzle.Finale ? $"Chapter finale   ·   {puzzle.Title}" : $"Maze {level + 1:00}   ·   {puzzle.Title}");
             _shell.Q<Button>("daily").text = _plan.CompletedToday ? $"Daily · {_plan.Streak}d" : "Daily";
             int index = 0;
             foreach (var step in _shell.Q("journey").Children())

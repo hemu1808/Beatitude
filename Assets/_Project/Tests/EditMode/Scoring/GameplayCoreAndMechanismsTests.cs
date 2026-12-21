@@ -516,6 +516,60 @@ namespace Beatitude.Tests.EditMode.Scoring
                 ScoreCalculator.AllCollectiblesBonus, score.CollectibleBonus);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void BellGardenFollowsLiveHintsAtParWithRealPhysics(bool allNotes)
+        {
+            var plan = new JourneyPlan(new StubSaveService());
+            var original = GardenBoard.Bells();
+            Assert.IsTrue(GardenBoard.TryRead(original.Export(), out var loaded, out var error), error);
+            plan.SelectGarden(loaded, "Bell Garden");
+            loaded.Notes.Clear(); // The active board must not alias the designer.
+            var data = plan.Create(0, DifficultySettings.CreateDefault());
+            plan.Race.Begin(data);
+            var events = new CompletionRecorder();
+            using var level = new LevelController(levelCompletedPublisher: events);
+            var player = new TestPearl();
+            level.BindPlayer(player);
+            var grid = level.StartLevel(data);
+            level.ConfigureFeatures(TestPearl.World);
+            player.Body.BindMazeGrid(grid);
+            player.TeleportTo(TestPearl.World(original.Cell(original.Start)), default);
+            int par = allNotes ? plan.Duet.CollectionPar : plan.Duet.Par;
+            TestContext.WriteLine($"Bell Garden par {plan.Duet.Par}, collection {plan.Duet.CollectionPar}");
+            Assert.IsTrue(plan.Duet.Par < plan.Duet.CollectionPar);
+            Assert.IsNull(plan.Race.Board);
+            Assert.IsFalse(plan.Campaign);
+            Assert.AreEqual(GardenDuet.Stage.Switch, plan.Duet.Phase);
+            Assert.AreEqual(new MazeCell(4, 3), plan.Duet.BridgePivot);
+            ScoreRecord result = default;
+            for (int move = 0; move < par && !level.IsCompleted; move++)
+            {
+                if (plan.Duet.Phase == GardenDuet.Stage.Turning)
+                {
+                    for (int tick = 0; tick < GardenDuet.TurnTicks; tick++) level.Tick();
+                }
+                var route = level.HintPath(allNotes);
+                Assert.AreEqual(player.CurrentCell, route[0]);
+                Assert.Greater(route.Count, 1, $"No hint at move {move}");
+                result = SteerTo(level, player, route[1]);
+            }
+            Assert.IsTrue(level.IsCompleted);
+            Assert.AreEqual(GardenDuet.Stage.Open, plan.Duet.Phase);
+            Assert.AreEqual(1f, level.Gate.OpenProgress);
+            Assert.AreEqual(allNotes ? 3 : 2, level.Collectibles.CollectedCount);
+            Assert.AreEqual(par, events.Last.MovesUsed);
+            Assert.AreEqual(par, events.Last.ScoringPar);
+            Assert.AreEqual(ScoreCalculator.MaxEfficiencyBonus, result.EfficiencyBonus);
+            Assert.AreEqual(0, plan.Race.Recent.Count);
+
+            grid = level.StartLevel(data);
+            level.ConfigureFeatures(TestPearl.World);
+            Assert.AreEqual(GardenDuet.Stage.Switch, plan.Duet.Phase);
+            Assert.IsFalse(level.Gate.IsActive);
+            Assert.IsFalse(grid.IsConnected(plan.Duet.BridgePlate, plan.Duet.BridgePivot));
+        }
+
         private static ScoreRecord SteerTo(LevelController level, TestPearl player, MazeCell target)
         {
             var previous = player.CurrentCell;
@@ -641,6 +695,115 @@ namespace Beatitude.Tests.EditMode.Scoring
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public async System.Threading.Tasks.Task HangingGardenProgressionUsesPhysicsAndOpensCrystalCavern(bool collectAll)
+        {
+            var save = new StubSaveService();
+            var progress = save.CurrentData.Progression;
+            progress.CurrentLevel = progress.HighestUnlockedLevel = 7;
+            progress.UnlockedBiomes.Add(1);
+            var progression = new ProgressionService(save);
+            progression.ApplyLoadedData();
+            var plan = new JourneyPlan(save);
+            var settings = DifficultySettings.CreateDefault();
+            var events = new CompletionRecorder();
+            using var level = new LevelController(progression, levelCompletedPublisher: events);
+            var player = new TestPearl();
+            level.BindPlayer(player);
+            await plan.PrepareCampaignAsync(settings);
+
+            foreach (var puzzle in GardenPuzzle.Sequence)
+            {
+                Assert.AreEqual(puzzle.Code, progress.AttemptBoard);
+                var data = plan.Create(progression.CurrentLevel, settings);
+                Assert.AreSame(puzzle, plan.ChapterPuzzle);
+                Assert.IsTrue(plan.Campaign && data.AdvancesJourney);
+                Assert.AreEqual(puzzle.Index, data.LevelIndex);
+                plan.Race.Begin(data);
+                Assert.IsNull(plan.Race.Board);
+                var grid = level.StartLevel(data);
+                level.ConfigureFeatures(TestPearl.World);
+                player.Body.BindMazeGrid(grid);
+                var start = grid.StartCell.GetOrElse(default);
+                player.TeleportTo(TestPearl.World(start), start);
+                plan.BindPractice(level, player.Body);
+                int par = collectAll ? plan.Duet.CollectionPar : plan.Duet.Par;
+                for (int i = 0; i < par && !level.IsCompleted; i++)
+                {
+                    if (plan.Duet.Phase == GardenDuet.Stage.Turning)
+                        for (int t = 0; t < GardenDuet.TurnTicks; t++) level.Tick();
+                    var route = level.HintPath(collectAll);
+                    Assert.Greater(route.Count, 1, $"Stuck in {puzzle.Title} on move {i}");
+                    SteerTo(level, player, route[1]);
+                }
+                Assert.IsTrue(level.IsCompleted);
+                Assert.AreEqual(par, events.Last.MovesUsed);
+                Assert.AreEqual(par, events.Last.ScoringPar);
+                Assert.AreEqual(puzzle.Index, events.Last.LevelIndex);
+                plan.AwardClear(events.Last);
+                plan.Complete(data.Seed, .48f);
+                Assert.IsNull(progress.AttemptBoard);
+                Assert.AreEqual(.48f, progress.Difficulty);
+                Assert.AreEqual(puzzle.Index + 1, progression.CurrentLevel);
+                Assert.AreEqual(puzzle.Code, plan.Mastery.Atlas[puzzle.Index]);
+                Assert.IsTrue(progress.LevelBestTimes.ContainsKey(puzzle.Index));
+                Assert.AreEqual(puzzle.Finale, progress.UnlockedBiomes.Contains(2));
+                await plan.PrepareCampaignAsync(settings);
+                Assert.AreSame(puzzle, plan.ChapterPuzzle, "Results still belong to the completed maze.");
+                TestContext.WriteLine($"{puzzle.Title} finished in {par} moves, next {progress.AttemptBoard}");
+            }
+
+            Assert.AreEqual(10, progression.HighestUnlockedLevel);
+            Assert.AreEqual(3, plan.Mastery.Atlas.Count);
+            Assert.AreEqual(0, plan.Race.Recent.Count);
+            Assert.IsTrue(MazeChallenge.TryParse(progress.AttemptBoard, out var next));
+            var cavern = plan.Create(progression.CurrentLevel, settings);
+            Assert.AreEqual(BiomeType.Crystal, cavern.Biome);
+            Assert.IsNull(cavern.Duet);
+            Assert.IsNull(plan.ChapterPuzzle);
+            plan.Race.Begin(cavern);
+            Assert.AreEqual(next.Code, plan.Race.Board.Code);
+            level.StartLevel(cavern);
+            Assert.IsNull(level.Gate);
+        }
+
+        [TestCase(7)]
+        [TestCase(8)]
+        [TestCase(9)]
+        public void ReplayingAChapterClearCannotAdvanceTheNextMaze(int index)
+        {
+            var save = new StubSaveService();
+            var progress = save.CurrentData.Progression;
+            progress.CurrentLevel = index;
+            var plan = new JourneyPlan(save);
+            var settings = DifficultySettings.CreateDefault();
+            var original = plan.Create(index, settings);
+            plan.Race.Begin(original);
+            var clear = new LevelCompletedEvent { LevelIndex = index, CollectiblesFound = 2,
+                CollectiblesTotal = 3, OptimalLength = 20, MovesUsed = 25 };
+            plan.AwardClear(clear);
+            progress.CurrentLevel++;
+            plan.Complete(original.Seed, .65f);
+            progress.AttemptBoard = "next";
+            Assert.IsTrue(plan.SelectReplay());
+            var replay = plan.Create(progress.CurrentLevel, settings);
+            plan.Race.Begin(replay);
+            Assert.AreEqual(original.Duet.Title, replay.Duet.Title);
+            Assert.IsTrue(plan.StandaloneGarden && !replay.AdvancesJourney && !plan.Campaign);
+            Assert.IsNull(plan.Race.Board);
+            plan.Restart();
+            plan.RequestHint();
+            plan.AwardClear(new LevelCompletedEvent { CollectiblesFound = 3, CollectiblesTotal = 3 });
+            plan.Complete(replay.Seed, 1f);
+            Assert.AreEqual("next", progress.AttemptBoard);
+            Assert.AreEqual(0, progress.AttemptRetries);
+            Assert.IsFalse(progress.AttemptHint);
+            Assert.AreEqual(.65f, progress.Difficulty);
+            Assert.IsFalse(plan.Mastery.Earned(1));
+            Assert.AreEqual(1, plan.Mastery.Atlas.Count);
+        }
+
         [TestCase(0, 10)]
         [TestCase(1, 14)]
         [TestCase(2, 18)]
@@ -685,7 +848,13 @@ namespace Beatitude.Tests.EditMode.Scoring
                 Assert.That(level.Width, Is.InRange(5, 12));
                 var first = loader.BuildMaze(level);
                 var reopened = loader.BuildMaze(new JourneyPlan(null).Create(index, settings));
-                Assert.Greater(solver.GetOptimalLength(first), 1);
+                if (level.Duet == null) Assert.Greater(solver.GetOptimalLength(first), 1);
+                else
+                {
+                    Assert.AreSame(GardenPuzzle.At(index), plan.ChapterPuzzle);
+                    Assert.Greater(level.Duet.Par, 1);
+                    Assert.IsFalse(first.IsConnected(level.Duet.BridgePlate, level.Duet.BridgePivot));
+                }
                 foreach (var cell in first.GetAllCells())
                     CollectionAssert.AreEqual(first.GetConnectedNeighbors(cell), reopened.GetConnectedNeighbors(cell));
             }

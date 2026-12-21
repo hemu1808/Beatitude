@@ -2,59 +2,76 @@ using System;
 using System.Collections.Generic;
 using Beatitude.Core.Collectibles;
 using Beatitude.Core.MazeGeneration;
-using Beatitude.Core.Utilities;
 
 namespace Beatitude.Gameplay.Level
 {
-    /// <summary>Standalone Garden puzzle. Two notes arm the gold plate on the south bank.</summary>
+    /// <summary>Unranked Garden puzzles. South notes and an optional switch arm the bridge.</summary>
     public sealed class GardenDuet
     {
-        public enum Stage { Collect, Armed, Turning, Open }
+        public enum Stage { Collect, Armed, Turning, Open, Switch }
 
+        // Coordinates of the original Duet. Other layouts use the instance properties below.
         public static readonly MazeCell Plate = new MazeCell(2, 1);
         public static readonly MazeCell Pivot = new MazeCell(2, 2);
         public static readonly MazeCell Landing = new MazeCell(2, 3);
-        public const int TurnTicks = 37; // 740 ms at 50 Hz, one untensioned Garden pulse.
-        private const int Size = 5;
-        private readonly MazeSolver _solver = new MazeSolver();
+        public const int TurnTicks = 37;
+        public const int GateTicks = 25;
+        private readonly GardenBoard _board;
         private MazeGrid _grid;
         private ICollectible[] _notes;
         private int _ticks;
+        public string Title { get; }
         public Stage Phase { get; private set; }
-        public int Par { get; private set; }
-        public float Progress => _ticks / (float)TurnTicks;
-
-        internal LevelData Level() => new LevelData
+        public int Par { get; }
+        public int CollectionPar { get; }
+        public int NoteCount => _board.Notes.Count;
+        public (float x, float y) Lily(int index) => _board.Lily(index);
+        public int CollectedMask
         {
-            Duet = this, Biome = BiomeType.Garden, Width = Size, Height = Size,
-            CollectibleCount = 2, RouteTiming = true, Seed = 20261220
+            get
+            {
+                int bits = 0;
+                if (_notes != null)
+                    for (int i = 0; i < _notes.Length; i++)
+                        if (_notes[i].IsCollected) bits |= 1 << i;
+                return bits;
+            }
+        }
+        public float Progress => _ticks / (float)TurnTicks;
+        public MazeCell BridgePlate => _board.Cell(_board.Plate);
+        public MazeCell BridgePivot => _board.Cell(_board.Pivot);
+        public MazeCell BridgeLanding => _board.Cell(_board.Landing);
+        public (MazeCell trigger, MazeCell a, MazeCell b)? Door => _board.Switch < 0 ? null :
+            (_board.Cell(_board.Switch), _board.Cell(_board.GateA), _board.Cell(_board.GateB));
+
+        public GardenDuet() : this(GardenBoard.Duet(), GardenPuzzle.Duet.Title) { }
+
+        internal GardenDuet(GardenBoard board, string title)
+        {
+            var report = board.Analyze();
+            if (!report.Valid) throw new ArgumentException(report.Error, nameof(board));
+            _board = board.Copy();
+            Title = title;
+            Par = report.Direct.Count - 1;
+            CollectionPar = report.Collection.Count - 1;
+        }
+
+        internal LevelData Level(GardenPuzzle chapter = null) => new LevelData
+        {
+            IsChallenge = chapter == null, LevelIndex = chapter?.Index ?? 0,
+            Duet = this, Biome = BiomeType.Garden, Width = _board.Size, Height = _board.Size,
+            CollectibleCount = _board.Notes.Count, RouteTiming = true, Seed = 20261220
         };
 
         internal MazeGrid Reset()
         {
-            Phase = Stage.Collect;
+            Phase = Door.HasValue ? Stage.Switch : Stage.Collect;
             _ticks = 0;
-            _grid = new MazeGrid(Size, Size);
-            _grid.SetStart(2, 0);
-            _grid.SetEnd(2, 4);
-            // Two loops along the banks. The water row has no edges until the deck locks.
-            for (int x = 0; x < Size - 1; x++)
-                for (int y = 0; y < Size; y++)
-                    if (y != Pivot.Y) _grid.Connect(new MazeCell(x, y), Direction.East);
-            foreach (int x in new[] { 0, 4 })
-            {
-                _grid.Connect(new MazeCell(x, 0), Direction.North);
-                _grid.Connect(new MazeCell(x, 3), Direction.North);
-            }
-            _grid.Connect(new MazeCell(2, 0), Plate);
-            _notes = new ICollectible[]
-            {
-                new CollectibleInstance(new CollectibleData("garden-west", CollectibleType.ResonantKey), new MazeCell(0, 1)),
-                new CollectibleInstance(new CollectibleData("garden-east", CollectibleType.ResonantKey), new MazeCell(4, 1))
-            };
-            var start = _grid.StartCell.GetOrElse(default);
-            var exit = _grid.EndCell.GetOrElse(default);
-            Par = Math.Min(Via(start, 0), Via(start, 1)) + 2 + Moves(Landing, exit);
+            _grid = _board.BuildGrid();
+            _notes = new ICollectible[_board.Notes.Count];
+            for (int i = 0; i < _notes.Length; i++)
+                _notes[i] = new CollectibleInstance(new CollectibleData("garden-" + i,
+                    CollectibleType.ResonantKey), _board.Cell(_board.Notes[i]));
             return _grid;
         }
 
@@ -65,36 +82,38 @@ namespace Beatitude.Gameplay.Level
             return _notes;
         }
 
-        private int Moves(MazeCell from, MazeCell to)
+        internal IReadOnlyList<MazeCell> Hint(MazeCell from, bool viaCrystals)
         {
-            int length = _solver.GetPathLength(_grid, from, to);
-            if (length == 0) throw new InvalidOperationException("A Garden Duet objective is unreachable.");
-            return length - 1;
-        }
+            var path = GardenReport.Solve(_board, from, CollectedMask, Phase != Stage.Switch, viaCrystals);
+            // Never paint a hint through an edge while the actual wall or bridge is moving.
+            var visible = new List<MazeCell> { from };
+            for (int i = 1; i < path.Count; i++)
+            {
+                if (!_grid.IsConnected(path[i - 1], path[i])) break;
+                visible.Add(path[i]);
+                if (Phase == Stage.Switch && path[i] == Door.Value.trigger) break;
+                if (HasNote(path[i])) break;
+            }
+            return visible;
 
-        private int Via(MazeCell from, int first)
-        {
-            var a = _notes[first].Cell;
-            var b = _notes[1 - first].Cell;
-            return Moves(from, a) + Moves(a, b) + Moves(b, Plate);
-        }
-
-        internal IReadOnlyList<MazeCell> Hint(MazeCell from)
-        {
-            MazeCell goal;
-            if (Phase == Stage.Open) goal = _grid.EndCell.GetOrElse(default);
-            else if (Phase != Stage.Collect) goal = Plate;
-            else if (_notes[0].IsCollected) goal = _notes[1].Cell;
-            else if (_notes[1].IsCollected) goal = _notes[0].Cell;
-            else goal = _notes[Via(from, 0) <= Via(from, 1) ? 0 : 1].Cell;
-            return _solver.SolveFrom(_grid, from, goal).GetOrElse(Array.Empty<MazeCell>());
+            bool HasNote(MazeCell cell)
+            {
+                foreach (var note in _notes)
+                    if (note.Cell == cell && !note.IsCollected) return true;
+                return false;
+            }
         }
 
         internal bool Enter(MazeCell cell)
         {
-            if (Phase == Stage.Collect && _notes[0].IsCollected && _notes[1].IsCollected)
+            if (Phase == Stage.Switch && cell == Door.Value.trigger) Phase = Stage.Collect;
+            if (Phase == Stage.Collect)
+            {
+                foreach (var note in _notes)
+                    if (note.Cell.Y < _board.River && !note.IsCollected) return false;
                 Phase = Stage.Armed;
-            if (Phase != Stage.Armed || cell != Plate) return false;
+            }
+            if (Phase != Stage.Armed || cell != BridgePlate) return false;
             Phase = Stage.Turning;
             return true;
         }
@@ -106,22 +125,20 @@ namespace Beatitude.Gameplay.Level
             (Phase, _ticks) = state;
             if (Phase == Stage.Open)
             {
-                _grid.Connect(Plate, Pivot);
-                _grid.Connect(Pivot, Landing);
+                _grid.Connect(BridgePlate, BridgePivot);
+                _grid.Connect(BridgePivot, BridgeLanding);
             }
             else
             {
-                _grid.Disconnect(Plate, Pivot);
-                _grid.Disconnect(Pivot, Landing);
+                _grid.Disconnect(BridgePlate, BridgePivot);
+                _grid.Disconnect(BridgePivot, BridgeLanding);
             }
         }
 
         internal bool Tick()
         {
             if (Phase != Stage.Turning || ++_ticks < TurnTicks) return false;
-            _grid.Connect(Plate, Pivot);
-            _grid.Connect(Pivot, Landing);
-            Phase = Stage.Open;
+            Restore((Stage.Open, TurnTicks));
             return true;
         }
     }

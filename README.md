@@ -6,7 +6,7 @@ See the [playtest guide](Documentation/PLAYTEST.md) for the five chapters, UTC d
 
 Gyroscope tilt-to-roll maze game for iOS/Android (Unity 6000.6, URP, VContainer, MessagePipe, UniTask).
 
-### Try five mazes in a browser
+### Try eight mazes in a browser
 
 Open `artifacts/Beatitude.html` after the portable checks, or download and extract **beatitude-mazes** from a successful GitHub Code Quality run. To build just this file with .NET 8, run `dotnet run --project Tools/MazePreview/MazePreview.csproj -c Release`.
 
@@ -25,6 +25,30 @@ After a recorded run, open **Watch replay**. **Go to section** pauses at the sta
 In **Controls**, tap **Touch · Classic** or **Tilt · Classic** to change steering. **Precision** makes small corrections gentler. **Short reach** needs less thumb travel or tilt. The game remembers touch and tilt independently.
 
 **Controls** includes separate **Larger text** and **High contrast** options. High contrast also changes the floor and walls when you return to the board.
+
+## Hanging Garden campaign
+
+Mazes 6 and 7 use generated layouts. The next three introduce the bridge, a remote switch, and a finale that combines both. A saved generated board keeps its place when you upgrade. After maze 10, the journey continues in Crystal Cavern.
+
+| Maze | Puzzle | Direct moves | All crystals |
+|---|---|---:|---:|
+| 8 | Garden Duet | 16 | 16 |
+| 9 | Reed Court | 21 | 25 |
+| 10 | Bell Garden | 31 | 39 |
+
+Only journey clears advance the chapter. Open **Challenges** to try any of the three puzzles separately, or replay a completed maze from the island map. These puzzles have no race ghosts or leaderboard entries.
+
+Open `artifacts/HangingGarden.html` after portable validation to play the chapter offline. **Route via crystals** and **Follow route** show the full solution. The walkthrough remembers cleared puzzles until you replay the chapter or reload the page. To build just this file, run the following command.
+
+```powershell
+dotnet run --project Tools/MazePreview/MazePreview.csproj -c Release -- artifacts/HangingGarden.html --gardens
+```
+
+## Maze Designer and Bell Garden
+
+Play **Challenges → Bell Garden** in Unity. Find the blue switch on the west side to lower the sliding wall. Gather both crystals south of the river and return to the gold plate to turn the bridge. Each crystal opens a water lily. The shortest clear takes 31 moves. Detour to the northern crystal before the arch for a 39-move full collection.
+
+In the Unity Editor, open **Beatitude → Maze Designer**. Start with any Garden template or a blank 5×5 to 12×12 board. Select two neighboring tiles to change a passage, then place the objectives and mechanisms. Step through **Direct** and **All crystals** to compare routes. The [designer playtest guide](Documentation/PLAYTEST.md#maze-designer-and-bell-garden) covers validation, file export and the Workshop slot.
 
 ## Garden Duet
 
@@ -46,7 +70,7 @@ Choose **Watch replay** on results to review the latest run. Drag the timeline t
 
 Open **Controls** with gyro or accelerometer selected. Calibrate at a comfortable angle, then tilt each way. The dot and direction label show the steering signal. Return to neutral and check that the label reads **Centered**.
 
-After the first five boards, the campaign chooses layouts based on route complexity and your recent play. Hints and repeated restarts keep a fast finish from immediately raising difficulty.
+After the first five boards, generated campaign mazes adapt to route complexity and your recent play. Hints and repeated restarts keep a fast finish from immediately raising difficulty.
 
 **Backing up a long journey** — Copy the entire save directory, including `save.history` and the three backup slots when present. Once either scores or times exceed 512 records, older builds cannot read the new local format. See [data and compatibility](Documentation/PLAYTEST.md#data-and-compatibility).
 
