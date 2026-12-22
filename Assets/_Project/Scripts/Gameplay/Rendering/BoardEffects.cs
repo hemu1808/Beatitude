@@ -27,7 +27,13 @@ namespace Beatitude.Gameplay.Rendering
         private readonly float[] _times = new float[12];
         private int _head, _size, _world;
         private float _offset;
-        private Color _sky, _previous;
+        private Color _sky, _previous, _accent;
+        private float _collected, _time;
+        private Vector4 _beacon;
+        private bool _contrast, _complete;
+        private static readonly int Sun = Shader.PropertyToID("_IslandSun");
+        private static readonly int Glow = Shader.PropertyToID("_IslandGlow");
+        private static readonly int Beacon = Shader.PropertyToID("_IslandBeacon");
         private UnityEngine.Camera _lens;
         private IReadOnlyList<MazeCell> _route;
 
@@ -49,8 +55,31 @@ namespace Beatitude.Gameplay.Rendering
             _sky = sky;
             _size = size;
             _world = world;
+            _accent = world switch
+            {
+                1 => new Color(.46f, 1f, .65f), 2 => new Color(.44f, .84f, 1f),
+                3 => new Color(.76f, .52f, 1f), 4 => new Color(1f, .9f, .72f),
+                _ => new Color(1f, .65f, .32f)
+            };
+            _complete = _contrast = false;
+            _time = _collected = 0;
+            _beacon = Vector4.zero;
             _offset = (seed & 255) / 256f;
+            Light(0, false);
             ResetTrail();
+        }
+
+        // The session stops ticking when the results sheet appears. Light the arch immediately.
+        public void Respond(float collected, Vector4 beacon, bool contrast, bool complete, bool still)
+        {
+            if (_collected == collected && _beacon == beacon && _contrast == contrast && _complete == complete) return;
+            _collected = collected;
+            _beacon = beacon;
+            _contrast = contrast;
+            _complete = complete;
+            _stillValid = false;
+            _material.SetVector(Beacon, beacon);
+            if (complete) Light(still ? 0 : _time, still);
         }
 
         public void ResetTrail()
@@ -71,7 +100,7 @@ namespace Beatitude.Gameplay.Rendering
             (MazeCell entry, MazeCell landing)? portal, bool still, int trail, bool hint)
         {
             // Under Reduce motion, pearl lighting is independent of this mesh. Only a hint,
-            // a consumed portal or a new wind direction changes the static decorations.
+            // a lighting change, a consumed portal or a new wind direction invalidates the cache.
             int windDirection = wind == null ? -1 : (int)wind.CurrentOrientation;
             if (still && _stillValid && _stillHint == hint && _stillPortal == portal.HasValue &&
                 _stillWind == windDirection) return;
@@ -206,31 +235,53 @@ namespace Beatitude.Gameplay.Rendering
             }
         }
 
-        private int Atmosphere(float t, bool still)
+        private void Light(float t, bool still)
         {
             float night = .5f - .5f * Mathf.Cos(6.283185f * (t / 120 + _offset));
-            float weather = .5f + .5f * Mathf.Sin(.17f * t + _world);
+            _time = t;
+            float weather = Weather(t);
+            float progress = _complete ? 1f : _collected;
+            float energy = .09f * progress + .06f * _beacon.z;
+            float angle = .05236f * t + _offset * 6.283185f + .52f * progress;
+            var sun = new Vector4(-.56f * Mathf.Cos(angle), .9f, -.56f * Mathf.Sin(angle), 1);
+            _material.SetVector(Sun, sun);
+            var glow = _complete ? new Color(1f, .74f, .29f) : _accent;
+            _material.SetVector(Glow, new Vector4(glow.r, glow.g, glow.b, _contrast ? 0 : energy));
             var day = Color.Lerp(_sky, new Color(.97f,.69f,.5f), .18f * weather);
             var sky = Color.Lerp(day, new Color(.073f,.105f,.212f), .76f * night);
-            if (_lens != null) _lens.backgroundColor = still ? sky : Color.Lerp(_previous, sky, Mathf.SmoothStep(0,1,t / 1.6f));
-            _material.SetColor("_Tint", Color.Lerp(Color.white, new Color(.69f,.76f,.98f), night));
+            sky = Color.Lerp(sky, glow, energy * 1.65f);
+            if (_lens != null) _lens.backgroundColor = still || _complete ? sky : Color.Lerp(_previous, sky, Mathf.SmoothStep(0,1,t / 1.6f));
+            _material.SetColor("_Tint", _contrast ? Color.white :
+                Color.Lerp(Color.white, new Color(.69f,.76f,.98f), night * (1 - progress * .6f)));
+        }
+
+        private float Weather(float t) => .5f + .5f * Mathf.Sin(.17f * t + _world);
+
+        private int Atmosphere(float t, bool still)
+        {
+            Light(t, still);
             if (still) return 0;
-            bool rain = _world == 1 && weather > .46f;
+            float weather = Weather(t);
+            bool rain = _world == 1 && weather > .46f && _collected < 1;
+            float drift = _world == 4 ? .045f : .014f;
+            float fall = rain ? .84f : _world == 3 ? -.072f : .085f;
+            var color = rain ? new Color(.79f,.94f,1) : Color.Lerp(_accent, Color.white, _collected * .52f);
             float span = _size * 1.85f;
             int count = Mathf.RoundToInt(18 + weather * 26);
             for (int i = 0; i < count; i++)
             {
-                float x = Mathf.Repeat(.618034f * i + .014f * t + _offset, 1);
+                float x = Mathf.Repeat(.618034f * i + drift * t + _offset, 1);
                 float z = Mathf.Repeat(.414214f * i + .009f * t, 1);
-                float y = Mathf.Repeat(.27639f * i - t * (rain ? .84f : .085f), 1);
+                float y = Mathf.Repeat(.27639f * i - t * fall, 1);
                 var pos = new Vector3((x - .5f) * span, .12f + y * 2.6f, (z - .5f) * span);
                 pos += new Vector3(_size - 1,0,_size - 1) * .5f;
                 // Leave the playable surface clear.
                 if (pos.x >= -.6f && pos.z >= -.6f && pos.x < _size - .4f && pos.z < _size - .4f) continue;
-                var color = Color.Lerp(new Color(.98f,.75f,.46f), new Color(.79f,.94f,1), rain ? 1 : night);
-                float radius = (.018f + .024f * weather) * Mathf.Sin(y * Mathf.PI);
-                Diamond(pos, rain ? Vector3.up * .13f + Vector3.forward * .045f : Vector3.forward * radius,
-                    Vector3.right * (rain ? .01f : radius), color);
+                float radius = (.018f + .024f * weather + .016f * _collected) * Mathf.Sin(y * Mathf.PI);
+                float length = _world == 2 ? 2.3f : 1f;
+                float width = _world == 4 ? 3.5f : 1f;
+                Diamond(pos, rain ? Vector3.up * .13f + Vector3.forward * .045f : Vector3.forward * (radius * length),
+                    Vector3.right * (rain ? .01f : radius * width), color);
             }
             return rain ? _points.Count : 0;
         }
@@ -247,9 +298,15 @@ namespace Beatitude.Gameplay.Rendering
         public void Clear()
         {
             _vertices = _rainVertices = 0;
+            if (_material != null)
+            {
+                _material.SetVector(Beacon, Vector4.zero);
+                _material.SetVector(Glow, Vector4.zero);
+                _material.SetVector(Sun, Vector4.zero);
+                _material.SetColor("_Tint", Color.white);
+            }
             _stillValid = false;
             if (_mesh != null) _mesh.Clear();
-            if (_material != null) _material.SetColor("_Tint", Color.white);
             _route = null;
         }
 

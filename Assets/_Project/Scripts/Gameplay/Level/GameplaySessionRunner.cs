@@ -147,6 +147,7 @@ namespace Beatitude.Gameplay.Level
                         board.Decor.Hint(_levelController.HintPath(_viaCrystals));
                     }
                     _showingHint = _plan.HintActive;
+                    board.LightIsland(_plan.ReducedMotion);
                     board.Decor.Step(displayTime, pearl, _levelController.Wind,
                         _levelController.HasActivePortal ? _levelController.Features.Portal : null,
                         _plan.ReducedMotion, _plan.Mastery.Trail, _showingHint);
@@ -351,7 +352,11 @@ namespace Beatitude.Gameplay.Level
             var position = _playerController.PhysicsBody.Position;
             if (_plan.Authored || evt.Practice) _plan.Race.Sample(evt.CompletionTimeSeconds, position.x, position.y);
             else _plan.Race.FinishAtTick(evt.CompletionTicks, evt.MovesUsed, position.x, position.y);
-            if (_rendererFactory.ActiveRenderer is MeshMazeRenderer3D board) board.HideGhost();
+            if (_rendererFactory.ActiveRenderer is MeshMazeRenderer3D board)
+            {
+                board.HideGhost();
+                board.LightIsland(_plan.ReducedMotion, complete: true);
+            }
             _plan.AwardClear(evt);
             _plan.Complete(_activeLevelData.Seed, _difficultyProvider.GetNextMazeSettings().TargetDifficultyScore);
             _levelStarted = false;

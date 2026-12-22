@@ -168,7 +168,21 @@ function sky() {
       [924,203+i*144],[1000,249+i*120],[1000,H],[0,H]],hill);
   }
   ctx.globalAlpha = 1;
+  // Light the sky in discrete steps so a stationary board never needs a frame loop.
+  const progress = 1 - walk.crystals.size / Math.max(1, board.crystals.length);
+  const tint = ['#ffbc55','#77f5c5','#86f3ff','#bc8aff','#fff9bd'][board.biome];
+  ctx.save();
+  ctx.globalAlpha = walk.won ? .96 : progress * .7;
+  glow(192,91,352,walk.won ? '#ffed99' : tint);
+  glow(872,203,299,tint);
+  ctx.restore();
   skyline(hill);
+  for(let i=0; i<board.crystals.length-walk.crystals.size; i++) {
+    const x = 378+i*82, y = 57 - Math.sin(i*1.05)*18;
+    glow(x,y,52,tint);
+    diamond(x,y,7,16,'#fffbea');
+    diamond(x,y,14,4,'#fffbea');
+  }
   for(let i=0;i<39;i++){
     const x=(i*397+81)%W, y=(i*157+59)%H;
     diamond(x,y,1+i%4,2+(i%4)*2,'#fff5d9ae');
@@ -383,6 +397,12 @@ function draw(now=performance.now()) {
     if(fog && !lit.has(c) && c!==board.goal) rect(x-dx/2,y-dy/2,dx,dy,'#1e1b3a84');
   }
   if (board.bridge) river();
+  const beacon = walk.won ? board.goal : walk.bridgeOpen ? board.bridge?.[1] :
+    walk.gateOpen ? board.gate?.[0] : null;
+  if (beacon != null && visible(beacon)) {
+    const [x,y] = world(beacon);
+    glow(x,y,dx*.9,walk.won ? '#ffe482a6' : '#91ffe375');
+  }
   // Draw a closed edge once, including edges touching a corridor in memory.
   for(let c=0;c<n*n;c++) {
     const [x,y]=world(c), left=x-dx/2, top=y-dy/2;

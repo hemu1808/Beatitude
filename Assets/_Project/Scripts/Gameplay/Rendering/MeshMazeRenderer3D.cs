@@ -45,6 +45,7 @@ namespace Beatitude.Gameplay.Rendering
         private GameObject _door;
         private Material _doorMaterial;
 
+        private int _collected;
         private bool _highContrast;
         private BiomeColorPalette FloorPalette => _highContrast
             ? _currentBiome.Palette.WithHighContrast() : _currentBiome.Palette;
@@ -294,6 +295,7 @@ namespace Beatitude.Gameplay.Rendering
             foreach (var crystal in _crystals.Values)
                 Release(crystal);
             _crystals.Clear();
+            _collected = 0;
         }
 
         private void EnsureMeshContainers()
@@ -617,11 +619,37 @@ namespace Beatitude.Gameplay.Rendering
 
         public void RemoveCrystal(MazeCell cell)
         {
-            if (_crystals.TryGetValue(cell, out GameObject crystal)) crystal.SetActive(false);
+            if (!_crystals.TryGetValue(cell, out GameObject crystal) || !crystal.activeSelf) return;
+            crystal.SetActive(false);
+            _collected++;
+        }
+
+        internal void LightIsland(bool still, bool complete = false)
+        {
+            var beacon = Vector3.zero;
+            float strength = 0;
+            if (complete && _currentGrid != null)
+            {
+                beacon = GetWorldPosition(_currentGrid.EndCell.GetOrElse(default));
+                strength = 1;
+            }
+            else if (_duet != null && _duet.Progress > 0)
+            {
+                beacon = GetWorldPosition(_duet.BridgePivot);
+                strength = still ? (_duet.Phase == GardenDuet.Stage.Open ? .6f : 0) : .25f + .35f * _duet.Progress;
+            }
+            else if (_gate != null && _gate.OpenProgress > 0)
+            {
+                beacon = (GetWorldPosition(_gateA) + GetWorldPosition(_gateB)) * .5f;
+                strength = still ? (_gate.OpenProgress >= 1 ? .45f : 0) : .45f * _gate.OpenProgress;
+            }
+            Decor.Respond(_crystals.Count == 0 ? 0 : _collected / (float)_crystals.Count,
+                new Vector4(beacon.x, beacon.z, strength, 1 / (_cellSize * _cellSize)), _highContrast, complete, still);
         }
 
         internal void RestoreCheckpoint(LevelController level, bool reducedMotion)
         {
+            _collected = level.Collectibles.CollectedCount;
             foreach (var item in level.Collectibles.GetAll())
                 if (_crystals.TryGetValue(item.Cell, out var crystal)) crystal.SetActive(!item.IsCollected);
             if (_gate != null) ShowGate();

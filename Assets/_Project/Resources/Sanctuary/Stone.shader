@@ -23,6 +23,9 @@ Shader "Beatitude/Stone"
                 half4 _Tint;
                 half _Pearl;
                 float4 _PearlPosition;
+                half4 _IslandSun;
+                half4 _IslandGlow;
+                float4 _IslandBeacon;
                 float4 _LanternShape;
                 float4x4 _LanternBoard;
             CBUFFER_END
@@ -37,7 +40,7 @@ Shader "Beatitude/Stone"
                 output.uv = input.uv;
                 output.normal = normal;
                 output.local = input.normal;
-                float3 sun = normalize(float3(-0.5,0.9,-0.4));
+                float3 sun = normalize(lerp(float3(-0.5,0.9,-0.4), _IslandSun.xyz, _IslandSun.w));
                 half light = saturate(dot(normal, sun));
                 half3 color = lerp(input.color.rgb, half3(1,1,1), _Pearl);
                 #ifndef UNITY_COLORSPACE_GAMMA
@@ -69,6 +72,12 @@ Shader "Beatitude/Stone"
                 half noise = frac((grain.x + grain.y) * grain.z) - 0.5h;
                 half3 stone = input.color * (1.0h + noise * 0.042h + bevel * 0.09h);
                 float2 offset = input.world.xz - _PearlPosition.xz - float2(0.06,0.04);
+                // Apply before lantern masking so the beam cannot reveal hidden Void cells.
+                float2 delta = input.world.xz - _IslandBeacon.xy;
+                half beam = saturate(1 - dot(delta,delta) * _IslandBeacon.w * .37);
+                half polish = saturate(1 - dot(offset,offset) * _IslandBeacon.w);
+                half response = bevel * .35h + beam * beam * _IslandBeacon.z + polish * .42h;
+                stone += _IslandGlow.rgb * (_IslandGlow.w * response);
                 UNITY_BRANCH
                 if (_LanternShape.x > 0.0)
                 {
