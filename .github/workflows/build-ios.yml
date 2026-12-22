@@ -6,14 +6,18 @@ on:
       - main
       - 'release/*'
   workflow_dispatch:
+    inputs:
+      build_number:
+        description: "Optional positive build number for a signed candidate from main or a release branch"
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 jobs:
   build:
-    # Produces an unsigned Xcode project. Signing / IPA export / TestFlight upload
-    # needs Apple credentials and a macOS fastlane job (not configured yet).
+    if: inputs.build_number == '' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')
     name: Build iOS Xcode project
     runs-on: ubuntu-latest
     steps:
@@ -43,7 +47,14 @@ jobs:
         with:
           lfs: true
 
+      - name: Check candidate build number
+        if: inputs.build_number != ''
+        env:
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: python3 Tools/release/candidate.py check "$BUILD_NUMBER"
+
       - name: Cache Library
+        if: inputs.build_number == ''
         uses: actions/cache@v4
         with:
           path: Library
@@ -63,8 +74,56 @@ jobs:
           # unityVersion defaults to 'auto' -> read from ProjectSettings/ProjectVersion.txt
           targetPlatform: iOS
 
+      - name: Preserve executable permissions for the signing job
+        if: inputs.build_number != ''
+        run: tar -czf UnityXcode.tar.gz -C build/iOS .
+
+      - name: Upload archive input
+        if: inputs.build_number != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: Unity-Xcode-input
+          path: UnityXcode.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+
       - name: Upload Artifact
+        if: inputs.build_number == ''
         uses: actions/upload-artifact@v4
         with:
           name: iOS Xcode Project
           path: build/iOS
+          if-no-files-found: error
+
+  sign:
+    name: Archive and verify iOS
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.build_number != ''
+    runs-on: macos-latest
+    environment: mobile-release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Unity-Xcode-input
+      - name: Prepare Xcode project editor
+        run: |
+          gem install --user-install xcodeproj --version 1.27.0 --no-document
+          ruby -rxcodeproj -e 'puts Xcodeproj::VERSION'
+      - name: Sign and verify application
+        env:
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          IOS_TEAM_ID: ${{ vars.IOS_TEAM_ID }}
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+        run: bash Tools/release/sign-ios.sh
+      - name: Archive signed candidate and debugging symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: Beatitude-iOS-${{ inputs.build_number }}
+          path: build/candidate
+          if-no-files-found: error
+          retention-days: 14

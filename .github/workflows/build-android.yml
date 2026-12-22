@@ -6,6 +6,11 @@ on:
       - main
       - 'release/*'
   workflow_dispatch:
+    inputs:
+      build_number:
+        description: "Optional positive build number for a signed candidate from main or a release branch"
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -13,6 +18,8 @@ permissions:
 jobs:
   build:
     name: Build for Android
+    if: inputs.build_number == '' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')
+    environment: ${{ inputs.build_number != '' && 'mobile-release' || 'android-ci' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check required secrets
@@ -45,7 +52,14 @@ jobs:
         with:
           lfs: true
 
+      - name: Check candidate build number
+        if: inputs.build_number != ''
+        env:
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: python3 Tools/release/candidate.py check "$BUILD_NUMBER"
+
       - name: Cache Library
+        if: inputs.build_number == ''
         uses: actions/cache@v4
         with:
           path: Library
@@ -65,14 +79,34 @@ jobs:
           # unityVersion defaults to 'auto' -> read from ProjectSettings/ProjectVersion.txt
           targetPlatform: Android
           androidExportType: androidAppBundle
+          androidVersionCode: ${{ inputs.build_number || '' }}
+          customParameters: -beatitudeAndroidBundle
           androidKeystoreName: beatitude.keystore
           androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
           androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
           androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
 
+      - name: Verify candidate signature, signer and embedded ARM64 symbols
+        if: inputs.build_number != ''
+        env:
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          ANDROID_UPLOAD_SHA256: ${{ vars.ANDROID_UPLOAD_SHA256 }}
+        run: python3 Tools/release/candidate.py android "$BUILD_NUMBER"
+
+      - name: Archive signed candidate
+        if: inputs.build_number != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: Beatitude-Android-${{ inputs.build_number }}
+          path: build/candidate
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload Artifact
+        if: inputs.build_number == ''
         uses: actions/upload-artifact@v4
         with:
           name: Android Build
           path: build/Android
+          if-no-files-found: error

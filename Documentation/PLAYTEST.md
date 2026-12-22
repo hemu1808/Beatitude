@@ -218,6 +218,15 @@ Run `./Tools/test-managed.ps1 -FullSweep` for all 16,000 configurations. Without
 
 ## Validation evidence
 
+### 22 December 2026 — island presentation, music, language and mobile preparation
+
+- Compiled twelve assemblies and passed 438 managed tests including the 16,000-board sweep. Passed 248 portable tests, 24 Node checks and ten audio quality checks. Validated 347 asset GUIDs and 253 literal UI references. These suites overlap.
+- Checked the five illustrated finales in Chrome at 390 × 844. Bell Garden reached the arch with three crystals in 39 moves, restarted and passed the viewport checks. The browser preview uses Canvas drawings. Unity geometry, shader compilation, lighting and physical collisions still need scene tests.
+- Rendered all five arrangements into the one-minute stereo `artifacts/FinaleMusic.wav` at 48 kHz. Peak 0.380 and RMS 0.081 on a normalized scale. Verified unlock persistence, preview safety and audio device restoration. Native speaker and listening reviews are pending.
+- The English, Spanish and French journey tables have 122 entries each. Format and save reload checks passed. Run the short-panel PlayMode test for focus and scrolling once licensed.
+- The synthetic 20-minute tests at 30, 60, 90 and 120 FPS each scheduled 36,000 ordinary decorative refreshes. Compiled the runtime with development and Android, iOS and WebGL symbols. Measurements on real devices, gyroscope tests, thermal behavior and sustained FPS are pending.
+- The isolated Unity 6000.6.10f1 run exited with code 198 before PlayMode because no valid license was available. Android and iOS support modules were absent. Parsed the three updated workflows and checked shell syntax and five release fixture tests. Actual mobile builds, the Android Editor extension, Apple signing, certificate verification and the production GitHub environments remain unverified.
+
 ### 21 December 2026 — Sun Vault and the full journey
 
 - All 428 managed tests passed. `FullJourneySteersThroughAllFiveChaptersAndReopensAtMaze26` steered through 25 mazes with the default difficulty settings and collected every crystal at collection par. It saved after each clear, reloaded at 5, 10, 15, 20 and 25, compared the atlas entries, and resumed at a generated Stone maze. The independent regression sweep covered 3,200 generated boards in each biome.
@@ -322,6 +331,16 @@ In an Android or iOS **development build**, filter the device log for `Beatitude
 Each line contains the current refresh rate, measured active seconds and frames, mean FPS, p50, p95, p99 and worst interval in milliseconds. Percentiles round up to the nearest quarter millisecond and use the maximum for the 250 ms overflow bin. `over16ms67` counts intervals longer than 1/60 s. Use this as a pacing signal. Actual missed presentations, GPU time, allocations and thermal state need platform profiling.
 
 Compare the same path with the default trail and a custom trail. The `Beatitude.BoardEffects.Upload` marker should appear around 30 times per second on mobile during steady play. Wind direction, active hints and changed puzzle states can refresh more often. Verify the pearl and race clock remain smooth, including after restoring a checkpoint. Repeat with Reduce Motion.
+
+## Signed mobile candidates
+
+Normal pushes still run the Android bundle and iOS Xcode project jobs. A candidate is an explicit **Run workflow** on **Build Android** or **Build iOS** from main or a release branch with a positive `build_number`. Choose a new store build number for each platform. Leaving this field empty keeps the normal build path.
+
+1. Configure the GitHub **mobile-release** environment. Restrict deployment branches and require review before signing. Keep production signing secrets there. Use **android-ci** with separate Android CI credentials for ordinary pushes. Check for old signing secrets at repository level because actions can fall back to them. Unity jobs also need the [existing license secrets](../README.md#ci-secrets-github--settings--secrets--actions).
+2. For Android, set `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASS`, `ANDROID_KEYALIAS_NAME` and `ANDROID_KEYALIAS_PASS` as secrets. Set the environment variable `ANDROID_UPLOAD_SHA256` to the SHA-256 fingerprint of the expected upload certificate. The [GameCI builder](https://game.ci/docs/github/builder/) receives the version code and key. The Unity batch initializer enables the custom keystore and [embedded symbols](https://docs.unity3d.com/ja/current/ScriptReference/Android.UserBuildSettings.DebugSymbols-format.html). A candidate must pass its JAR signature check, signer comparison and ARM64 library and symbol checks. Inspect the bundle in the Android tooling to confirm the application ID and version code.
+3. For iOS, set `IOS_TEAM_ID` as an environment variable. Store `IOS_CERTIFICATE_BASE64` (distribution certificate and private key in PKCS#12), `IOS_CERTIFICATE_PASSWORD` and `IOS_PROFILE_BASE64` (App Store profile for `com.hemu1808.beatitude`) as secrets. The macOS runner imports a [temporary signing keychain](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications), sets the app build number, archives and exports locally. Verify the IPA signature, bundle identity, build number and UnityFramework dSYM.
+4. Download the **Beatitude-Android** or **Beatitude-iOS** artifact within 14 days. Match the SHA-256 digests and commit in `manifest.json`. Retain the AAB with embedded symbols, IPA and dSYMs in the release archive. Check symbolication against a test crash. The workflows do not upload to Play Console, App Store Connect or TestFlight.
+5. Run the [device gates](#device-and-release-gates) before any distribution. The release fixture tests use simulated archives and signer output. Actual credentials, the Android toolchain, macOS and native device checks are still required.
 
 ## Device and release gates
 

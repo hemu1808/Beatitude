@@ -41,7 +41,7 @@ Use the [device and release checklist](PLAYTEST.md#device-and-release-gates) to 
 
 - [ ] **Mobile profiling and optimization — decorative mesh cadence and development frame reports implemented.** Follow the [sampling instructions](PLAYTEST.md#mobile-frame-sampling). Profile CPU, GPU, allocations, memory and thermal behavior on supported Android and iOS devices. Include large campaign boards, effect-heavy scenes, saving and 30 level transitions. Recheck the same scenarios after fixes.
 - [ ] **Verify sustained 60 FPS.** Run 20 minutes of gameplay on each supported device. Record display refresh rate, frame-time percentiles, dropped frames and thermal slowdown against the 16.67 ms frame budget. Document any device that misses the target.
-- [ ] **Configure release signing and mobile CI/CD.** Extend the existing Android and iOS build workflows to use protected signing credentials, produce signed release candidates and archive symbols. Verify clean installation, upgrades and rollback before distribution.
+- [ ] **Configure release signing and mobile CI/CD — manual candidate workflows implemented.** Configure [signing environments](PLAYTEST.md#signed-mobile-candidates), run both platforms, inspect package identities and validate symbolication. Verify clean installation, upgrades and rollback before distribution.
 - [ ] **Conduct real-player usability testing.** Observe five new players using touch and tilt. Record time to first movement, wall stalls, assistance, first clear and voluntary second starts. Compare with the initial targets of four unassisted clears and three second starts, then retest the main points of friction.
 
 ---

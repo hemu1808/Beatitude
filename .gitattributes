@@ -11,6 +11,7 @@
 *.physicsMaterial2D  text eol=lf merge=unityyamlmerge
 *.meta       text eol=lf merge=unityyamlmerge
 *.asmdef     text eol=lf
+Tools/release/*.sh text eol=lf
 *.inputactions text eol=lf
 ProjectSettings/*.txt text eol=lf
 

@@ -126,7 +126,10 @@ Unity -batchmode -projectPath . -executeMethod Beatitude.EditorTools.BeatitudePr
 | Secret | Used by |
 |---|---|
 | `UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD` | all Unity jobs ([activation guide](https://game.ci/docs/github/activation)) |
-| `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASS`, `ANDROID_KEYALIAS_NAME`, `ANDROID_KEYALIAS_PASS` | Android build |
+| `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASS`, `ANDROID_KEYALIAS_NAME`, `ANDROID_KEYALIAS_PASS` | Android CI and candidate builds |
+| `IOS_CERTIFICATE_BASE64`, `IOS_CERTIFICATE_PASSWORD`, `IOS_PROFILE_BASE64` | iOS candidate signing in the mobile-release environment |
+
+For a signed release candidate, see the [environment configuration and checks](Documentation/PLAYTEST.md#signed-mobile-candidates). The workflows archive packages and symbols without publishing to a store.
 
 ## Tests
 

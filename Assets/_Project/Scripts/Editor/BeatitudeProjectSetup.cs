@@ -85,6 +85,17 @@ namespace Beatitude.EditorTools
         {
             if (Application.isBatchMode)
             {
+#if UNITY_ANDROID
+                // Only the Android AAB workflow supplies signing credentials. Leave local APKs alone.
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "-beatitudeAndroidBundle") >= 0)
+                {
+                    PlayerSettings.Android.useCustomKeystore = true;
+                    UnityEditor.Android.UserBuildSettings.DebugSymbols.level =
+                        Unity.Android.Types.DebugSymbolLevel.SymbolTable;
+                    UnityEditor.Android.UserBuildSettings.DebugSymbols.format =
+                        Unity.Android.Types.DebugSymbolFormat.IncludeInBundle | Unity.Android.Types.DebugSymbolFormat.Zip;
+                }
+#endif
                 return;
             }
 

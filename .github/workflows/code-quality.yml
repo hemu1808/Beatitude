@@ -67,6 +67,11 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Check release package validation
+        run: |
+          python3 -m unittest discover -s Tools/release
+          bash -n Tools/release/sign-ios.sh
+
       - name: Run the portable suite and inspect the walkthrough and WAV exports
         shell: pwsh
         run: ./Tools/validate-beatitude.ps1 -PortableOnly -RequireNode
@@ -92,6 +97,7 @@ jobs:
           path: |
             artifacts/Beatitude.wav
             artifacts/Effects.wav
+            artifacts/FinaleMusic.wav
             artifacts/AudioQuality.json
             artifacts/AudioQuality.md
             artifacts/AudioQuality.html
