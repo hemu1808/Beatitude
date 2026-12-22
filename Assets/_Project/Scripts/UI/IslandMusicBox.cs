@@ -10,7 +10,7 @@ namespace Beatitude.UI
         private static readonly string[] Keys = { "·", "Do", "Re", "Mi", "Sol", "La" };
         private readonly ISaveService _save;
         private readonly SanctuaryChimes _sound;
-        private readonly Button _open, _theme;
+        private readonly Button _open, _theme, _finale;
         private readonly VisualElement _panel;
         private readonly ScrollView _scroll;
         private readonly Label _caption;
@@ -45,6 +45,12 @@ namespace Beatitude.UI
             {
                 string theme = Data.UnlockedTheme(_world);
                 if (theme != null) Change(theme);
+            };
+            _finale = root.Q<Button>("finale-theme");
+            _finale.clicked += () =>
+            {
+                string finale = Data.UnlockedFinale(_world);
+                if (finale != null) Change(finale);
             };
             root.Q<Button>("clear-music").clicked += () => Change(null);
             root.Q<Button>("undo-music").clicked += () => Change(_original);
@@ -100,6 +106,10 @@ namespace Beatitude.UI
             _theme.SetEnabled(theme != null && theme != notes);
             _theme.text = theme == null ? "Clear a maze here to unlock its theme"
                 : theme == notes ? "Island theme loaded" : "Use island theme";
+            string finale = Data.UnlockedFinale(_world);
+            _finale.SetEnabled(finale != null && finale != notes);
+            _finale.text = finale == null ? "Clear the chapter to unlock its finale"
+                : finale == notes ? "Finale loaded" : "Use finale melody";
             var settings = _save.CurrentData.Settings;
             _caption.text = settings.MusicVolume == 0 || settings.MasterVolume == 0
                 ? "Music is muted. Raise Sound and Music in Controls."

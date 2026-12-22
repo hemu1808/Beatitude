@@ -27,6 +27,14 @@ namespace Beatitude.Systems.Save
         public string UnlockedTheme(int world) => world >= 0 && world < 5 && (Biomes & (1 << world)) != 0
             ? SanctuaryScore.IslandTheme(world) : null;
 
+        public string UnlockedFinale(int world)
+        {
+            if (world < 0 || world >= CampaignPuzzle.Finales.Count) return null;
+            var puzzle = CampaignPuzzle.Finales[world];
+            return Atlas.TryGetValue(puzzle.Index, out var code) && CampaignPuzzle.Saved(puzzle.Index, code) == puzzle
+                ? SanctuaryScore.FinaleTheme(world) : null;
+        }
+
         public string Melody(int world) => _melodies.TryGetValue(world, out var notes) ? notes : null;
 
         public void SetMelody(int world, string notes)

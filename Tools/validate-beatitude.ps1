@@ -42,6 +42,8 @@ try {
     $preview = 'Tools/ScorePreview/ScorePreview.csproj'
     & $sdk run --project $preview -c Release -- artifacts/Beatitude.wav
     if ($LASTEXITCODE -ne 0) { throw 'Journey sound render failed.' }
+    & $sdk run --project $preview -c Release --no-build -- artifacts/FinaleMusic.wav --finales
+    if ($LASTEXITCODE -ne 0) { throw 'Finale music render failed.' }
     & $sdk run --project $preview -c Release --no-build -- artifacts/Effects.wav --effects
     if ($LASTEXITCODE -ne 0) { throw 'Isolated effects render failed.' }
     & $sdk run --project Tools/MazePreview/MazePreview.csproj -c Release -- artifacts/Beatitude.html

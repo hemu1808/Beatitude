@@ -201,6 +201,7 @@ namespace Beatitude.Gameplay.Level
         {
             _activeLevelData = _plan.Create(levelIndex, _difficultyProvider.GetNextMazeSettings());
             _plan.Race.Begin(_activeLevelData);
+            _chimes.SetFinale(_plan.ActivePuzzle?.Finale == true);
             BiomeType biomeType = _activeLevelData.Biome;
             _levelController.BindPlayer(_playerController);
             MazeGrid grid = _levelController.StartLevel(_activeLevelData);
@@ -310,6 +311,7 @@ namespace Beatitude.Gameplay.Level
 
             if (_gameStateMachine.IsInState<MainMenuState>())
             {
+                _chimes.SetFinale(false);
                 _plan.EndAttempt();
                 _levelStarted = false;
                 _rendererFactory.ActiveRenderer?.Clear();

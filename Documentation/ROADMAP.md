@@ -21,6 +21,8 @@ Keep each item open until its check passes. Record the build, device or test env
 - [ ] **Handcrafted campaign progression — Hanging Garden implemented.** Complete the [campaign playtest](PLAYTEST.md#hanging-garden-campaign) for mazes 8–10, including older saves and replay from the map. Review the learning curve with players and extend the approach to the other chapters.
 - [ ] **Chapter finales — all five implemented, Unity review pending.** Run the [finale checks](PLAYTEST.md#chapter-finales) in the Main scene and on phones. Verify the older maze 5 save, map replays, hint readability, biome unlocks, checkpoints and the return to Stone Sanctuary at maze 26.
 
+- [ ] **Finale music — implemented, listening review pending.** Run `dotnet run --project Tools/ScorePreview -- artifacts/FinaleMusic.wav --finales` to hear the five arrangements. In Unity, collect all crystals to hear the answering notes, reach the arch, then open the map music box. Check that Use finale melody and Undo preserve the original composition. Practice and standalone clears must leave locked music locked.
+
 ### Biomes and presentation
 
 - [ ] **Fog of war in Obsidian Void — implemented, awaiting visual verification.** Check the [existing lantern](PLAYTEST.md#obsidian-void-lantern) in Unity and on phones. It should illuminate corridors up to four open steps from the moving pearl, leave explored paths dim and keep the arch visible. Check walls, portal landings, restart, Reduce Motion and Show full Void maze.

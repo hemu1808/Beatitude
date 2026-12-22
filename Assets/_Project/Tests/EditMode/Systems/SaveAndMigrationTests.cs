@@ -356,6 +356,29 @@ namespace Beatitude.Tests.EditMode.Systems
         }
 
         [Test]
+        public async Task FinaleMusicUsesExistingAtlasAndPreservesPlayerCompositions()
+        {
+            var music = _saveService.CurrentData.Mastery;
+            foreach (var puzzle in CampaignPuzzle.Finales)
+            {
+                music.SetMelody(puzzle.Biome, "55550000");
+                music.Atlas[puzzle.Index] = CampaignPuzzle.Duet.Code;
+                Assert.IsNull(music.UnlockedFinale(puzzle.Biome));
+                music.Award(puzzle, false, false);
+            }
+            await _saveService.SaveAsync();
+            await _saveService.LoadAsync();
+            music = _saveService.CurrentData.Mastery;
+            foreach (var puzzle in CampaignPuzzle.Finales)
+            {
+                Assert.AreEqual(Beatitude.Core.Sound.SanctuaryScore.FinaleTheme(puzzle.Biome),
+                    music.UnlockedFinale(puzzle.Biome));
+                Assert.AreEqual("55550000", music.Melody(puzzle.Biome));
+            }
+            Assert.IsNull(music.UnlockedFinale(5));
+        }
+
+        [Test]
         public async Task AtlasKeepsOnlyKnownPuzzlesInTheirOwnSlotsAndRetainsLegacyReplays()
         {
             var data = _saveService.CurrentData;

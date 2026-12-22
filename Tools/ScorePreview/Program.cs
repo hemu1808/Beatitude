@@ -6,11 +6,13 @@ using Beatitude.Core.Sound;
 const int rate = 48000;
 bool isolated = args.Length > 1 && args[1] == "--effects";
 int segment = isolated ? 400 : 1200;
+bool finales = args.Length > 1 && args[1] == "--finales";
 bool duet = args.Length > 1 && args[1] == "--duet";
 int frames = duet ? 1500 : 5 * segment;
 int samples = rate / 100 * frames;
 var score = new SanctuaryScore(rate) { Presence = 1, Music = isolated ? 0 : .8f };
-if (args.Length > 1 && !isolated && !duet)
+score.SetFinale(finales);
+if (args.Length > 1 && !isolated && !duet && !finales)
 {
     if (!SanctuaryScore.IsMelody(args[1])) throw new ArgumentException("Use eight digits from 0 to 5.");
     score.SetMelody(args[1]);
@@ -94,6 +96,7 @@ void Journey(int t)
             if (score.Biome == 3) score.Play(Strike.Passage);
             if (score.Biome == 4) score.Play(Strike.Wind);
             break;
+        case 761: if (finales && score.Biome == 1) score.Play(Strike.Bridge); break;
         case 901: score.Play(Strike.Resolve); break;
     }
 }

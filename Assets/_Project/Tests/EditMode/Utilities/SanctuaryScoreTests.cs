@@ -73,6 +73,51 @@ namespace Beatitude.Tests.EditMode.Utilities
             Assert.IsNull(SanctuaryScore.IslandTheme(5));
         }
 
+        [Test]
+        public void FinaleAnswersAreDistinctAndRestoreAfterAudioDeviceChange()
+        {
+            var themes = new System.Collections.Generic.HashSet<string>();
+            for (int biome = 0; biome < 5; biome++)
+            {
+                string notes = SanctuaryScore.FinaleTheme(biome);
+                Assert.IsTrue(SanctuaryScore.IsMelody(notes));
+                Assert.AreEqual(5, notes.Replace("0", "").Length);
+                Assert.AreNotEqual(SanctuaryScore.IslandTheme(biome), notes);
+                Assert.IsTrue(themes.Add(notes));
+            }
+            Assert.IsNull(SanctuaryScore.FinaleTheme(-1));
+            Assert.IsNull(SanctuaryScore.FinaleTheme(5));
+            var score = new SanctuaryScore(8000) { Biome = 1, Effects = 0 };
+            score.SetFinale(true);
+            score.Play(Strike.Arrive);
+            score.Play(Strike.FullSet);
+            var replacement = new SanctuaryScore(8000) { Biome = 1, Effects = 0 };
+            replacement.RestoreArrangement(score);
+            var a = new float[8000 * 8];
+            var b = new float[a.Length];
+            score.Render(a, 1);
+            replacement.Render(b, 1);
+            CollectionAssert.AreEqual(a, b);
+            CollectionAssert.AreNotEqual(MusicOnly(Strike.FullSet), a);
+        }
+
+        [Test]
+        public void FinaleCodaUsesMusicBusAndRespectsRests()
+        {
+            float[] Coda(bool enabled, bool mute)
+            {
+                var score = new SanctuaryScore(8000) { Effects = 0, Music = mute ? 0 : 1 };
+                score.SetFinale(enabled);
+                score.Play(Strike.Arrive);
+                score.Play(Strike.Resolve);
+                var samples = new float[8000 * 3];
+                score.Render(samples, 1);
+                return samples;
+            }
+            CollectionAssert.AreEqual(new float[24000], Coda(true, true));
+            CollectionAssert.AreNotEqual(Coda(false, false), Coda(true, false));
+        }
+
         private static float[] MusicOnly(params Strike[] cues)
         {
             var score = new SanctuaryScore(8000) { Biome = 1, Effects = 0 };

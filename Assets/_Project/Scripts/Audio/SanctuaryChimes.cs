@@ -102,6 +102,8 @@ namespace Beatitude.Audio
             }
         }
 
+        public void SetFinale(bool enabled) => _score?.SetFinale(enabled);
+
         public void RestorePractice(int collected, int total, bool plate) =>
             _score?.RestorePractice(collected, total, plate);
 

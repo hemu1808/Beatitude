@@ -27,6 +27,19 @@ namespace Beatitude.Core.Sound
         private static readonly string[] Themes = { "10403201", "20350401", "30540201", "40105201", "50420301" };
         public static string IslandTheme(int biome) => biome >= 0 && biome < Themes.Length ? Themes[biome] : null;
 
+        // The full phrase can be played back in the map composer after a campaign clear.
+        private static readonly string[] Finales = { "13054001", "50234001", "34051002", "20401305", "45301002" };
+        public static string FinaleTheme(int biome) => biome >= 0 && biome < Finales.Length ? Finales[biome] : null;
+        private volatile bool _finale;
+        private string Answer => _finale ? Finales[_world] : Themes[_world];
+
+        public void SetFinale(bool enabled)
+        {
+            if (_finale == enabled) return;
+            _finale = enabled;
+            Interlocked.Exchange(ref _restart, 1);
+        }
+
         // Open fifths underneath an irregular pentatonic phrase, with space for the player.
         private static readonly int[] Bass = { 0, -5, -3, 0, 5, -3, -5, 0 };
         private static readonly int[] Phrase = { 19, -1, 14, -1, -1, 16, 12, -1, 9, -1, -1, 19, 21, -1, 14, -1 };
@@ -104,6 +117,7 @@ namespace Beatitude.Core.Sound
 
         public void RestoreArrangement(SanctuaryScore previous)
         {
+            _finale = previous._finale;
             _pickup = previous._pickup;
             _revealed = previous._revealed;
             _plateOpen = previous._plateOpen;
@@ -195,7 +209,7 @@ namespace Beatitude.Core.Sound
 
         private int ThemePitch(int ordinal)
         {
-            foreach (char note in Themes[_world])
+            foreach (char note in Answer)
                 if (note != '0' && ordinal-- == 0) return Steps[note - '1'];
             return Steps[0];
         }
@@ -263,6 +277,15 @@ namespace Beatitude.Core.Sound
                     break;
                 case Strike.Resolve:
                     MakeRoom(.38f, .87f);
+                    // Play the collected phrase in miniature over the arch chord. Preserve its rests.
+                    if (_finale && !_preview)
+                    {
+                        string phrase = Answer;
+                        for (int i = 0; i < phrase.Length; i++)
+                            if (phrase[i] != '0')
+                                Note(Steps[phrase[i] - '1'], .088f, 1.7f, .08f * (i - 3),
+                                    .46f + i * Pulse[_world] * .25f, music: true, attack: .018f);
+                    }
                     Note(-12, .21f, 5.4f, 0, attack: .09f, cadence: true);
                     Note(7, .14f, 4.8f, -.25f, .115f, cadence: true);
                     Note(16, .136f, 4.5f, .27f, .29f, cadence: true);
@@ -299,14 +322,20 @@ namespace Beatitude.Core.Sound
             // play alone for eight beats before the answer returns.
             if (revealed > 0)
             {
-                string theme = Themes[_world];
+                string theme = Answer;
                 int key = theme[_step] - '0';
                 int earlier = 0;
                 for (int i = 0; i < _step; i++)
                     if (theme[i] != '0') earlier++;
                 if (key > 0 && earlier < revealed)
+                {
+                    // After the last crystal, a high voice answers each sounding step half a beat later.
+                    if (_finale && revealed == 5)
+                        Note(Steps[key - 1], .049f, 1.6f, (beat & 1) == 0 ? .31f : -.31f,
+                            .5f * _countdown / _rate, music: true, attack: .026f);
                     Note(Steps[key - 1] - 12, .098f, 2.8f, (beat & 1) == 0 ? -.23f : .23f,
                         music: true, attack: .035f);
+                }
             }
             int pitch = Phrase[(beat + _world * 3 + (beat >> 4) * 5) % Phrase.Length];
             if (pitch >= 0)

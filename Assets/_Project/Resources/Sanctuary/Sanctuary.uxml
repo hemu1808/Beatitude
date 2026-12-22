@@ -145,6 +145,7 @@
                         <ui:Label text="EIGHT BEATS" class="eyebrow" />
                         <ui:Label name="music-message" class="small-note" />
                         <ui:VisualElement name="beats" />
+                        <ui:Button name="finale-theme" text="Use finale melody" class="code-button" />
                         <ui:Button name="island-theme" text="Use island theme" class="code-button" />
                         <ui:VisualElement class="menu-actions">
                             <ui:Button name="undo-music" text="Undo edits" class="secondary" />
