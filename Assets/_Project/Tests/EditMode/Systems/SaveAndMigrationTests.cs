@@ -8,6 +8,7 @@ using Beatitude.Gameplay.Level;
 using Beatitude.Systems.Progression;
 using GameTests = Beatitude.Tests.EditMode.Scoring.GameplayCoreAndMechanismsTests;
 using Beatitude.Systems.Settings;
+using Beatitude.Systems.Localization;
 using NUnit.Framework;
 
 namespace Beatitude.Tests.EditMode.Systems
@@ -353,6 +354,38 @@ namespace Beatitude.Tests.EditMode.Systems
             Assert.AreEqual(older.Code, _saveService.CurrentData.Progression.AttemptBoard);
             Assert.AreEqual(1, reopened.Retries);
             Assert.IsTrue(reopened.UsedAssistance);
+        }
+
+        [Test]
+        public async Task JourneyLocalesPreserveEveryFormatAndReloadWithControls()
+        {
+            var service = new LocalizationService();
+            var english = LocaleDefinition.CreateBuiltInLocales()[0];
+            int checkedKeys = 0;
+            foreach (var locale in LocaleDefinition.CreateBuiltInLocales())
+            {
+                if (locale.LocaleCode != "es" && locale.LocaleCode != "fr") continue;
+                service.SetLocale(locale.LocaleCode);
+                foreach (var entry in english.Entries)
+                {
+                    if (!entry.Key.StartsWith("journey.", StringComparison.Ordinal)) continue;
+                    Assert.IsTrue(locale.Entries.ContainsKey(entry.Key), entry.Key);
+                    var text = service.GetLocalizedString(entry.Key, 9, 7);
+                    Assert.IsNotEmpty(text);
+                    for (int i = 0; i < 2; ++i)
+                        Assert.AreEqual(entry.Value.Contains("{" + i), locale.Entries[entry.Key].Contains("{" + i), entry.Key);
+                    checkedKeys++;
+                }
+                foreach (var puzzle in CampaignPuzzle.Finales)
+                    if (puzzle.Guide != null) Assert.IsTrue(locale.Entries.ContainsKey("journey." + puzzle.Code));
+                _saveService.CurrentData.Settings.Locale = service.CurrentLocale;
+                _saveService.CurrentData.Settings.LargerText = true;
+                await _saveService.SaveAsync();
+                await _saveService.LoadAsync();
+                Assert.AreEqual(locale.LocaleCode, _saveService.CurrentData.Settings.Locale);
+                Assert.IsTrue(_saveService.CurrentData.Settings.LargerText);
+            }
+            Assert.GreaterOrEqual(checkedKeys, 240);
         }
 
         [Test]

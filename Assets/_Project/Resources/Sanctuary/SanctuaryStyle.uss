@@ -37,6 +37,16 @@
 .preference { margin: 5px 3px 0 0; min-height: 44px; color: #334b46; font-size: 15px; }
 .preference .unity-base-field__label { min-width: 0; width: 53%; color: #334b46; white-space: normal; }
 .preference:focus { background-color: #eee0c8; }
+.shell Button:focus, .shell .preference:focus {
+    border-width: 3px;
+    border-color: #b45e1a;
+}
+.strong-contrast .preference:focus { border-color: #08182b; background-color: #fff3b6; }
+.shell .menu-actions Button, .shell .settings-scroll Button, #chapter, #continue {
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+#language { flex-shrink: 0; }
 .wide .card { padding: 15px 24px; }
 .wide .controls-card .heading { font-size: 30px; margin-bottom: 5px; }
 .menu-actions, .journey { flex-direction: row; }

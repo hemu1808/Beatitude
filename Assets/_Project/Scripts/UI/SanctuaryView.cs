@@ -34,6 +34,7 @@ namespace Beatitude.UI
         private float _readingTime;
         private IProgressionService _progress;
         private ISettingsService _settings;
+        private JourneyLanguage _words;
         private InputRouter _input;
         private CalibrationScreen _calibration;
         private TiltPreview _tiltPreview;
@@ -69,7 +70,7 @@ namespace Beatitude.UI
             JourneyPlan plan, IGameStateMachine machine, IProgressionService progress, ISettingsService settings,
             InputRouter input, MainMenuScreen menu, GameplayHUDScreen hud, PauseScreen pause, CalibrationScreen calibration,
             ISubscriber<MazeGeneratedEvent> maze, ISubscriber<CollectiblePickedUpEvent> pickups,
-            ISubscriber<LevelCompletedEvent> completed)
+            ISubscriber<LevelCompletedEvent> completed, Beatitude.Systems.Localization.ILocalizationService localization)
         {
             _audio = audio;
             _chimes = chimes;
@@ -84,7 +85,8 @@ namespace Beatitude.UI
             _hud = hud;
             _pause = pause;
             _calibration = calibration;
-            _run = new RunPresenter(plan, machine, input, maze, pickups, completed);
+            _words = new JourneyLanguage(localization);
+            _run = new RunPresenter(plan, machine, input, maze, pickups, completed, _words);
         }
 
         private void Start()
@@ -94,7 +96,7 @@ namespace Beatitude.UI
             document.panelSettings = _panel;
             _shell = document.rootVisualElement.Q("shell");
             BindBoardInput(_shell.Q("hud"));
-            _tiltPreview = new TiltPreview(_shell, _calibration);
+            _tiltPreview = new TiltPreview(_shell, _calibration, _words);
             document.rootVisualElement.RegisterCallback<GeometryChangedEvent>(_ => FitScreen());
             _atlas = new JourneyAtlas(_shell, _save, Chapters, (maze, puzzle) => Run(() => LeaveAtlas(true, maze, puzzle)), _chimes);
             _shell.RegisterCallback<ClickEvent>(evt =>
@@ -102,10 +104,10 @@ namespace Beatitude.UI
                 if (evt.target is Button button && !button.ClassListContains("note-pad")) _audio.PlayOneShot(AudioEvents.UI_ButtonTap);
             }, TrickleDown.TrickleDown);
             _run.Bind(_shell, Run);
-            BindMix("music", "Music", gain => _settings.MusicVolume = gain);
-            BindMix("effects", "Effects", gain => _settings.SfxVolume = gain);
+            BindMix("music", gain => _settings.MusicVolume = gain);
+            BindMix("effects", gain => _settings.SfxVolume = gain);
             _challenges = new ChallengePanel(_shell, _plan.Race, Chapters, maze => Begin(false, maze), CloseChallenges);
-            _practice = new PracticePanel(_shell, _plan,
+            _practice = new PracticePanel(_shell, _plan, _words,
                 () => !_busy && !_editingControls && _machine.IsInState<PausedState>(), Resume);
             _review = new RunReview(_shell, _plan.Race, CloseReview);
             _shell.Q<Button>("watch-run").clicked += () => OpenReview(_challenges.Choice);
@@ -171,7 +173,17 @@ namespace Beatitude.UI
             _shell.Q<Button>("resume").clicked += Resume;
             _shell.Q<Button>("input-mode").clicked += ChangeInput;
             _shell.Q<Button>("calibrate").clicked += Calibrate;
-            _steering = new SteeringPanel(_shell, _input, _sensors, _save, _settings);
+            _steering = new SteeringPanel(_shell, _input, _sensors, _save, _settings, _words);
+            var language = _shell.Q<Button>("language");
+            language.clicked += () =>
+            {
+                _save.CurrentData.Settings.Locale = _words.Next;
+                _words.Apply(_shell, _save.CurrentData.Settings.Locale);
+                RefreshLabels();
+                RefreshControls();
+                language.Focus();
+            };
+            _shell.RegisterCallback<FocusInEvent>(RevealFocus);
             _shell.Q<Toggle>("diagnostics").RegisterValueChangedCallback(evt =>
                 _save.CurrentData.Analytics.AnalyticsConsentGranted = evt.newValue);
             _shell.Q<Toggle>("haptics").RegisterValueChangedCallback(evt => _settings.HapticsEnabled = evt.newValue);
@@ -194,7 +206,7 @@ namespace Beatitude.UI
             volume.RegisterValueChangedCallback(evt =>
             {
                 _settings.MasterVolume = evt.newValue;
-                volume.label = $"Sound  {evt.newValue:P0}";
+                volume.label = $"{_words["sound"]}  {evt.newValue:P0}";
             });
             _shell.Q<Button>("back").clicked += () => Run(() => CloseControls(_calibrateBeforePlay));
             _shell.Q<Button>("cancel-journey").clicked += () => Run(() => CloseControls(false));
@@ -353,7 +365,7 @@ namespace Beatitude.UI
             {
                 bool success = accelerometer.Calibrate();
                 RefreshControls();
-                if (!success) _shell.Q<Label>("input-guide").text = "No gravity reading yet. Hold steady and try again, or switch input.";
+                if (!success) _shell.Q<Label>("input-guide").text = _words["noGravity"];
                 return;
             }
             if (_input.ActiveProvider is GyroscopeInputProvider)
@@ -406,13 +418,26 @@ namespace Beatitude.UI
             catch (System.IO.IOException)
             {
                 var error = _shell.Q<Label>("controls-error");
-                error.text = "Could not save controls. Check free space and try again.";
+                error.text = _words["saveControls"];
                 error.RemoveFromClassList("hidden");
             }
             finally { _busy = false; }
         }
 
         private void StateChanged(IGameState from, IGameState to) => ShowState();
+
+        private static void RevealFocus(FocusInEvent evt)
+        {
+            if (!(evt.target is VisualElement control)) return;
+            var scroll = control.GetFirstAncestorOfType<ScrollView>();
+            if (scroll == null || !scroll.contentContainer.Contains(control)) return;
+            // Wait for text wrapping and focus styles to settle before scrolling.
+            control.schedule.Execute(() =>
+            {
+                if (control.panel?.focusController.focusedElement == control &&
+                    scroll.contentContainer.Contains(control)) scroll.ScrollTo(control);
+            });
+        }
 
         private void RefreshReadability()
         {
@@ -425,6 +450,7 @@ namespace Beatitude.UI
 
         private void ShowState()
         {
+            _words.Apply(_shell, _save.CurrentData.Settings.Locale);
             RefreshReadability();
             string page = _machine.CurrentState switch
             {
@@ -448,7 +474,7 @@ namespace Beatitude.UI
             }
             var connection = _shell.Q<Label>("connection");
             connection.EnableInClassList("hidden", !_lostInput);
-            connection.text = "Input interrupted. Open Controls to switch or recalibrate.";
+            connection.text = _words["interrupted"];
             _shell.Q<Button>("daily").SetEnabled(_machine.IsInState<MainMenuState>());
             if (_machine.CurrentState is BootState bootState) _shell.Q<Label>("load-message").text = bootState.LoadError;
             foreach (var child in _shell.Children()) child.EnableInClassList("hidden", child.name != page);
@@ -461,7 +487,7 @@ namespace Beatitude.UI
                 RefreshControls();
                 var first = _shell.Q<Button>(_calibrateBeforePlay ? "calibrate" : "input-mode");
                 if (first.enabledInHierarchy) first.Focus();
-                else _shell.Q<Slider>("sensitivity").Focus();
+                else _shell.Q<Button>("language").Focus();
             }
             else if (_showingReview) _shell.Q<Button>("review-toggle").Focus();
             else if (_showingOnline) _shell.Q<Button>("weekly-play").Focus();
@@ -488,28 +514,28 @@ namespace Beatitude.UI
         {
             if (_shell == null) return;
             int level = _progress.CurrentLevel;
-            _shell.Q<Button>("chapter").text = $"{Chapters[level / 5 % 5].ToUpperInvariant()}    /    MAP";
+            _shell.Q<Button>("chapter").text = $"{Chapters[level / 5 % 5].ToUpperInvariant()}    /    {_words["map"]}";
             var puzzle = CampaignPuzzle.Saved(level, _save.CurrentData.Progression.AttemptBoard);
-            _shell.Q<Label>("welcome").text = _plan.StartError ?? (puzzle == null ? "Guide the pearl to the golden arch." :
-                puzzle.Finale ? $"Chapter finale   ·   {puzzle.Title}" : $"Maze {level + 1:00}   ·   {puzzle.Title}");
-            _shell.Q<Button>("daily").text = _plan.CompletedToday ? $"Daily · {_plan.Streak}d" : "Daily";
+            _shell.Q<Label>("welcome").text = _plan.StartError ?? (puzzle == null ? _words["welcome"] :
+                puzzle.Finale ? _words.Format("finale", puzzle.Title) : _words.Format("maze", level + 1) + "   ·   " + puzzle.Title);
+            _shell.Q<Button>("daily").text = _plan.CompletedToday ? _words["daily"] + $" · {_plan.Streak}d" : _words["daily"];
             int index = 0;
             foreach (var step in _shell.Q("journey").Children())
             {
                 step.EnableInClassList("passed", index < level % 5);
                 step.EnableInClassList("current", index++ == level % 5);
             }
-            _shell.Q<Button>("play").text = _progress.CurrentLevel == 0 ? "Play" : "Continue journey";
+            _shell.Q<Button>("play").text = _progress.CurrentLevel == 0 ? _words["play"] : _words["continueJourney"];
             _run.RefreshLabels();
         }
 
-        private void BindMix(string key, string title, Action<float> set)
+        private void BindMix(string key, Action<float> set)
         {
             var control = _shell.Q<Slider>(key);
             control.RegisterValueChangedCallback(evt =>
             {
                 set(evt.newValue);
-                control.label = $"{title}  {evt.newValue:P0}";
+                control.label = $"{_words[key]}  {evt.newValue:P0}";
             });
         }
 
@@ -524,15 +550,15 @@ namespace Beatitude.UI
         {
             var music = _shell.Q<Slider>("music");
             music.SetValueWithoutNotify(_settings.MusicVolume);
-            music.label = $"Music  {_settings.MusicVolume:P0}";
+            music.label = $"{_words["music"]}  {_settings.MusicVolume:P0}";
             var fx = _shell.Q<Slider>("effects");
             fx.SetValueWithoutNotify(_settings.SfxVolume);
-            fx.label = $"Effects  {_settings.SfxVolume:P0}";
+            fx.label = $"{_words["effects"]}  {_settings.SfxVolume:P0}";
             _shell.Q<Toggle>("haptics").SetValueWithoutNotify(_settings.HapticsEnabled);
             _shell.Q<Toggle>("reduce-motion").SetValueWithoutNotify(_settings.ReducedMotion);
             var volume = _shell.Q<Slider>("volume");
             volume.SetValueWithoutNotify(_settings.MasterVolume);
-            volume.label = $"Sound  {_settings.MasterVolume:P0}";
+            volume.label = $"{_words["sound"]}  {_settings.MasterVolume:P0}";
             _steering.Refresh();
             bool tilt = _input.ActiveProvider is GyroscopeInputProvider || _input.ActiveProvider is AccelerometerInputProvider;
             _shell.Q<Toggle>("show-ghost").SetValueWithoutNotify(_save.CurrentData.Settings.ShowGhost);
@@ -543,19 +569,19 @@ namespace Beatitude.UI
             _tiltPreview.Show(tilt && !sampling && _input.IsAvailable && !NeedsCalibration);
             var guide = _shell.Q<Label>("input-guide");
             guide.text = _run.MovementGuide();
-            if (!_input.IsAvailable) guide.text = "Input disconnected. Choose another input.";
-            else if (tilt) guide.text = sampling ? "Hold steady while the sensor takes a reading."
-                : NeedsCalibration ? "Hold your phone at a comfortable angle, then calibrate."
-                : "Tilt calibrated. You’re ready to roll.";
+            if (!_input.IsAvailable) guide.text = _words["disconnected"];
+            else if (tilt) guide.text = sampling ? _words["sampling"]
+                : NeedsCalibration ? _words["calibrationHelp"]
+                : _words["calibrated"];
             var mode = _shell.Q<Button>("input-mode");
-            mode.text = "Input   ·   " + _input.ActiveProviderName;
+            mode.text = _words["input"] + "   ·   " + _input.ActiveProviderName;
             mode.SetEnabled(_input.GetAvailableProviders().Length > 1 || !_input.IsAvailable);
             var calibrate = _shell.Q<Button>("calibrate");
             calibrate.EnableInClassList("hidden", !tilt);
             calibrate.SetEnabled(!sampling && _input.IsAvailable);
-            calibrate.text = NeedsCalibration ? "Calibrate tilt" : "Recalibrate tilt";
+            calibrate.text = NeedsCalibration ? _words["calibrate"] : _words["recalibrate"];
             var done = _shell.Q<Button>("back");
-            done.text = _calibrateBeforePlay ? "Play" : "Done";
+            done.text = _calibrateBeforePlay ? _words["play"] : _words["back"];
             done.SetEnabled(!_calibrateBeforePlay || (_input.IsAvailable && !NeedsCalibration && !sampling));
             _shell.Q<Button>("cancel-journey").EnableInClassList("hidden", !_calibrateBeforePlay);
         }
@@ -590,7 +616,7 @@ namespace Beatitude.UI
             {
                 _calibration.OnEnterAsync().Forget();
                 RefreshControls();
-                _shell.Q<Label>("input-guide").text = "Tilt sensor disconnected. Choose another input.";
+                _shell.Q<Label>("input-guide").text = _words["sensorGone"];
                 return;
             }
             var sensor = AttitudeSensor.current;
@@ -606,7 +632,7 @@ namespace Beatitude.UI
             {
                 _calibration.OnEnterAsync().Forget();
                 RefreshControls();
-                _shell.Q<Label>("input-guide").text = "No tilt readings. Try calibration again or switch input.";
+                _shell.Q<Label>("input-guide").text = _words["sensorTimeout"];
                 _shell.Q<Button>("calibrate").Focus();
                 return;
             }

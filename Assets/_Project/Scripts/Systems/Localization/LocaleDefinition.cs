@@ -27,7 +27,7 @@ namespace Beatitude.Systems.Localization
         {
             return new[]
             {
-                new LocaleDefinition("en", "English", new Dictionary<string, string>
+                JourneyStrings.BuiltIn("en", "English", new Dictionary<string, string>
                 {
                     ["ui.title"] = "BEATITUDE",
                     ["ui.play"] = "BEGIN JOURNEY",
@@ -47,7 +47,7 @@ namespace Beatitude.Systems.Localization
                     ["ui.calibrate.done"] = "調整完了",
                     ["ui.level.complete"] = "調和の回復 — レベル {0}"
                 }),
-                new LocaleDefinition("fr", "Français", new Dictionary<string, string>
+                JourneyStrings.BuiltIn("fr", "Français", new Dictionary<string, string>
                 {
                     ["ui.title"] = "BÉATITUDE",
                     ["ui.play"] = "COMMENCER",
@@ -57,7 +57,7 @@ namespace Beatitude.Systems.Localization
                     ["ui.calibrate.done"] = "Calibré",
                     ["ui.level.complete"] = "HARMONIE RESTAURÉE — NIVEAU {0}"
                 }),
-                new LocaleDefinition("es", "Español", new Dictionary<string, string>
+                JourneyStrings.BuiltIn("es", "Español", new Dictionary<string, string>
                 {
                     ["ui.title"] = "BEATITUDE",
                     ["ui.play"] = "COMENZAR VIAJE",

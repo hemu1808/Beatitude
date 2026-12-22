@@ -125,6 +125,15 @@ namespace Beatitude.Tests.PlayMode
             yield return null;
             var scroll = screens.Q<ScrollView>("preferences");
             Assert.That(scroll.verticalScroller.highValue, Is.GreaterThan(0f));
+            Submit(screens, "language");
+            Assert.AreEqual("Listo", screens.Q<Button>("back").text);
+            Assert.AreEqual("Alto contraste", screens.Q<Toggle>("high-contrast").label);
+            screens.Q<Toggle>("diagnostics").Focus();
+            yield return null;
+            yield return null;
+            Assert.Greater(scroll.scrollOffset.y, 0);
+            Submit(screens, "language");
+            Assert.AreEqual("Terminé", screens.Q<Button>("back").text);
             var done = screens.Q<Button>("back");
             Assert.That(done.worldBound.yMin, Is.GreaterThanOrEqualTo(scroll.contentViewport.worldBound.yMax - 1f));
             Assert.That(done.worldBound.yMax, Is.LessThanOrEqualTo(controls.worldBound.yMax));
@@ -149,6 +158,7 @@ namespace Beatitude.Tests.PlayMode
             var reloaded = Object.FindAnyObjectByType<ProjectLifetimeScope>().Container;
             Assert.That(reloaded.Resolve<ISettingsService>().ReducedMotion);
             var restored = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+            Assert.AreEqual("Commandes", restored.Q<Button>("menu-controls").text);
             Assert.IsTrue(restored.Q<Toggle>("larger-text").value);
             Assert.IsTrue(restored.Q<Toggle>("high-contrast").value);
             Assert.IsTrue(reloaded.Resolve<JourneyPlan>().HighContrast);

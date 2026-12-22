@@ -11,10 +11,12 @@ namespace Beatitude.UI
         private readonly Label _direction;
         private readonly CalibrationScreen _calibration;
         private Vector2 _tilt;
+        private readonly JourneyLanguage _words;
         private bool _visible;
 
-        public TiltPreview(VisualElement root, CalibrationScreen calibration)
+        public TiltPreview(VisualElement root, CalibrationScreen calibration, JourneyLanguage words)
         {
+            _words = words;
             _calibration = calibration;
             _row = root.Q("tilt-preview");
             _dial = _row.Q("tilt-dial");
@@ -26,7 +28,11 @@ namespace Beatitude.UI
         {
             _visible = visible;
             _row.EnableInClassList("hidden", !visible);
-            if (visible) Tick();
+            if (visible)
+            {
+                _direction.text = string.Empty;
+                Tick();
+            }
         }
 
         public void Tick()
@@ -35,9 +41,9 @@ namespace Beatitude.UI
             var input = _calibration.LiveTiltPreview;
             if (input == _tilt && !string.IsNullOrEmpty(_direction.text)) return;
             _tilt = input;
-            _direction.text = input.sqrMagnitude < .0001f ? "Centered"
-                : Mathf.Abs(input.x) > Mathf.Abs(input.y) ? input.x > 0 ? "Right" : "Left"
-                : input.y > 0 ? "Up" : "Down";
+            _direction.text = input.sqrMagnitude < .0001f ? _words["center"]
+                : Mathf.Abs(input.x) > Mathf.Abs(input.y) ? input.x > 0 ? _words["right"] : _words["left"]
+                : input.y > 0 ? _words["up"] : _words["down"];
             _dial.MarkDirtyRepaint();
         }
 

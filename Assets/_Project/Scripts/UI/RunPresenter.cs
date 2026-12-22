@@ -27,13 +27,15 @@ namespace Beatitude.UI
         private int _lastTenth = -1;
         private int _totalCrystals;
         private int _pickups;
+        private readonly JourneyLanguage _words;
         private int _maze;
         private LevelCompletedEvent _result;
 
         public RunPresenter(JourneyPlan plan, IGameStateMachine machine, InputRouter input,
             ISubscriber<MazeGeneratedEvent> maze, ISubscriber<CollectiblePickedUpEvent> pickups,
-            ISubscriber<LevelCompletedEvent> completed)
+            ISubscriber<LevelCompletedEvent> completed, JourneyLanguage words)
         {
+            _words = words;
             _plan = plan;
             _machine = machine;
             _input = input;
@@ -72,7 +74,7 @@ namespace Beatitude.UI
         {
             if (_plan.Race.Board == null) return;
             GUIUtility.systemCopyBuffer = _plan.Race.Board.Code;
-            _shell.Q<Button>(name).text = "Copied   ·   " + _plan.Race.Board.Code;
+            _shell.Q<Button>(name).text = _words["copied"] + "   ·   " + _plan.Race.Board.Code;
         }
 
         private async Task Replay()
@@ -109,26 +111,27 @@ namespace Beatitude.UI
             bool authored = _plan.Authored;
             _shell.Q<Button>("copy-paused").EnableInClassList("hidden", authored);
             _shell.Q<Button>("copy-result").EnableInClassList("hidden", authored);
-            string copy = "Copy   ·   " + race.Board?.Code;
+            string copy = _words["copy"] + "   ·   " + race.Board?.Code;
             _shell.Q<Button>("copy-paused").text = copy;
             _shell.Q<Button>("copy-result").text = copy;
             var record = _shell.Q<Label>("personal-best");
             string badges = "";
             for (int i = 0; i < Mastery.Titles.Length; i++)
-                if ((_plan.Awards & (1 << i)) != 0) badges += (badges.Length == 0 ? "Earned   ·   " : "  /  ") + Mastery.Titles[i];
+                if ((_plan.Awards & (1 << i)) != 0) badges += (badges.Length == 0 ? _words["earned"] + "   ·   " : "  /  ") + Mastery.Titles[i];
             if (!_plan.Practicing && race.Rival != null)
                 badges += $"\nRival   ·   {race.Rival.Seconds:0.00} s   ·   {_result.CompletionTimeSeconds - race.Rival.Seconds:+0.00;-0.00;0.00} s";
             _shell.Q<Label>("awards").text = badges.Trim();
             record.text = DescribeRecord(race);
-            _shell.Q<Label>("score").text = $"{_result.Score:N0} points";
+            _shell.Q<Label>("score").text = _words.Format("score", _result.Score);
             string par = _result.ScoringPar > _result.OptimalLength
-                ? $"Crystal par {_result.ScoringPar}" : $"Par {_result.OptimalLength}";
-            _shell.Q<Label>("result-stats").text = $"{_result.CompletionTimeSeconds:0.00} s   ·   {_result.MovesUsed} moves\n{_result.CollectiblesFound} / {_result.CollectiblesTotal} crystals   ·   {par}";
+                ? _words.Format("crystalPar", _result.ScoringPar) : _words.Format("par", _result.OptimalLength);
+            _shell.Q<Label>("result-stats").text = _words.Format("moves", _result.CompletionTimeSeconds, _result.MovesUsed)
+                + "\n" + _words.Format("picked", _result.CollectiblesFound, _result.CollectiblesTotal) + "   ·   " + par;
             bool failed = _machine.CurrentState is LevelCompleteState state && state.SaveFailed;
             _shell.Q<Label>("save-status").EnableInClassList("hidden", !failed);
-            _shell.Q<Label>("save-status").text = "Could not save progress. Free some space and retry.";
-            _shell.Q<Button>("continue").text = failed ? "Retry save" : !_plan.Campaign ? "Finish" :
-                _plan.ChapterPuzzle?.Finale == true ? "Enter " + SanctuaryView.Chapters[(_plan.ChapterPuzzle.Biome + 1) % SanctuaryView.Chapters.Length] : "Next maze";
+            _shell.Q<Label>("save-status").text = _words["saveError"];
+            _shell.Q<Button>("continue").text = failed ? _words["retrySave"] : !_plan.Campaign ? _words["finish"] :
+                _plan.ChapterPuzzle?.Finale == true ? _words.Format("enter", SanctuaryView.Chapters[(_plan.ChapterPuzzle.Biome + 1) % SanctuaryView.Chapters.Length]) : _words["next"];
             _shell.Q<Button>("review-result").EnableInClassList("hidden", race.Finished?.Ghost == null);
             _shell.Q<Button>("race-again").SetEnabled(!failed);
             _shell.Q<Button>("home").EnableInClassList("hidden", !_plan.Campaign);
@@ -138,44 +141,45 @@ namespace Beatitude.UI
 
         private string DescribeRecord(MazeRace race)
         {
-            if (_plan.Practicing) return "Practice complete   ·   Unranked";
+            if (_plan.Practicing) return _words["practiceDone"];
             if (_plan.ChapterPuzzle != null) return _plan.ChapterPuzzle.Finale
-                ? SanctuaryView.Chapters[_plan.ChapterPuzzle.Biome] + " complete" : $"Maze {_plan.ChapterPuzzle.Index + 1:00} complete";
-            if (_plan.Authored) return "Puzzle complete   ·   Unranked";
-            if (race.Assisted) return "Assisted clear   ·   Unranked";
-            if (race.Previous == null) return "First clear on this board";
+                ? _words.Format("complete", SanctuaryView.Chapters[_plan.ChapterPuzzle.Biome])
+                : _words.Format("complete", _words.Format("maze", _plan.ChapterPuzzle.Index + 1));
+            if (_plan.Authored) return _words["puzzleDone"];
+            if (race.Assisted) return _words["helpDone"];
+            if (race.Previous == null) return _words["first"];
             return race.Improved
-                ? $"New best   ·   {race.Previous.Seconds - _result.CompletionTimeSeconds:0.00} s faster"
-                : $"Personal best   ·   {race.Previous.Seconds:0.00} s";
+                ? _words.Format("improved", race.Previous.Seconds - _result.CompletionTimeSeconds)
+                : _words.Format("best", race.Previous.Seconds);
         }
 
         private string ReplayLabel(MazeRace race)
         {
-            if (_plan.Practicing) return "Retry checkpoint";
-            if (_plan.Authored) return "Play again";
-            if (race.Assisted) return "Try again";
-            return race.Previous == null ? "Race your time" : "Race again";
+            if (_plan.Practicing) return _words["practice-retry"];
+            if (_plan.Authored) return _words["again"];
+            if (race.Assisted) return _words["tryAgain"];
+            return race.Previous == null ? _words["raceTime"] : _words["raceAgain"];
         }
 
-        private string Title(int index) => _plan.Practicing ? "PRACTICE" : _plan.Authored ? (_plan.ActivePuzzle?.Title ?? _plan.Duet.Title).ToUpperInvariant() : _plan.Daily ? "DAILY MAZE"
-            : _plan.Challenge != null ? "CHALLENGE" : $"MAZE {index + 1:00}";
+        private string Title(int index) => _plan.Practicing ? _words["practice"] : _plan.Authored ? (_plan.ActivePuzzle?.Title ?? _plan.Duet.Title).ToUpperInvariant() : _plan.Daily ? _words["dailyMaze"]
+            : _plan.Challenge != null ? _words["challenge"] : _words.Format("maze", index + 1).ToUpperInvariant();
 
-        private string FeatureGuide() => _plan.ActivePuzzle?.Guide ?? ((_plan.Race.Board?.Biome ?? 0) switch
+        private string FeatureGuide() => _plan.ActivePuzzle?.Guide != null ? _words[_plan.ActivePuzzle.Code] : ((_plan.Race.Board?.Biome ?? 0) switch
         {
-            1 => "Roll over the gold diamond to open a passage.",
-            2 => "The blue diamond is slippery.",
-            3 => _plan.UseLantern ? "Light follows open paths. The violet portal jumps once."
-                : "The violet portal jumps once.",
-            4 => "The teal platform turns and pushes. Amber slows.",
-            _ => "Reach the golden arch."
+            1 => _words["gate"],
+            2 => _words["ice"],
+            3 => _plan.UseLantern ? _words["lantern"]
+                : _words["portal"],
+            4 => _words["wind"],
+            _ => _words["goal"]
         });
 
         public string MovementGuide() => _input.ActiveProvider switch
         {
-            KeyboardInputProvider => "Move with WASD or the arrow keys.",
-            TouchJoystickInputProvider => "Drag from anywhere on the board to roll.",
-            null => "Connect an input device.",
-            _ => "Tilt your device gently to roll."
+            KeyboardInputProvider => _words["keyboard"],
+            TouchJoystickInputProvider => _words["drag"],
+            null => _words["connect"],
+            _ => _words["roll"]
         };
 
         private void OnPracticeRestored(int pickups)
@@ -188,7 +192,7 @@ namespace Beatitude.UI
         {
             if (_shell == null) return;
             _shell.Q<Label>("maze-name").text = Title(_maze);
-            _shell.Q<Label>("crystals").text = $"Crystals   {_pickups} / {_totalCrystals}";
+            _shell.Q<Label>("crystals").text = _words.Format("crystals", _pickups, _totalCrystals);
             RefreshHint();
         }
 
@@ -201,28 +205,28 @@ namespace Beatitude.UI
             {
                 label.text = _duetStage.Value switch
                 {
-                    GardenDuet.Stage.Switch => "Touch the blue switch to lower the sliding wall.",
-                    GardenDuet.Stage.Collect => "Collect the crystals on this bank to arm the bridge.",
-                    GardenDuet.Stage.Armed => "The bridge is ready. Roll onto the gold diamond.",
-                    GardenDuet.Stage.Turning => "The bridge is turning…",
-                    _ when _pickups < _totalCrystals => "Cross the bridge. Collect the remaining crystals for a bonus.",
-                    _ => "Cross the bridge and reach the golden arch."
+                    GardenDuet.Stage.Switch => _words["switch"],
+                    GardenDuet.Stage.Collect => _words["collect"],
+                    GardenDuet.Stage.Armed => _words["armed"],
+                    GardenDuet.Stage.Turning => _words["turning"],
+                    _ when _pickups < _totalCrystals => _words["bonus"],
+                    _ => _words["cross"]
                 };
                 return;
             }
             if (_plan.Practicing)
             {
-                label.text = _showingHint ? "Follow the gold dots." : "Pause to retry or move your checkpoint.";
+                label.text = _showingHint ? _words["dots"] : _words["practiceMove"];
                 return;
             }
             if (_showingHint)
                 label.text = _plan.HintViaCrystals && _pickups < _totalCrystals
-                    ? "Follow the gold dots to collect crystals. This run is unranked."
-                    : "Follow the gold dots to the arch. This run is unranked.";
+                    ? _words["hintAll"]
+                    : _words["hintExit"];
             else
                 label.text = _plan.Race.Assisted
-                    ? "Assisted run   ·   Tap Hint to see the route again."
-                    : MovementGuide() + " " + FeatureGuide() + (_plan.Campaign || _plan.Authored ? "" : " Hints disable ranking.");
+                    ? _words["assisted"]
+                    : MovementGuide() + " " + FeatureGuide() + (_plan.Campaign || _plan.Authored ? "" : " " + _words["unranked"]);
         }
 
         public void Tick()
@@ -237,7 +241,7 @@ namespace Beatitude.UI
                 if (!_plan.Campaign)
                     _pace.text = _plan.Practicing ? $"{race.Elapsed:0.0} s" : race.Rival != null ? $"{race.Elapsed:0.0} s  ·  Rival {race.Rival.Seconds:0.00} s" :
                         race.Previous == null ? $"{race.Elapsed:0.0} s"
-                        : $"{race.Elapsed:0.0} s   ·   Best {race.Previous.Seconds:0.00} s";
+                        : $"{race.Elapsed:0.0} s   ·   {_words["bestShort"]} {race.Previous.Seconds:0.00} s";
             }
         }
 

@@ -7,12 +7,14 @@ namespace Beatitude.UI
 {
     internal sealed class PracticePanel
     {
+        private readonly JourneyLanguage _words;
         private readonly JourneyPlan _plan;
         private readonly Button _mark, _retry;
         private readonly Label _note;
 
-        public PracticePanel(VisualElement root, JourneyPlan plan, Func<bool> paused, Action resume)
+        public PracticePanel(VisualElement root, JourneyPlan plan, JourneyLanguage words, Func<bool> paused, Action resume)
         {
+            _words = words;
             _plan = plan;
             _mark = root.Q<Button>("practice-mark");
             _retry = root.Q<Button>("practice-retry");
@@ -34,11 +36,11 @@ namespace Beatitude.UI
             var practice = _plan.Practice;
             bool active = _plan.Practicing;
             _mark.SetEnabled(practice?.CanMark == true);
-            _mark.text = active ? "Move checkpoint" : "Practice here";
+            _mark.text = active ? _words["moveMark"] : _words["practice-mark"];
             _retry.EnableInClassList("hidden", !active);
             _note.text = active
-                ? $"Checkpoint at {RaceClock.Seconds(practice.Ticks):0.00} s. Restart or leave to end practice."
-                : "Setting a checkpoint makes this run practice only. Progress and records won’t change.";
+                ? _words.Format("practiceActive", RaceClock.Seconds(practice.Ticks))
+                : _words["practiceInfo"];
         }
     }
 }

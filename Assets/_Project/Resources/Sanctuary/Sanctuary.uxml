@@ -187,7 +187,7 @@
         </ui:VisualElement>
         <ui:VisualElement name="pause-page" class="page scrim hidden">
             <ui:VisualElement class="card controls-card">
-                <ui:Label text="Paused" class="heading" />
+                <ui:Label name="paused" text="Paused" class="heading" />
                 <ui:ScrollView mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
                     <ui:Label name="connection" class="body hidden" />
                     <ui:Button name="copy-paused" class="code-button" />
@@ -207,15 +207,16 @@
         </ui:VisualElement>
         <ui:VisualElement name="controls" class="page scrim hidden">
             <ui:VisualElement class="card controls-card">
-                <ui:Label text="Controls" class="heading" />
+                <ui:Label name="controlsHeading" text="Controls" class="heading" />
                 <ui:ScrollView name="preferences" mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
+                    <ui:Button name="language" text="Language · English" class="secondary" />
                     <ui:Label name="input-guide" class="body" />
                     <ui:Button name="input-mode" class="secondary" />
                     <ui:Button name="calibrate" text="Calibrate tilt" class="secondary" />
                     <ui:VisualElement name="tilt-preview" class="tilt-preview hidden" picking-mode="Ignore">
                         <ui:VisualElement name="tilt-dial" class="tilt-dial" picking-mode="Ignore" />
                         <ui:VisualElement class="tilt-readout" picking-mode="Ignore">
-                            <ui:Label text="Live tilt" class="eyebrow" picking-mode="Ignore" />
+                            <ui:Label name="live" text="Live tilt" class="eyebrow" picking-mode="Ignore" />
                             <ui:Label name="tilt-direction" class="body" picking-mode="Ignore" />
                         </ui:VisualElement>
                     </ui:VisualElement>
@@ -231,11 +232,11 @@
                     <ui:Toggle name="high-contrast" label="High contrast" class="preference" />
                     <ui:Toggle name="reduce-motion" label="Reduce motion" class="preference" />
                     <ui:Toggle name="show-ghost" label="Show best run" class="preference" />
-                    <ui:Label text="The ring follows your fastest run. Reduce motion hides it." class="small-note" />
+                    <ui:Label name="ghostGuide" text="The ring follows your fastest run. Reduce motion hides it." class="small-note" />
                     <ui:Toggle name="show-full-void" label="Show full Void maze" class="preference" />
-                    <ui:Label text="Keep every passage visible in Obsidian Void. Reduce motion turns this on." class="small-note" />
+                    <ui:Label name="voidGuide" text="Keep every passage visible in Obsidian Void. Reduce motion turns this on." class="small-note" />
                     <ui:Toggle name="hint-via-crystals" label="Route via crystals" class="preference" />
-                    <ui:Label text="Hint leads you to all remaining crystals before the arch. Using a hint makes the run unranked." class="small-note" />
+                    <ui:Label name="routeGuide" text="Hint leads you to all remaining crystals before the arch. Using a hint makes the run unranked." class="small-note" />
                     <ui:Toggle name="diagnostics" label="Local play statistics" class="preference" />
                 </ui:ScrollView>
                 <ui:Label name="controls-error" class="body hidden" />
@@ -249,7 +250,7 @@
             <ui:VisualElement class="card controls-card">
                 <ui:ScrollView mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
                     <ui:Label name="finished-maze" class="eyebrow" />
-                    <ui:Label text="Sanctuary reached" class="heading" />
+                    <ui:Label name="reached" text="Sanctuary reached" class="heading" />
                     <ui:Label name="score" class="score" />
                     <ui:Label name="result-stats" class="body" />
                     <ui:Label name="personal-best" class="record" />

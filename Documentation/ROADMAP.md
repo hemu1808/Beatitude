@@ -32,7 +32,7 @@ Keep each item open until its check passes. Record the build, device or test env
 
 ### Accessibility and competition
 
-- [ ] **Accessibility and localization.** Extend assistive navigation, focus order and control presets. Build on the existing larger text, high contrast and independent touch and tilt profiles. Move interface strings into localization tables and test long translations, small screens and non-touch navigation.
+- [ ] **Accessibility and localization — core journey in English, Spanish and French.** Cycle Language in Controls and verify saved selection, tilt labels, hints, results, visible focus and scrolling with large text. Check small screens and keyboard navigation. Translate the remaining atlas, music box, online, challenge and replay panels and verify Japanese glyph coverage before offering Japanese. Assistive technology and native speaker review remain open.
 - [ ] **Server-verified ghost competitions.** Online scores are currently player-reported. Version the rules, board definition and tick input stream. Replay submissions on the server to derive the finish tick and score. Test valid runs, altered times, illegal movement and incompatible versions. Keep unverified ghosts separate from competitive rankings.
 
 ### Mobile optimization and release preparation

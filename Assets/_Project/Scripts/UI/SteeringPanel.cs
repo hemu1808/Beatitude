@@ -8,6 +8,7 @@ namespace Beatitude.UI
     /// <summary>The two tilt sensors share one choice. Touch has its own response.</summary>
     internal sealed class SteeringPanel
     {
+        private readonly JourneyLanguage _words;
         private readonly InputRouter _input;
         private readonly SensorSettings _sensors;
         private readonly ISaveService _save;
@@ -17,8 +18,9 @@ namespace Beatitude.UI
         private readonly Label _description;
 
         public SteeringPanel(VisualElement shell, InputRouter input, SensorSettings sensors,
-            ISaveService save, ISettingsService settings)
+            ISaveService save, ISettingsService settings, JourneyLanguage words)
         {
+            _words = words;
             _input = input;
             _sensors = sensors;
             _save = save;
@@ -32,12 +34,12 @@ namespace Beatitude.UI
             {
                 _sensors.DeadZone = evt.newValue;
                 _save.CurrentData.Settings.DeadZone = evt.newValue;
-                _zone.label = $"Tilt dead zone  {evt.newValue:P0}";
+                _zone.label = $"{_words["deadZone"]}  {evt.newValue:P0}";
             });
             _sensitivity.RegisterValueChangedCallback(evt =>
             {
                 _settings.GyroSensitivity = evt.newValue;
-                _sensitivity.label = $"Sensitivity  {evt.newValue:0.0}×";
+                _sensitivity.label = $"{_words["sensitivity"]}  {evt.newValue:0.0}×";
             });
         }
 
@@ -62,27 +64,27 @@ namespace Beatitude.UI
         public void Refresh()
         {
             _sensitivity.SetValueWithoutNotify(_settings.GyroSensitivity);
-            _sensitivity.label = $"Sensitivity  {_settings.GyroSensitivity:0.0}×";
+            _sensitivity.label = $"{_words["sensitivity"]}  {_settings.GyroSensitivity:0.0}×";
             _zone.EnableInClassList("hidden", !Tilt);
             _zone.SetValueWithoutNotify(_sensors.DeadZone);
-            _zone.label = $"Tilt dead zone  {_sensors.DeadZone:P0}";
+            _zone.label = $"{_words["deadZone"]}  {_sensors.DeadZone:P0}";
             _choice.EnableInClassList("hidden", !Tilt && !Touch);
             _description.EnableInClassList("hidden", !Tilt && !Touch);
             if (!Tilt && !Touch) return;
-            string family = Touch ? "Touch" : "Tilt";
+            string family = Touch ? _words["touch"] : _words["tilt"];
             switch (Current)
             {
                 case SteeringProfile.Precision:
-                    _choice.text = family + "   ·   Precision";
-                    _description.text = "Small movements steer more gently. Use the full range for fast turns.";
+                    _choice.text = family + "   ·   " + _words["precision"];
+                    _description.text = _words["preciseHelp"];
                     break;
                 case SteeringProfile.ShortReach:
-                    _choice.text = family + "   ·   Short reach";
-                    _description.text = Touch ? "Steer fully with a shorter thumb drag." : "Steer fully with less tilt.";
+                    _choice.text = family + "   ·   " + _words["shortReach"];
+                    _description.text = Touch ? _words["shortTouch"] : _words["shortTilt"];
                     break;
                 default:
-                    _choice.text = family + "   ·   Classic";
-                    _description.text = "Tap to try Precision or Short reach. Touch and tilt remember separate choices.";
+                    _choice.text = family + "   ·   " + _words["classic"];
+                    _description.text = _words["classicHelp"];
                     break;
             }
         }
