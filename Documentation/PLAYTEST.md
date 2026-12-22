@@ -315,6 +315,14 @@ All 419 managed tests, 240 portable tests and 21 Node tests passed. Managed stee
 - Static browser layout previews approximate UXML and USS with the actual font and illustration. They do not prove Unity layout, focus or shader behavior.
 - Editor startup returned 198 before import. No current Unity Test Runner report, signed package, phone capture or profiler result exists. Both mobile player modules were absent. The Android build check stopped at the Editor test prerequisite.
 
+## Mobile frame sampling
+
+In an Android or iOS **development build**, filter the device log for `BeatitudeFrames`. The gameplay runner reports a minute at a time and a cumulative 20-minute window. Leave the same session running through multiple boards. Menus, focus loss and pauses interrupt sampling. A scene reload resets the windows. Inspect loading and transition times separately in the Unity Profiler.
+
+Each line contains the current refresh rate, measured active seconds and frames, mean FPS, p50, p95, p99 and worst interval in milliseconds. Percentiles round up to the nearest quarter millisecond and use the maximum for the 250 ms overflow bin. `over16ms67` counts intervals longer than 1/60 s. Use this as a pacing signal. Actual missed presentations, GPU time, allocations and thermal state need platform profiling.
+
+Compare the same path with the default trail and a custom trail. The `Beatitude.BoardEffects.Upload` marker should appear around 30 times per second on mobile during steady play. Wind direction, active hints and changed puzzle states can refresh more often. Verify the pearl and race clock remain smooth, including after restoring a checkpoint. Repeat with Reduce Motion.
+
 ## Device and release gates
 
 1. Activate Unity 6000.6.10f1 with a valid entitlement. Install Android support with SDK, NDK and OpenJDK and install iOS support. Use a Mac with Xcode and the intended team for the Apple archive. Review the existing identifiers and signing ownership before changing them.

@@ -45,6 +45,7 @@ namespace Beatitude.Gameplay.Rendering
         private GameObject _door;
         private Material _doorMaterial;
 
+        private static readonly int PearlPosition = Shader.PropertyToID("_PearlPosition");
         private int _collected;
         private bool _highContrast;
         private BiomeColorPalette FloorPalette => _highContrast
@@ -148,7 +149,7 @@ namespace Beatitude.Gameplay.Rendering
 
         public void SetPearl(Vector3 position, MazeCell cell, bool lantern)
         {
-            if (_sharedDefaultMaterial != null) _sharedDefaultMaterial.SetVector("_PearlPosition", position);
+            if (_sharedDefaultMaterial != null) _sharedDefaultMaterial.SetVector(PearlPosition, position);
             _lantern?.Focus(cell, lantern);
         }
 

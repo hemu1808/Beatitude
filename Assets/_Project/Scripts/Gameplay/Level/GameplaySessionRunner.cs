@@ -51,6 +51,9 @@ namespace Beatitude.Gameplay.Level
         private bool _loading;
         private bool _levelStarted;
         private bool _disposed;
+#if DEVELOPMENT_BUILD && (UNITY_ANDROID || UNITY_IOS)
+        private readonly MobileFrameReport _frames = new MobileFrameReport();
+#endif
 
         /// <summary>
         /// Initializes a new instance of the <see cref="GameplaySessionRunner"/> class.
@@ -126,7 +129,11 @@ namespace Beatitude.Gameplay.Level
         /// <inheritdoc />
         public void Tick()
         {
-            if (Playing)
+            bool playing = Playing;
+#if DEVELOPMENT_BUILD && (UNITY_ANDROID || UNITY_IOS)
+            _frames.Sample(playing);
+#endif
+            if (playing)
             {
                 var race = _plan.Race;
                 if (_rendererFactory.ActiveRenderer is MeshMazeRenderer3D board)
@@ -385,6 +392,9 @@ namespace Beatitude.Gameplay.Level
             }
 
             _disposed = true;
+#if DEVELOPMENT_BUILD && (UNITY_ANDROID || UNITY_IOS)
+            _frames.Dispose();
+#endif
             _plan.EndAttempt();
             _cts?.Cancel();
             _cts?.Dispose();

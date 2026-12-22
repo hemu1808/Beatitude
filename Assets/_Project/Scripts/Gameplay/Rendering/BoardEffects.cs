@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Beatitude.Core.MazeGeneration;
+using Beatitude.Core.Utilities;
 using Beatitude.Gameplay.Mechanisms;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -31,6 +32,8 @@ namespace Beatitude.Gameplay.Rendering
         private float _collected, _time;
         private Vector4 _beacon;
         private bool _contrast, _complete;
+        private bool _mobile, _dirty;
+        private EffectCadence _cadence;
         private static readonly int Sun = Shader.PropertyToID("_IslandSun");
         private static readonly int Glow = Shader.PropertyToID("_IslandGlow");
         private static readonly int Beacon = Shader.PropertyToID("_IslandBeacon");
@@ -50,6 +53,7 @@ namespace Beatitude.Gameplay.Rendering
 
         public void Begin(int size, int world, Color sky, int seed, UnityEngine.Camera lens)
         {
+            _mobile = Application.isMobilePlatform;
             _lens = lens;
             _previous = lens != null ? lens.backgroundColor : sky;
             _sky = sky;
@@ -78,6 +82,7 @@ namespace Beatitude.Gameplay.Rendering
             _contrast = contrast;
             _complete = complete;
             _stillValid = false;
+            _dirty = true;
             _material.SetVector(Beacon, beacon);
             if (complete) Light(still ? 0 : _time, still);
         }
@@ -85,6 +90,7 @@ namespace Beatitude.Gameplay.Rendering
         public void ResetTrail()
         {
             _stillValid = false;
+            _dirty = true;
             for (int i = 0; i < _tail.Length; i++) _times[i] = -10;
             _head = 0;
             _route = null;
@@ -94,6 +100,7 @@ namespace Beatitude.Gameplay.Rendering
         {
             _route = path;
             _stillValid = false;
+            _dirty = true;
         }
 
         public void Step(float time, Vector3 pearl, RotatingPlatformMechanism wind,
@@ -102,8 +109,12 @@ namespace Beatitude.Gameplay.Rendering
             // Under Reduce motion, pearl lighting is independent of this mesh. Only a hint,
             // a lighting change, a consumed portal or a new wind direction invalidates the cache.
             int windDirection = wind == null ? -1 : (int)wind.CurrentOrientation;
-            if (still && _stillValid && _stillHint == hint && _stillPortal == portal.HasValue &&
-                _stillWind == windDirection) return;
+            bool changed = _dirty || _stillHint != hint || _stillPortal != portal.HasValue ||
+                _stillWind != windDirection || _stillValid != still;
+            if (still && !changed) return;
+            // Never throttle the wind direction, a requested route, or a changed game state.
+            if (!_cadence.Due(time, _mobile && wind == null && !hint && !still, changed)) return;
+            _dirty = false;
             _stillHint = hint;
             _stillPortal = portal.HasValue;
             _stillWind = windDirection;
@@ -306,6 +317,7 @@ namespace Beatitude.Gameplay.Rendering
                 _material.SetColor("_Tint", Color.white);
             }
             _stillValid = false;
+            _dirty = true;
             if (_mesh != null) _mesh.Clear();
             _route = null;
         }
