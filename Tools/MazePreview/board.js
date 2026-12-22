@@ -178,7 +178,8 @@ function sky() {
   ctx.restore();
   skyline(hill);
   for(let i=0; i<board.crystals.length-walk.crystals.size; i++) {
-    const x = 378+i*82, y = 57 - Math.sin(i*1.05)*18;
+    const offset = i - (board.crystals.length - 1) / 2;
+    const x = 500 + offset * 66, y = 41 + offset * offset * 6;
     glow(x,y,52,tint);
     diamond(x,y,7,16,'#fffbea');
     diamond(x,y,14,4,'#fffbea');
@@ -446,8 +447,9 @@ function draw(now=performance.now()) {
   }
   orb(x,y,angle);
   if (won && !motion) {
-    ctx.fillStyle='#113a3adc'; ctx.beginPath(); ctx.roundRect(267,389,466,114,55);ctx.fill();
-    ctx.font='46px Georgia';ctx.textAlign='center';ctx.fillStyle='#fff7e4';ctx.fillText('Arch reached',500,461);
+    // The arch can be in the middle of the maze. Keep the pearl and the solved path visible.
+    ctx.fillStyle='#113a3aed'; ctx.beginPath(); ctx.roundRect(681,27,288,72,36);ctx.fill();
+    ctx.font='38px Georgia';ctx.textAlign='center';ctx.fillStyle='#fff7e4';ctx.fillText('Arch reached',825,76);
   }
 }
 
