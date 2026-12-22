@@ -24,7 +24,7 @@ Keep each item open until its check passes. Record the build, device or test env
 ### Biomes and presentation
 
 - [ ] **Fog of war in Obsidian Void — implemented, awaiting visual verification.** Check the [existing lantern](PLAYTEST.md#obsidian-void-lantern) in Unity and on phones. It should illuminate corridors up to four open steps from the moving pearl, leave explored paths dim and keep the arch visible. Check walls, portal landings, restart, Reduce Motion and Show full Void maze.
-- [ ] **Biome-specific artwork.** Give each island a distinct architectural silhouette, wall treatment and materials. Compare all five at phone size and check that the pearl, crystals, mechanisms and exit remain easy to distinguish.
+- [ ] **Biome-specific artwork — perimeter relief and preview skylines implemented.** Inspect the terracotta towers, draped planters, ice spires, suspended stones and tiered roofs at the corners and check the wall friezes in Unity. Compare all five at phone size and check that the pearl, crystals, mechanisms and exit remain easy to distinguish.
 - [ ] **Living environments — Garden lilies implemented.** Verify flowers track pickups and rewinds with effects reduced. Extend weather, vegetation and architecture across biomes to respond to plates and the final chord while keeping routes readable.
 - [ ] **Advanced visual effects.** Improve lighting, material response and animated interactions around the pearl, gates and bridges. Check visual clarity, frame cost and reduced-motion behavior on the same boards.
 

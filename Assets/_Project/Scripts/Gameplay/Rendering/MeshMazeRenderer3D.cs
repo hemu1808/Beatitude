@@ -449,6 +449,9 @@ namespace Beatitude.Gameplay.Rendering
                 }
             }
 
+            IslandArchitecture.Bake(_currentBiome.BiomeType, palette, midpoint, boardSize, _cellSize,
+                wallVerts, wallColors, wallUvs, wallTris);
+
             // A brass arch marks the exit even when start and finish colors appear similar.
             var exit = new Vector3(endCell.X * _cellSize, 0f, endCell.Y * _cellSize);
             var brass = new Color(0.94f, 0.67f, 0.25f);
@@ -549,7 +552,7 @@ namespace Beatitude.Gameplay.Rendering
             AddQuad(verts, colors, uvs, tris, p1, p5, p4, p0, sideShadowColor); // West face
         }
 
-        private static void AddQuad(
+        internal static void AddQuad(
             List<Vector3> verts,
             List<Color> colors,
             List<Vector2> uvs,

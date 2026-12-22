@@ -79,6 +79,81 @@ function world(cell) {
   return [sideX + (cell%n + .5)*dx, topY + (n - Math.floor(cell/n) - .5)*dy];
 }
 const route = () => walk.route(byId('collect').checked);
+// Keep all large silhouettes behind the board and the small flourishes off the paths.
+function skyline(hill) {
+  const sunlit = palette[3], shade = palette[6];
+  ctx.save();
+  for (const [x,y,scale] of [[392,105,.46],[650,64,.63],[786,103,.52],[932,72,.86],
+                              [40,204,1.1],[964,405,1.17],[42,570,.91]]) {
+    ctx.save();
+    ctx.translate(x,y); ctx.scale(scale,scale);
+    ctx.globalAlpha = scale > 1 ? .66 : .49;
+    switch(board.biome) {
+      case 0: { // A stepped aqueduct
+        rect(-29,22,58,48,hill);
+        rect(6,22,23,48,shade);
+        polygon([[-38,22],[0,-8],[38,22]],shade);
+        rect(-39,22,78,6,sunlit);
+        ctx.lineWidth=16; ctx.strokeStyle=hill;
+        for (const u of [-43,43]) {
+          ctx.beginPath(); ctx.arc(u,112,42,Math.PI,2*Math.PI);
+          ctx.lineTo(u+42,324); ctx.moveTo(u-42,112); ctx.lineTo(u-42,324); ctx.stroke();
+        }
+        rect(-91,54,182,9,hill);
+        rect(-91,52,182,3,sunlit);
+        break;
+      }
+      case 1: { // Hanging terraces
+        for (const [u,v,r] of [[0,0,46],[-28,98,27],[38,156,19]]) {
+          polygon([[u-r,v],[u+r,v],[u+r*.36,v+r],[u-r*.43,v+r]],shade);
+          for (let i=0;i<5;i++) {
+            const xx=u+r*(i-2)*.38, len=r*(1.55+Math.sin(i*5)*.8);
+            rect(xx,v,2,len,hill);
+            for(let j=8;j<len;j+=11) circle(xx+(j%2?3:-3),v+j,4,hill,1.4);
+            circle(xx,v-7-i%2*10,r*.34,hill);
+          }
+          circle(u,v,r,sunlit,.11);
+          rect(u-2,v-70,4,62,shade);
+          circle(u,v-62,r*.52,hill);
+          circle(u-14,v-55,r*.39,hill);
+        }
+        break;
+      }
+      case 2:
+        for(const [u,v,r] of [[-37,82,23],[27,57,24],[0,0,32]]) {
+          polygon([[u,v],[u+r,v+53],[u+r*.7,366],[u-r,360],[u-r,v+53]],hill);
+          polygon([[u,v],[u+8,v+63],[u-r, v+53]],sunlit);
+          polygon([[u+8,v+63],[u+r,v+53],[u+r*.7,366],[u+8,366]],shade);
+          polygon([[u,v],[u+r,v+53],[u+8,v+63]],'#92eeff');
+        }
+        break;
+      case 3:
+        ctx.strokeStyle='#d7a6ff'; ctx.lineWidth=2;
+        for(const r of [33,42]) {
+          ctx.beginPath();ctx.arc(0,0,r,-.2,Math.PI*1.74);ctx.stroke();
+        }
+        diamond(0,0,12,25,'#eac6ff');diamond(4,0,8,21,hill);
+        polygon([[-29,74],[0,46],[29,74],[12,294],[-12,294]],shade);
+        polygon([[0,46],[29,74],[12,294],[0,294]],hill);
+        rect(-29,83,58,4,'#ba92ff');
+        break;
+      case 4:
+        rect(-4,-36,8,203,shade);
+        for(let j=0;j<3;j++){
+          const r=33+12*j,v=j*49;
+          rect(-r*.53,v,r*1.06,54,sunlit);
+          rect(0,v,r*.53,54,hill);
+          polygon([[-r,v+20],[0,v-17],[r,v+20],[0,v+11]],shade);
+          polygon([[-r,v+20],[0,v-17],[0,v+11]],'#63a8ac');
+        }
+        for(const [u,v,r] of [[-38,166,40],[27,152,36],[7,182,61]])circle(u,v,r,'#fffaf1',.67);
+        break;
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 function sky() {
   const [upper,lower,hill] = palette;
   const wash = ctx.createLinearGradient(0,0,0,H);
@@ -93,20 +168,7 @@ function sky() {
       [924,203+i*144],[1000,249+i*120],[1000,H],[0,H]],hill);
   }
   ctx.globalAlpha = 1;
-  // Distant arches pick up the silhouette of the goal.
-  ctx.save();
-  ctx.globalAlpha = .19;
-  ctx.strokeStyle = hill;
-  ctx.lineWidth = 16;
-  for (const [x,y] of [[27,325],[968,236],[893,116]]) {
-    ctx.beginPath();
-    ctx.arc(x,y,37,Math.PI,2*Math.PI);
-    ctx.moveTo(x-37,y); ctx.lineTo(x-37,y+174);
-    ctx.moveTo(x+37,y); ctx.lineTo(x+37,y+174);
-    ctx.stroke();
-    diamond(x,y-48,6,12,hill);
-  }
-  ctx.restore();
+  skyline(hill);
   for(let i=0;i<39;i++){
     const x=(i*397+81)%W, y=(i*157+59)%H;
     diamond(x,y,1+i%4,2+(i%4)*2,'#fff5d9ae');
@@ -119,7 +181,17 @@ function sky() {
   const bottom = topY+n*dy;
   rect(sideX-12,topY+10,span+24,n*dy+36,palette[6]);
   rect(sideX-18,topY-4,span+36,n*dy+40,palette[5]);
-  rect(sideX-18,bottom+20,span+36,4,'#fbc765');
+  const accent = ['#ffc477','#a3d18b','#97edff','#ca99ff','#fff8df'][board.biome];
+  rect(sideX-18,bottom+20,span+36,4,accent);
+  for (let i=0;i<n;i++) {
+    const x=sideX+dx*(i+.5);
+    if (board.biome===0) rect(x-dx*.33,bottom+24,dx*.66,10,palette[4]);
+    else if (board.biome===1) {
+      const len=26+i%3*11;
+      rect(x,bottom+24,2,len,palette[5]);
+      for(let j=0;j<len;j+=9) diamond(x+(j%2?4:-4),bottom+28+j,6,8,accent);
+    } else diamond(x,bottom+32,5,board.biome===2?14:7,accent);
+  }
   rect(sideX-18,topY-13,span+36,n*dy+26,palette[4]);
 }
 

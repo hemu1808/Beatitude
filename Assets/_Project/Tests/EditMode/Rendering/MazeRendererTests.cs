@@ -111,6 +111,34 @@ namespace Beatitude.Tests.EditMode.Rendering
             }
         }
 
+        [TestCase(BiomeType.Stone)]
+        [TestCase(BiomeType.Garden)]
+        [TestCase(BiomeType.Crystal)]
+        [TestCase(BiomeType.Void)]
+        [TestCase(BiomeType.Cloud)]
+        public async Task Architecture_ExtendsBeyondIslandWithinMeshBudget(BiomeType type)
+        {
+            var host = new GameObject("Perimeter");
+            var biome = BiomeDefinition.CreatePreset(type);
+            try
+            {
+                var renderer = host.AddComponent<MeshMazeRenderer3D>();
+                await renderer.RenderAsync(_grid, biome);
+                var mesh = renderer.GeneratedWallMesh;
+                Assert.Less(mesh.bounds.min.y, -.65f);
+                Assert.Less(mesh.bounds.min.x, -.7f);
+                Assert.Less(mesh.vertexCount, 3000);
+                Assert.AreEqual(1, mesh.subMeshCount);
+                Assert.AreEqual(0, host.GetComponentsInChildren<Collider>().Length);
+                renderer.Dispose();
+            }
+            finally
+            {
+                Object.DestroyImmediate(biome);
+                Object.DestroyImmediate(host);
+            }
+        }
+
         [Test]
         public async Task MeshMazeRenderer3D_BuildsProceduralFloorAndWallMeshes()
         {
