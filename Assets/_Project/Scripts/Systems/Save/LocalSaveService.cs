@@ -133,6 +133,9 @@ namespace Beatitude.Systems.Save
         {
             return await Enqueue(() =>
             {
+#if ENABLE_PROFILER && UNITY_5_3_OR_NEWER
+                using var scope = new Unity.Profiling.ProfilerMarker("Beatitude.LoadSave").Auto();
+#endif
                 var result = FindReadableSave(out _);
                 if (result.IsSuccess) _currentData = result.Value;
                 else if (result.Error == SaveError.FileNotFound) _currentData = new SaveData();
@@ -157,6 +160,9 @@ namespace Beatitude.Systems.Save
 
         private Result<SaveError> WriteSnapshot(SaveData data, bool encrypt)
         {
+#if ENABLE_PROFILER && UNITY_5_3_OR_NEWER
+            using var scope = new Unity.Profiling.ProfilerMarker("Beatitude.WriteSave").Auto();
+#endif
             try
             {
                 if (data.Version > SaveDataVersion.Current) return Result<SaveError>.Fail(SaveError.NewerVersion);

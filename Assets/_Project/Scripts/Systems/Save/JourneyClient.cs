@@ -62,22 +62,29 @@ namespace Beatitude.Systems.Save
             using var response = await Http.SendAsync(request, token);
             if (response.StatusCode == HttpStatusCode.Conflict)
                 throw new IOException("The save changed or the race ended. Refresh and try again.");
+            if (path.StartsWith("verified/", StringComparison.Ordinal))
+            {
+                if ((int)response.StatusCode == 422) throw new IOException("The replay could not be verified.");
+                if ((int)response.StatusCode == 503 || (int)response.StatusCode == 404)
+                    throw new IOException("This server has no replay verifier.");
+            }
             if (!response.IsSuccessStatusCode)
                 throw new IOException($"Server declined the request ({(int)response.StatusCode}).");
             return JObject.Parse(await response.Content.ReadAsStringAsync());
         }
 
         public async Task<List<(string player, MazeBest run)>> Standings(MazeChallenge maze, bool weekly,
-            MazeBest publish, CancellationToken token)
+            MazeBest publish, CancellationToken token, bool verified = false, string inputs = null)
         {
             JObject body = null;
             if (publish != null)
             {
                 if (publish.Code != maze.Code || GhostTrack.Decode(publish.Ghost, publish.Seconds, maze.Size) == null)
                     throw new ArgumentException("Finish this maze in under three minutes without hints.");
-                body = JObject.FromObject(publish);
+                if (verified && string.IsNullOrEmpty(inputs)) throw new ArgumentException("No fixed-step recording.");
+                body = verified ? new JObject { ["rules"] = 1, ["inputs"] = inputs } : JObject.FromObject(publish);
             }
-            var data = await Send((weekly ? "weekly/" : "boards/") + maze.Code,
+            var data = await Send((verified ? "verified/" : weekly ? "weekly/" : "boards/") + maze.Code,
                 body == null ? HttpMethod.Get : HttpMethod.Post, body, body != null, token);
             if ((string)data["code"] != maze.Code || !(data["rows"] is JArray rows) || rows.Count > 50)
                 throw new InvalidDataException();
@@ -112,6 +119,7 @@ namespace Beatitude.Systems.Save
         public async Task Backup(SaveData data, int revision, CancellationToken token)
         {
             var snapshot = JObject.FromObject(data.Snapshot());
+            snapshot["daily"] = new JObject();
             snapshot.Remove("analytics");
             snapshot.Remove("settings");
             snapshot.Remove("leaderboard");
@@ -124,6 +132,7 @@ namespace Beatitude.Systems.Save
 
         public static void PreserveDeviceData(SaveData incoming, SaveData local)
         {
+            incoming.DailyChallenge = local.DailyChallenge;
             incoming.Settings = local.Settings;
             incoming.Analytics = local.Analytics;
             incoming.Leaderboard = local.Leaderboard;

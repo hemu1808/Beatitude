@@ -6,6 +6,14 @@ namespace Beatitude.Core.MazeGeneration
     /// <summary>Versioned journey identities shared by saves, the atlas and handcrafted boards.</summary>
     public sealed class CampaignPuzzle
     {
+        public static readonly CampaignPuzzle Court = new CampaignPuzzle(3, "S1-COURT", "Sun Court",
+            "The sun marks a fork. Both halls meet again at the far corner.");
+        public static readonly CampaignPuzzle Rink = new CampaignPuzzle(12, "C1-RINK", "Frost Bend",
+            "Glide on blue ice. Brake on amber sand before the turn.");
+        public static readonly CampaignPuzzle Crossing = new CampaignPuzzle(17, "V1-CROSS", "Dusk Crossing",
+            "The portal works once. Follow the ice to a hidden crystal.");
+        public static readonly CampaignPuzzle Breeze = new CampaignPuzzle(20, "A1-BREEZE", "First Wind",
+            "Cross the wind hub when it points up. Sand slows your landing.");
         public static readonly CampaignPuzzle Duet = new CampaignPuzzle(7, "G1-DUET", "Garden Duet");
         public static readonly CampaignPuzzle Reeds = new CampaignPuzzle(8, "G1-REEDS", "Reed Court");
         public static readonly CampaignPuzzle Bells = new CampaignPuzzle(9, "G1-BELLS", "Bell Garden");
@@ -35,8 +43,16 @@ namespace Beatitude.Core.MazeGeneration
             Guide = guide;
         }
 
+        public static CampaignPuzzle Workshop(int biome) => biome >= 0 && biome < 5 && biome != 1
+            ? new CampaignPuzzle(biome * 5, "BW1", "Workshop")
+            : throw new ArgumentOutOfRangeException(nameof(biome));
+
         public static CampaignPuzzle At(int index)
         {
+            if (index == Court.Index) return Court;
+            if (index == Rink.Index) return Rink;
+            if (index == Crossing.Index) return Crossing;
+            if (index == Breeze.Index) return Breeze;
             if (index == Duet.Index) return Duet;
             if (index == Reeds.Index) return Reeds;
             for (int i = 0; i < Finales.Count; i++)

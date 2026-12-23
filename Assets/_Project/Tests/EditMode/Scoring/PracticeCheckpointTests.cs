@@ -74,6 +74,31 @@ namespace Beatitude.Tests.EditMode.Scoring
         }
 
         [Test]
+        public void ReplaySectionUsesLastPriorPhysicsSnapshotAndCannotRankAgain()
+        {
+            Begin();
+            var practice = _plan.Practice;
+            var pickup = _level.Collectibles.GetAll().First().Cell;
+            Enter(pickup);
+            Advance(25);
+            practice.Remember();
+            Advance(25);
+            var exit = _level.CurrentGrid.EndCell.GetOrElse(default);
+            Enter(exit);
+            _plan.Race.FinishAtTick(50, 4, exit.X, exit.Y);
+            Assert.IsFalse(practice.SelectSection(float.NaN));
+            Assert.IsTrue(practice.SelectSection(.74f));
+            Assert.IsTrue(practice.FromReview);
+            Assert.IsTrue(practice.Retry());
+            Assert.AreEqual(25, _level.ElapsedTicks);
+            Assert.AreEqual(pickup, CurrentCell);
+            Assert.AreEqual(1, _level.Collectibles.CollectedCount);
+            Assert.IsTrue(_plan.Race.Assisted);
+            Assert.IsNull(_plan.Race.Finished);
+            Assert.AreEqual(1, _plan.Race.Recent.Count);
+        }
+
+        [Test]
         public void RetryRestoresInventoryTimeAndComboWithoutDoubleCountingOrStaleBoards()
         {
             Begin();

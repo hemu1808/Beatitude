@@ -26,6 +26,7 @@ namespace Beatitude.Gameplay.Level
             _body = body;
             _race = race;
             _onRestore = onRestore;
+            Remember();
         }
 
         private bool _ended;
@@ -33,8 +34,36 @@ namespace Beatitude.Gameplay.Level
 
         private bool Current => !_ended && _level.OwnsGrid(_grid);
         public bool CanMark => Current && !_level.IsCompleted;
+        public bool FromReview { get; private set; }
         public bool Active => Current && _level.HasCheckpoint;
         public int Ticks => Active ? _level.CheckpointTicks : 0;
+
+        // Snapshots are local to the loaded run. An imported position ghost cannot restore physics.
+        private readonly System.Collections.Generic.List<LevelController.Checkpoint> _history = new();
+
+        public void Remember()
+        {
+            if (!CanMark || Active || _race.Board == null || _race.Assisted ||
+                _level.ElapsedTicks % 25 != 0 || _level.ElapsedTimeSeconds > GhostTrack.MaxSeconds) return;
+            if (_history.Count == 0 || _history[_history.Count - 1].Ticks != _level.ElapsedTicks)
+                _history.Add(_level.Capture(_body));
+        }
+
+        public bool SelectSection(float seconds)
+        {
+            if (!Current || !_level.IsCompleted || Active || _race.Finished?.Ghost == null ||
+                !(seconds >= 0 && seconds <= _race.Finished.Seconds)) return false;
+            for (int i = _history.Count - 1; i >= 0; i--)
+            {
+                if (RaceClock.Seconds(_history[i].Ticks) > seconds) continue;
+                FromReview = true;
+                _level.SelectCheckpoint(_history[i]);
+                _race.BeginPractice();
+                _history.Clear();
+                return true;
+            }
+            return false;
+        }
 
         public bool Mark()
         {
@@ -59,7 +88,7 @@ namespace Beatitude.Gameplay.Level
     {
         internal bool OwnsGrid(MazeGrid grid) => !_disposed && grid != null && grid == CurrentGrid;
 
-        private sealed class Checkpoint
+        internal sealed class Checkpoint
         {
             public int Ticks, Moves, Optimal;
             public MazeCell Cell;
@@ -79,7 +108,10 @@ namespace Beatitude.Gameplay.Level
         internal MazeCell CheckpointCell => _checkpoint.Cell;
         internal int CheckpointMoves => _checkpoint.Moves;
 
-        internal void CaptureCheckpoint(PlayerPhysicsBody body)
+        internal void CaptureCheckpoint(PlayerPhysicsBody body) => _checkpoint = Capture(body);
+        internal void SelectCheckpoint(Checkpoint point) => _checkpoint = point;
+
+        internal Checkpoint Capture(PlayerPhysicsBody body)
         {
             var point = new Checkpoint
             {
@@ -92,7 +124,7 @@ namespace Beatitude.Gameplay.Level
             for (int i = 0; i < _crystals.Count; i++) point.Pickups[i] = _crystals[i].IsCollected;
             int index = 0;
             foreach (var portal in _portals.Values) point.Portals[index++] = portal.Snapshot();
-            _checkpoint = point;
+            return point;
         }
 
         // Restore the existing graph in place so collision, route previews and the view agree.

@@ -43,15 +43,38 @@ namespace Beatitude.Core.Utilities
         }
     }
 
+    // Ignore pauses and loading stalls. Sustained misses cut decorative work quickly.
+    // Require several stable windows before adding effects back.
+    public struct AdaptiveEffects
+    {
+        private int _frames, _missed, _stable;
+        public int Reduction { get; private set; }
+
+        public void Observe(float seconds)
+        {
+            if (!(seconds > 0 && seconds < .25f)) return;
+            if (seconds > .020f) _missed++;
+            if (++_frames < 120) return;
+            if (_missed > 24) Reduction = Math.Min(2, Reduction + 1);
+            _stable = _missed <= 3 ? _stable + 1 : 0;
+            if (_stable >= 4)
+            {
+                Reduction = Math.Max(0, Reduction - 1);
+                _stable = 0;
+            }
+            _missed = _frames = 0;
+        }
+    }
+
     /// <summary>Sample decorative mesh animation once per 30 Hz interval on constrained devices.</summary>
     public struct EffectCadence
     {
         private int _interval;
         private bool _valid;
 
-        public bool Due(float seconds, bool limit, bool changed)
+        public bool Due(float seconds, bool limit, bool changed, int rate = 30)
         {
-            int interval = (int)(seconds * 30);
+            int interval = (int)(seconds * rate);
             if (limit && !changed && _valid && interval == _interval) return false;
             _interval = interval;
             _valid = limit;

@@ -20,7 +20,7 @@
         </ui:VisualElement>
         <ui:VisualElement name="challenges-page" class="page scrim hidden">
             <ui:VisualElement class="card controls-card">
-                <ui:Label text="Challenges" class="heading" />
+                <ui:Label name="caption-challenges" text="Challenges" class="heading" />
                 <ui:ScrollView name="challenge-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
                     <ui:Button name="open-online" text="Weekly race &amp; online" class="secondary" />
                     <ui:Button name="sun-vault" text="Sun Vault · Twin passages" class="secondary" />
@@ -30,8 +30,8 @@
                     <ui:Button name="prism-stair" text="Prism Stair · Ice terraces" class="secondary" />
                     <ui:Button name="eclipse-well" text="Eclipse Well · Lantern spiral" class="secondary" />
                     <ui:Button name="sky-loom" text="Sky Loom · Four winds" class="secondary" />
-                    <ui:Button name="workshop" text="Workshop · Custom garden" class="secondary hidden" />
-                    <ui:Label text="Create a maze or enter a friend’s code." class="body" />
+                    <ui:Button name="workshop" text="Workshop · Custom maze" class="secondary hidden" />
+                    <ui:Label name="caption-create-a-maze-or-enter" text="Create a maze or enter a friend’s code." class="body" />
                     <ui:VisualElement class="code-row">
                         <ui:TextField name="challenge-code" max-length="40" />
                         <ui:Button name="copy-challenge" text="Copy" class="compact" />
@@ -66,7 +66,7 @@
             <ui:VisualElement class="card controls-card">
                 <ui:VisualElement name="review-canvas" picking-mode="Ignore" />
                 <ui:ScrollView name="review-tools" mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
-                    <ui:Label text="RUN REVIEW" class="eyebrow" />
+                    <ui:Label name="caption-run-review" text="RUN REVIEW" class="eyebrow" />
                     <ui:Label name="review-title" class="ticket-title" />
                     <ui:Label name="review-main" class="small-note" />
                     <ui:Label name="review-other" class="small-note" />
@@ -83,40 +83,44 @@
                         <ui:Button name="review-toggle" text="Play" class="secondary" />
                         <ui:Button name="review-speed" text="1×" class="secondary" />
                     </ui:VisualElement>
+                    <ui:Button name="review-practice" class="secondary hidden" />
                     <ui:Button name="review-back" text="Back to challenges" class="primary" />
                 </ui:ScrollView>
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="online" class="page scrim hidden">
             <ui:VisualElement class="card controls-card">
-                <ui:Label text="Weekly race" class="heading" />
+                <ui:Label name="caption-weekly-race" text="Weekly race" class="heading" />
                 <ui:ScrollView name="online-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
                     <ui:Label name="weekly-name" class="ticket-title" />
                     <ui:Label name="weekly-date" class="small-note" />
                     <ui:Button name="weekly-play" class="primary" text="Play weekly maze" />
-                    <ui:Label class="eyebrow section-title" text="ONLINE PLAY" />
-                    <ui:Label class="small-note" text="Use a trusted Beatitude server. The weekly maze also works offline." />
+                    <ui:Label name="caption-online-play" class="eyebrow section-title" text="ONLINE PLAY" />
+                    <ui:Label name="caption-use-a-trusted-beatitud" class="small-note" text="Use a trusted Beatitude server. The weekly maze also works offline." />
                     <ui:TextField name="server-address" class="server-field" max-length="200" />
-                    <ui:Label class="small-note" text="View the top 50 and tap a time to race its ghost. Times are player-reported." />
+                    <ui:Label name="caption-casual-rankings-show-p" class="small-note" text="Casual rankings show player-reported times. Tap a time to race its ghost." />
                     <ui:VisualElement class="menu-actions">
                         <ui:Button name="weekly-list" class="secondary" text="Weekly top" />
                         <ui:Button name="board-list" class="secondary" text="Maze top" />
                     </ui:VisualElement>
+                    <ui:Button name="verified-list" class="secondary" text="Verified weekly top" />
                     <ui:Label name="board-code" class="small-note" />
                     <ui:VisualElement name="rankings" />
-                    <ui:Label class="eyebrow section-title" text="PRIVATE KEY" />
-                    <ui:Label class="small-note" text="Needed to post or transfer progress. Keep a private copy. Anyone with this key can access your backup. It clears when you quit or change servers." />
+                    <ui:Label name="caption-private-key" class="eyebrow section-title" text="PRIVATE KEY" />
+                    <ui:Label name="caption-needed-to-post-or-tran" class="small-note" text="Needed to post or transfer progress. Keep a private copy. Anyone with this key can access your backup. It clears when you quit or change servers." />
                     <ui:TextField name="private-key" max-length="64" is-password-field="true" class="server-field" />
                     <ui:VisualElement class="menu-actions">
                         <ui:Button name="new-key" text="Create key" class="secondary" />
                         <ui:Button name="copy-key" text="Copy key" class="secondary" />
                     </ui:VisualElement>
-                    <ui:Label class="eyebrow section-title" text="SHARE YOUR LAST RUN" />
+                    <ui:Label name="caption-share-your-last-run" class="eyebrow section-title" text="SHARE YOUR LAST RUN" />
                     <ui:Label name="share-details" class="small-note" />
+                    <ui:Label name="verify-note" class="small-note" text="Verification sends your steering for server replay. Only the result and ghost are public." />
+                    <ui:Button name="post-verified" class="secondary" text="Verify weekly run" />
                     <ui:Button name="post-board" class="secondary" text="Post to maze leaderboard" />
                     <ui:Button name="post-week" class="secondary" text="Enter weekly standings" />
-                    <ui:Label class="eyebrow section-title" text="CLOUD SAVE" />
-                    <ui:Label class="small-note" text="Transfer progress, unlocks and personal replays. Device controls and statistics stay here." />
+                    <ui:Label name="caption-cloud-save" class="eyebrow section-title" text="CLOUD SAVE" />
+                    <ui:Label name="caption-transfer-progress-unlo" class="small-note" text="Transfer progress, unlocks and personal replays. Controls, daily streaks and statistics stay here." />
                     <ui:Button name="inspect-save" class="secondary" text="Compare saves" />
                     <ui:Label name="cloud-details" class="small-note" />
                     <ui:Button name="push-save" class="secondary hidden" text="Back up this device" />
@@ -129,10 +133,10 @@
         </ui:VisualElement>
         <ui:VisualElement name="map" class="page scrim hidden">
             <ui:VisualElement class="card controls-card">
-                <ui:Label text="Your journey" class="heading" />
+                <ui:Label name="caption-your-journey" text="Your journey" class="heading" />
                 <ui:ScrollView name="atlas-scroll" mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
                     <ui:VisualElement name="islands" />
-                    <ui:Label text="Drag to turn or tap an island" class="small-note centered" />
+                    <ui:Label name="caption-drag-to-turn-or-tap-an" text="Drag to turn or tap an island" class="small-note centered" />
                     <ui:VisualElement class="code-row">
                         <ui:Button name="previous-island" text="‹" class="compact" />
                         <ui:Label name="island-title" class="ticket-title centered" />
@@ -142,9 +146,10 @@
                     <ui:VisualElement name="island-mazes" class="menu-actions" />
                     <ui:Button name="open-music" text="Compose a melody" class="code-button" />
                     <ui:VisualElement name="music-box" class="hidden">
-                        <ui:Label text="EIGHT BEATS" class="eyebrow" />
+                        <ui:Label name="caption-eight-beats" text="EIGHT BEATS" class="eyebrow" />
                         <ui:Label name="music-message" class="small-note" />
                         <ui:VisualElement name="beats" />
+                        <ui:Button name="encore-theme" text="Use mastery melody" class="code-button" />
                         <ui:Button name="finale-theme" text="Use finale melody" class="code-button" />
                         <ui:Button name="island-theme" text="Use island theme" class="code-button" />
                         <ui:VisualElement class="menu-actions">
@@ -166,8 +171,9 @@
         </ui:VisualElement>
         <ui:VisualElement name="load-error" class="page scrim hidden">
             <ui:VisualElement class="card">
-                <ui:Label text="Journey unavailable" class="heading" />
+                <ui:Label name="caption-journey-unavailable" text="Journey unavailable" class="heading" />
                 <ui:Label name="load-message" class="body" />
+                <ui:Button name="recovery-language" class="secondary" />
                 <ui:Button name="retry-load" text="Retry" class="primary" />
             </ui:VisualElement>
         </ui:VisualElement>
@@ -187,6 +193,7 @@
         </ui:VisualElement>
         <ui:VisualElement name="pause-page" class="page scrim hidden">
             <ui:VisualElement class="card controls-card">
+                <ui:Label name="attempt-error" class="small-note hidden" />
                 <ui:Label name="paused" text="Paused" class="heading" />
                 <ui:ScrollView mode="Vertical" horizontal-scroller-visibility="Hidden" class="settings-scroll">
                     <ui:Label name="connection" class="body hidden" />
@@ -220,6 +227,9 @@
                             <ui:Label name="tilt-direction" class="body" picking-mode="Ignore" />
                         </ui:VisualElement>
                     </ui:VisualElement>
+                    <ui:Button name="comfort" class="secondary" />
+                    <ui:Button name="hand" class="secondary" />
+                    <ui:Toggle name="invert-tilt" class="preference" />
                     <ui:Button name="steering-profile" class="secondary hidden" />
                     <ui:Label name="steering-guide" class="small-note hidden" />
                     <ui:Slider name="sensitivity" label="Sensitivity" low-value="0.3" high-value="2" class="preference" />

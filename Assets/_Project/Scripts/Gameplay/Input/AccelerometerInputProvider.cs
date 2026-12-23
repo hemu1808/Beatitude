@@ -12,6 +12,7 @@ namespace Beatitude.Gameplay.Input
     {
         private readonly SensorSmoothingFilter _filter;
         private readonly SensorSettings _settings;
+        private readonly MotionFreshness _fresh = new MotionFreshness();
         private bool _isEnabled;
         private Sensor _ownedSensor;
 
@@ -40,8 +41,16 @@ namespace Beatitude.Gameplay.Input
                 InputSystem.EnableDevice(sensor);
                 _ownedSensor = sensor;
             }
+            _fresh.Reset(sensor?.lastUpdateTime ?? 0);
             _filter.Reset();
             _isEnabled = true;
+        }
+
+        public void ResetCalibration()
+        {
+            IsCalibrated = false;
+            _referenceGravity = Vector3.back;
+            _filter.Reset();
         }
 
         public void Disable()
@@ -54,6 +63,8 @@ namespace Beatitude.Gameplay.Input
         /// <summary>Calibrates using current gravity reading as the neutral position.</summary>
         public bool Calibrate()
         {
+            var sensor = (Sensor)GravitySensor.current ?? Accelerometer.current;
+            if (sensor == null || !_fresh.Accept(sensor.lastUpdateTime, Time.realtimeSinceStartupAsDouble)) return false;
             Vector3 gravity = ReadGravity();
             if (gravity.sqrMagnitude > 0.01f)
             {
@@ -67,7 +78,13 @@ namespace Beatitude.Gameplay.Input
 
         public Vector2 GetTiltVector()
         {
-            if (!_isEnabled) return Vector2.zero;
+            var sensor = (Sensor)GravitySensor.current ?? Accelerometer.current;
+            if (!_isEnabled || sensor == null || !sensor.enabled ||
+                !_fresh.Accept(sensor.lastUpdateTime, Time.realtimeSinceStartupAsDouble))
+            {
+                _filter.Reset();
+                return Vector2.zero;
+            }
 
             return ProcessGravitySample(ReadGravity());
         }

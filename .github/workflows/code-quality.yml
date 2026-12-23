@@ -67,6 +67,9 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Build the headless weekly replay verifier
+        run: dotnet build Server/Verifier/Verifier.csproj --configuration Release
+
       - name: Check release package validation
         run: |
           python3 -m unittest discover -s Tools/release

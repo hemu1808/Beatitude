@@ -15,6 +15,7 @@ namespace Beatitude.Gameplay.Input
         private readonly GyroCalibrator _calibrator;
         private readonly SensorSmoothingFilter _filter;
         private readonly SensorSettings _settings;
+        private readonly MotionFreshness _fresh = new MotionFreshness();
         private bool _isEnabled;
         private int _calibrationRevision;
         private AttitudeSensor _ownedSensor;
@@ -43,6 +44,7 @@ namespace Beatitude.Gameplay.Input
                 _ownedSensor = sensor;
             }
 
+            _fresh.Reset(sensor?.lastUpdateTime ?? 0);
             _filter.Reset();
             _isEnabled = true;
         }
@@ -62,8 +64,11 @@ namespace Beatitude.Gameplay.Input
 
         public Vector2 GetTiltVector()
         {
-            if (!_isEnabled || AttitudeSensor.current == null)
+            var sensor = AttitudeSensor.current;
+            if (!_isEnabled || sensor == null || !sensor.enabled ||
+                !_fresh.Accept(sensor.lastUpdateTime, Time.realtimeSinceStartupAsDouble))
             {
+                _filter.Reset();
                 return Vector2.zero;
             }
 

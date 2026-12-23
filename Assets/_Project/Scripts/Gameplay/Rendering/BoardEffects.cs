@@ -33,6 +33,7 @@ namespace Beatitude.Gameplay.Rendering
         private Vector4 _beacon;
         private bool _contrast, _complete;
         private bool _mobile, _dirty;
+        private AdaptiveEffects _quality;
         private EffectCadence _cadence;
         private static readonly int Sun = Shader.PropertyToID("_IslandSun");
         private static readonly int Glow = Shader.PropertyToID("_IslandGlow");
@@ -113,7 +114,9 @@ namespace Beatitude.Gameplay.Rendering
                 _stillWind != windDirection || _stillValid != still;
             if (still && !changed) return;
             // Never throttle the wind direction, a requested route, or a changed game state.
-            if (!_cadence.Due(time, _mobile && wind == null && !hint && !still, changed)) return;
+            if (_mobile && !still) _quality.Observe(Time.unscaledDeltaTime);
+            if (!_cadence.Due(time, _mobile && wind == null && !hint && !still, changed,
+                30 - 8 * _quality.Reduction)) return;
             _dirty = false;
             _stillHint = hint;
             _stillPortal = portal.HasValue;
@@ -241,6 +244,7 @@ namespace Beatitude.Gameplay.Rendering
                 var p = _tail[i];
                 p.y = .06f + (1 - life) * (trail == 2 ? .24f : .04f);
                 var color = trail == 1 ? new Color(.69f,.91f,1) : trail == 2 ? new Color(1,.74f,.25f)
+                    : trail == 4 ? Color.Lerp(new Color(1,.14f,.08f), new Color(1,.9f,.38f), life)
                     : Color.Lerp(new Color(.81f,.46f,1), new Color(.15f,.98f,.8f), life);
                 Diamond(p, Vector3.forward * (.09f * life), Vector3.right * (.09f * life), color);
             }
@@ -278,7 +282,7 @@ namespace Beatitude.Gameplay.Rendering
             float fall = rain ? .84f : _world == 3 ? -.072f : .085f;
             var color = rain ? new Color(.79f,.94f,1) : Color.Lerp(_accent, Color.white, _collected * .52f);
             float span = _size * 1.85f;
-            int count = Mathf.RoundToInt(18 + weather * 26);
+            int count = Mathf.RoundToInt(18 + weather * 26) >> _quality.Reduction;
             for (int i = 0; i < count; i++)
             {
                 float x = Mathf.Repeat(.618034f * i + drift * t + _offset, 1);

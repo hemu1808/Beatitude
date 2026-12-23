@@ -14,9 +14,17 @@ on:
 
 permissions:
   contents: read
+  checks: write
 
 jobs:
+  unity-tests:
+    uses: ./.github/workflows/unit-tests.yml
+    secrets:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
   build:
+    needs: unity-tests
     if: inputs.build_number == '' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')
     name: Build iOS Xcode project
     runs-on: ubuntu-latest

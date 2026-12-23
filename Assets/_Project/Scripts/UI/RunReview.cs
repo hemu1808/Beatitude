@@ -26,8 +26,11 @@ namespace Beatitude.UI
         private static readonly Color Teal = new Color(.015f, .46f, .42f);
         private static readonly Color Plum = new Color(.62f,.24f,.49f);
 
-        public RunReview(VisualElement root, MazeRace race, Action back)
+        private readonly JourneyLanguage _words;
+
+        public RunReview(VisualElement root, JourneyLanguage words, MazeRace race, Action back)
         {
+            _words = words;
             _race = race;
             _title = root.Q<Label>("review-title");
             _time = root.Q<Label>("review-time");
@@ -62,7 +65,7 @@ namespace Beatitude.UI
             _main = GhostTrack.Decode(primary.Ghost, primary.Seconds, board.Size);
             if (_main == null) return false;
             _other = comparison == null ? null : GhostTrack.Decode(comparison.Ghost, comparison.Seconds, board.Size);
-            _back.text = bestOnly ? "Back to challenges" : "Back to results";
+            _back.text = bestOnly ? _words["panel-review-back"] : _words["raceReview"];
             _mainEnd = primary.Seconds;
             _otherEnd = _other == null ? 0 : comparison.Seconds;
             _diagram = new MazeDiagram(board);
@@ -76,27 +79,29 @@ namespace Beatitude.UI
             _clock = new ReplayClock(Mathf.Max(_mainEnd, _otherEnd), !still);
             _tenth = -1;
             _title.text = worlds[board.Biome];
-            string label = bestOnly || primary != _race.Finished ? "Best run" : "Last run";
-            _mainText.text = $"{label}   ·   {_mainEnd:0.00} s   ·   {primary.Moves} moves";
+            string label = bestOnly || primary != _race.Finished ? _words["reviewBest"] : _words["reviewLast"];
+            _mainText.text = $"{label}   ·   {_mainEnd:0.00} s   ·   {primary.Moves} {_words["movesShort"]}";
             _otherText.EnableInClassList("hidden", _other == null);
             if (_other != null)
             {
-                string name = comparison == _race.Rival ? "Rival" : "Prior best";
+                string name = comparison == _race.Rival ? _words["reviewRival"] : _words["reviewPrior"];
                 _otherText.text = $"{name}   ·   {_otherEnd:0.00} s   ·   {_mainEnd - _otherEnd:+0.00;-0.00;0.00} s";
             }
             Refresh();
             return true;
         }
 
+        public float SectionStart => _coach != null && _coach.Count > 0 ? _coach[_section].Start : -1;
+
         private void DescribeSection()
         {
             var part = _coach[_section];
-            string title = "Section";
+            string title = _words["reviewSection"];
             if (_section == _coach.Focus)
-                title = _coach.Comparing && part.Difference > ReplayCoach.Tolerance ? "Largest loss" : "Longest";
+                title = _coach.Comparing && part.Difference > ReplayCoach.Tolerance ? _words["reviewLoss"] : _words["reviewLong"];
             string delta = "";
             if (_coach.Comparing)
-                delta = Mathf.Abs(part.Difference) <= ReplayCoach.Tolerance ? "  ·  Close"
+                delta = Mathf.Abs(part.Difference) <= ReplayCoach.Tolerance ? _words["reviewClose"]
                     : $"  ·  {part.Difference:+0.0;-0.0;0.0} s";
             _summary.text = $"{title}   {_section + 1}/{_coach.Count}   ·   ~{part.Seconds:0.0} s{delta}";
         }
@@ -131,7 +136,7 @@ namespace Beatitude.UI
                 _tenth = tenth;
                 _time.text = $"{_clock.Cursor:0.0}   /   {_clock.Duration:0.0} s";
             }
-            _play.text = _clock.Playing ? "Pause" : _clock.Cursor == _clock.Duration ? "Replay" : "Play";
+            _play.text = _clock.Playing ? _words["pause"] : _clock.Cursor == _clock.Duration ? _words["reviewReplay"] : _words["panel-review-toggle"];
             _speed.text = _clock.Speed == 1 ? "1×" : _clock.Speed == 2 ? "2×" : "0.5×";
             _seek.SetValueWithoutNotify(_clock.Cursor / _clock.Duration);
             _canvas.MarkDirtyRepaint();

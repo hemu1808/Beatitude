@@ -29,8 +29,17 @@ namespace Beatitude.Gameplay.Level
         private readonly CollectibleRegistry _collectibleRegistry;
         private IReadOnlyList<ICollectible> _crystals;
         private CrystalRoute _crystalRoute;
-        private CrystalRoute CollectionRoute => _crystalRoute ??=
-            new CrystalRoute(_currentGrid, _crystals, Features.Gate, Features.Portal);
+        private CrystalRoute CollectionRoute
+        {
+            get
+            {
+                if (_crystalRoute != null) return _crystalRoute;
+#if ENABLE_PROFILER && UNITY_5_3_OR_NEWER
+                using var scope = new Unity.Profiling.ProfilerMarker("Beatitude.CollectionRoute").Auto();
+#endif
+                return _crystalRoute = new CrystalRoute(_currentGrid, _crystals, Features.Gate, Features.Portal);
+            }
+        }
         private readonly List<MazeCell> _crystalHint = new List<MazeCell>(LanternField.Reach + 1);
         private ComboMultiplier _combo;
         private readonly IceTile _iceTile = new IceTile();
@@ -135,6 +144,9 @@ namespace Beatitude.Gameplay.Level
         /// </summary>
         public MazeGrid StartLevel(LevelData levelData)
         {
+#if ENABLE_PROFILER && UNITY_5_3_OR_NEWER
+            using var scope = new Unity.Profiling.ProfilerMarker("Beatitude.BuildLevel").Auto();
+#endif
             _checkpoint = null;
             _currentLevelData = levelData ?? new LevelData();
             _currentGrid = _loader.BuildMaze(_currentLevelData);
@@ -324,6 +336,9 @@ namespace Beatitude.Gameplay.Level
                     int fullPar = Duet?.CollectionPar ?? CollectionRoute.FullCollectionMoves;
                     if (fullPar > 0) scoringPar = fullPar;
                 }
+                if (_currentLevelData.RouteTiming)
+                    _currentLevelData.TargetTimeSeconds = 12f + scoringPar * SecondsPerMove +
+                        _currentLevelData.CollectibleCount * 2f;
                 ScoreRecord record = _evaluator.EvaluateCompletion(
                     _currentLevelData,
                     ElapsedTimeSeconds,

@@ -183,10 +183,14 @@ namespace Beatitude.Infrastructure.DI
                     if (difficulty is AdaptiveDifficultyEngine engine)
                         engine.Restore(save.CurrentData.Progression.Difficulty);
                     await r.Resolve<JourneyPlan>().PrepareCampaignAsync(difficulty.GetNextMazeSettings());
+#if ENABLE_PROFILER && UNITY_5_3_OR_NEWER
+                    using var scope = new Unity.Profiling.ProfilerMarker("Beatitude.BootSettings").Auto();
+#endif
                     settings.ApplyLoadedData();
                     progression.ApplyLoadedData();
                     var sensors = r.Resolve<SensorSettings>();
                     sensors.DeadZone = save.CurrentData.Settings.DeadZone;
+                    sensors.InvertTiltY = save.CurrentData.Settings.InvertTiltY;
                     sensors.TiltProfile = save.CurrentData.Settings.TiltProfile;
                     sensors.TouchProfile = save.CurrentData.Settings.TouchProfile;
                     sensors.SmoothingAlpha = Mathf.Clamp(save.CurrentData.Settings.GyroSmoothing, 0.1f, 0.9f);

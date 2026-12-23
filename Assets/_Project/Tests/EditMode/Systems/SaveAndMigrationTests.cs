@@ -370,9 +370,9 @@ namespace Beatitude.Tests.EditMode.Systems
                 {
                     if (!entry.Key.StartsWith("journey.", StringComparison.Ordinal)) continue;
                     Assert.IsTrue(locale.Entries.ContainsKey(entry.Key), entry.Key);
-                    var text = service.GetLocalizedString(entry.Key, 9, 7);
+                    var text = service.GetLocalizedString(entry.Key, 9, 7, 5);
                     Assert.IsNotEmpty(text);
-                    for (int i = 0; i < 2; ++i)
+                    for (int i = 0; i < 3; ++i)
                         Assert.AreEqual(entry.Value.Contains("{" + i), locale.Entries[entry.Key].Contains("{" + i), entry.Key);
                     checkedKeys++;
                 }
@@ -385,7 +385,77 @@ namespace Beatitude.Tests.EditMode.Systems
                 Assert.AreEqual(locale.LocaleCode, _saveService.CurrentData.Settings.Locale);
                 Assert.IsTrue(_saveService.CurrentData.Settings.LargerText);
             }
-            Assert.GreaterOrEqual(checkedKeys, 240);
+            Assert.GreaterOrEqual(checkedKeys, 500);
+        }
+
+        [Test]
+        public async Task AttemptAndLegacyChapterRewardsPersistWithoutAnotherClear()
+        {
+            var progress = _saveService.CurrentData.Progression;
+            progress.CurrentLevel = 9;
+            var board = new MazeChallenge(42, 1, 7, 3);
+            progress.AttemptBoard = board.Code;
+            var plan = new JourneyPlan(_saveService);
+            plan.Race.Begin(plan.Create(9, DifficultySettings.CreateDefault()));
+            plan.Restart();
+            plan.RequestHint();
+            Assert.IsTrue(await plan.AttemptWrite);
+            using var reopened = new LocalSaveService(_migrationService, _tempDirectory);
+            await reopened.LoadAsync();
+            var data = reopened.CurrentData;
+            Assert.AreEqual(1, data.Progression.AttemptRetries);
+            Assert.IsTrue(data.Progression.AttemptHint);
+            Assert.AreEqual(board.Code, data.Progression.AttemptBoard);
+            Assert.NotNull(data.Mastery.UnlockedFinale(0));
+            Assert.IsNull(data.Mastery.UnlockedFinale(1));
+            data.Mastery.Award(board, 9, false, false, false, false);
+            Assert.NotNull(data.Mastery.UnlockedFinale(1));
+            Assert.AreEqual(board.Code, data.Mastery.Atlas[9]);
+            var remote = new SaveData();
+            data.DailyChallenge.CurrentStreak = 3;
+            remote.DailyChallenge.CurrentStreak = 12;
+            JourneyClient.PreserveDeviceData(remote, data);
+            Assert.AreEqual(3, remote.DailyChallenge.CurrentStreak);
+        }
+
+        [Test]
+        public async Task IndependentMasteryTracksAndEncoreSurviveSaving()
+        {
+            var music = _saveService.CurrentData.Mastery;
+            for (int i = 0; i < 5; i++)
+            {
+                music.Award(new MazeChallenge(7, i, 7, 3), i * 5, true, true, true, true);
+                music.AwardObjectives(i, false, true);
+            }
+            Assert.IsTrue(music.Earned(7));
+            Assert.IsFalse(music.Earned(6));
+            Assert.IsNull(music.Encore(1));
+            music.AwardObjectives(1, true, false);
+            for (int i = 0; i < 4; i++) { music.NextTrail(); music.NextPearl(); }
+            await _saveService.SaveAsync();
+            await _saveService.LoadAsync();
+            music = _saveService.CurrentData.Mastery;
+            Assert.AreEqual(8, music.Count);
+            Assert.AreEqual(4, music.Pearl);
+            Assert.AreEqual(4, music.Trail);
+            for (int i = 0; i < 5; i++)
+                Assert.IsTrue(Beatitude.Core.Sound.SanctuaryScore.IsMelody(music.Encore(i)));
+        }
+
+        [Test]
+        public void RecordsPreferFewerMovesOnlyOnExactTimeTies()
+        {
+            var race = new MazeRace(_saveService);
+            foreach (int moves in new[] { 12, 10, 11 })
+            {
+                race.Begin(new LevelData());
+                race.FinishAtTick(600, moves, 4, 4);
+                Assert.AreEqual(moves != 11, race.Improved);
+            }
+            Assert.AreEqual(10, race.Recent[0].Moves);
+            race.Begin(new LevelData());
+            race.FinishAtTick(601, 8, 4, 4);
+            Assert.IsFalse(race.Improved);
         }
 
         [Test]
@@ -589,7 +659,11 @@ namespace Beatitude.Tests.EditMode.Systems
             CollectionAssert.AreEquivalent(data.Progression.LevelBestScores, progress.LevelBestScores);
             CollectionAssert.AreEquivalent(data.Progression.LevelBestTimes, progress.LevelBestTimes);
             foreach (var path in Directory.GetFiles(folder, "*.page"))
-                if (Array.IndexOf(originals, path) < 0) File.WriteAllText(path, "truncated");
+                if (Array.IndexOf(originals, path) < 0)
+                {
+                    File.WriteAllText(path, "truncated");
+                    File.Delete(path + ".spare");
+                }
             await reopened.LoadAsync();
             Assert.AreEqual(1051f, reopened.CurrentData.Progression.LevelBestScores[51]);
             Assert.AreEqual(.7f, reopened.CurrentData.Settings.MusicVolume);
@@ -597,6 +671,30 @@ namespace Beatitude.Tests.EditMode.Systems
             Assert.AreEqual(2, Directory.GetFiles(folder, "*.page").Length);
             await reopened.DeleteSaveAsync();
             Assert.IsEmpty(Directory.GetFiles(folder));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task SharedPageSurvivesSingleReplicaLoss(bool encrypted)
+        {
+            var data = LargeJourney(516);
+            _saveService.EnableEncryption = encrypted;
+            for (int i = 0; i < 5; i++)
+            {
+                data.Progression.AttemptRetries = i;
+                Assert.IsTrue((await _saveService.SaveResultAsync(data)).IsSuccess);
+            }
+            string folder = Path.Combine(_tempDirectory, "save.history");
+            string page = Directory.GetFiles(folder, "*.page")[0];
+            File.WriteAllText(page, "damaged");
+            using var reopened = new LocalSaveService(_migrationService, _tempDirectory, encrypted);
+            await reopened.LoadAsync();
+            Assert.AreEqual(4, reopened.CurrentData.Progression.AttemptRetries);
+            CollectionAssert.AreEquivalent(data.Progression.LevelBestTimes, reopened.CurrentData.Progression.LevelBestTimes);
+            await reopened.SaveAsync();
+            foreach (string file in Directory.GetFiles(folder, "*.spare")) File.Delete(file);
+            await reopened.LoadAsync();
+            Assert.AreEqual(4, reopened.CurrentData.Progression.AttemptRetries);
         }
 
         [Test]
@@ -619,6 +717,7 @@ namespace Beatitude.Tests.EditMode.Systems
             var original = File.ReadAllBytes(_saveService.SaveFilePath);
             var pages = Directory.GetFiles(Path.Combine(_tempDirectory, "save.history"), "*.page");
             File.Delete(pages[0]);
+            File.Delete(pages[0] + ".spare");
             Assert.AreEqual(SaveError.DeserializationFailed, (await _saveService.LoadResultAsync()).Error);
             Assert.IsTrue((await _saveService.SaveResultAsync(new SaveData())).IsFailure);
             CollectionAssert.AreEqual(original, File.ReadAllBytes(_saveService.SaveFilePath));

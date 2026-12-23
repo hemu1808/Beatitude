@@ -16,12 +16,13 @@ namespace Beatitude.Gameplay.Input
         /// <summary>Preserve the steering direction and keep diagonals within the same speed limit.</summary>
         internal Vector2 ApplySensitivity(Vector2 tilt) => Vector2.ClampMagnitude(tilt * Sensitivity, 1f);
 
+        public bool InvertTiltY { get; set; }
         public SteeringProfile TiltProfile { get; set; }
         public SteeringProfile TouchProfile { get; set; }
 
         internal Vector2 ApplyTouch(Vector2 input) => ApplyResponse(input, TouchProfile, 1f);
         internal Vector2 ApplyTilt(Vector2 input, bool gyro) =>
-            ApplyResponse(input, TiltProfile, gyro ? Mathf.Clamp(ResponseCurveExponent, 1f, 2.5f) : 1f);
+            ApplyResponse(InvertTiltY ? new Vector2(input.x, -input.y) : input, TiltProfile, gyro ? Mathf.Clamp(ResponseCurveExponent, 1f, 2.5f) : 1f);
 
         // Shape only the radius after dead-zone removal. Keep sensitivity and the final cap
         // common to all providers, including the unmodified keyboard path.

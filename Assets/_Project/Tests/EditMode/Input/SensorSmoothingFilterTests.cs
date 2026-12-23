@@ -11,6 +11,19 @@ namespace Beatitude.Tests.EditMode.Input
     [TestFixture]
     public sealed class SensorSmoothingFilterTests
     {
+        [Test]
+        public void ResumeRequiresFreshMotionAndStaleSamplesExpire()
+        {
+            var freshness = new MotionFreshness();
+            freshness.Reset(5);
+            Assert.IsFalse(freshness.Accept(5, 5.01));
+            Assert.IsTrue(freshness.Accept(5.02, 5.03));
+            Assert.IsFalse(freshness.Accept(5.02, 5.23));
+            Assert.IsFalse(freshness.Accept(double.NaN, 5.23));
+            freshness.Reset(5.23);
+            Assert.IsFalse(freshness.Accept(5.23, 5.24));
+        }
+
         // sin(10°), cos(10°) encode a 20° rotation without depending on a physical sensor.
         private const float Sin = .17364818f, Cos = .98480775f;
 

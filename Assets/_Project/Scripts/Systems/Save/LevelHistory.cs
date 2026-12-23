@@ -46,15 +46,29 @@ namespace Beatitude.Systems.Save
             string payload = encrypt ? _encrypt(content) : content;
             string id = Id(payload);
             string path = Path.Combine(_folder, id + ".page");
-            if (File.Exists(path) && File.ReadAllText(path) == payload) return id;
+            Commit(path, payload);
+            Commit(path + ".spare", payload);
+            return id;
+        }
 
-            // Commit the page before publishing a reference to it. An interrupted write can
-            // leave an unreferenced page, never a partially written page in a live manifest.
-            string temporary = Path.Combine(_folder, "page.tmp");
+        private static void Commit(string path, string payload)
+        {
+            if (File.Exists(path) && new FileInfo(path).Length <= 16384 && File.ReadAllText(path) == payload) return;
+            string temporary = path + ".tmp";
             File.WriteAllText(temporary, payload, Encoding.UTF8);
             if (File.Exists(path)) File.Replace(temporary, path, null);
             else File.Move(temporary, path);
-            return id;
+        }
+
+        private static string ReadPage(string path, string id)
+        {
+            try
+            {
+                if (!File.Exists(path) || new FileInfo(path).Length > 16384) return null;
+                string payload = File.ReadAllText(path, Encoding.UTF8);
+                return Id(payload) == id ? payload : null;
+            }
+            catch (IOException) { return null; }
         }
 
         // Only the writer's private snapshot is partitioned. Keep the latest range inline.
@@ -121,17 +135,18 @@ namespace Beatitude.Systems.Save
             _loaded.Clear();
             var manifest = root["history"] as JObject;
             if (manifest == null || manifest.Count < 1 || manifest.Count > LastPage) throw new InvalidDataException();
+            var seen = new HashSet<int>();
             var progress = data.Progression;
             foreach (var property in manifest.Properties())
             {
                 string id = (property.Value as JValue)?.Value as string;
                 if (!ValidId(id) || !int.TryParse(property.Name, out int page) || page < 0 || page > LastPage ||
-                    _loaded.ContainsKey(page)) throw new InvalidDataException();
+                    !seen.Add(page)) throw new InvalidDataException();
 
                 string path = Path.Combine(_folder, id + ".page");
-                if (!File.Exists(path) || new FileInfo(path).Length > 16384) throw new InvalidDataException();
-                string payload = File.ReadAllText(path, Encoding.UTF8);
-                if (Id(payload) != id) throw new InvalidDataException();
+                string primary = ReadPage(path, id);
+                string spare = ReadPage(path + ".spare", id);
+                string payload = primary ?? spare ?? throw new InvalidDataException();
                 string content = encrypted ? _decrypt(payload) : payload;
                 if (content == null) throw new InvalidDataException();
                 var bytes = Convert.FromBase64String(content);
@@ -145,7 +160,8 @@ namespace Beatitude.Systems.Save
                     if (score != -1f && !progress.LevelBestScores.TryAdd(key, score)) throw new InvalidDataException();
                     if (time != -1f && !progress.LevelBestTimes.TryAdd(key, time)) throw new InvalidDataException();
                 }
-                _loaded.Add(page, (content, id, encrypted));
+                // Missing replicas (including pre-upgrade saves) are rebuilt on the next write.
+                if (primary != null && spare != null) _loaded.Add(page, (content, id, encrypted));
             }
             // A truncated page list can still be valid JSON and contain only valid page IDs.
             if (!JToken.DeepEquals(root["scoreCount"], new JValue(progress.LevelBestScores.Count)) ||
@@ -160,9 +176,13 @@ namespace Beatitude.Systems.Save
         {
             if (!Directory.Exists(_folder)) return;
             File.Delete(Path.Combine(_folder, "page.tmp"));
-            foreach (var file in Directory.EnumerateFiles(_folder, "*.page"))
+            foreach (var file in Directory.EnumerateFiles(_folder, "*.page*"))
             {
-                string id = Path.GetFileNameWithoutExtension(file);
+                string name = Path.GetFileName(file);
+                if (name.Length < 69) continue;
+                string id = name.Substring(0, 64);
+                if (ValidId(id) && (name == id + ".page.tmp" || name == id + ".page.spare.tmp")) File.Delete(file);
+                if (name != id + ".page" && name != id + ".page.spare") continue;
                 if (ValidId(id) && !retained.Contains(id)) File.Delete(file);
             }
         }

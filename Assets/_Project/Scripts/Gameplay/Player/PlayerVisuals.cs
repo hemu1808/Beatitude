@@ -74,6 +74,7 @@ namespace Beatitude.Gameplay.Player
                 1 => new Color(.15f, .95f, .63f),
                 2 => new Color(1f, .46f, .63f),
                 3 => new Color(1f, .72f, .18f),
+                4 => new Color(.58f, .82f, 1f),
                 _ => palette.PlayerOrb
             });
         }

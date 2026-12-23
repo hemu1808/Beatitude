@@ -20,9 +20,12 @@ namespace Beatitude.UI
         public MazeChallenge Choice => _choice;
         private MazeDiagram _diagram;
 
-        public ChallengePanel(VisualElement root, MazeRace race, string[] chapters,
+        private readonly JourneyLanguage _words;
+
+        public ChallengePanel(VisualElement root, JourneyLanguage words, MazeRace race, string[] chapters,
             Action<MazeChallenge> start, Action back)
         {
+            _words = words;
             _root = root;
             _race = race;
             _chapters = chapters;
@@ -39,7 +42,7 @@ namespace Beatitude.UI
             {
                 if (_choice == null) return;
                 GUIUtility.systemCopyBuffer = _choice.Code;
-                root.Q<Label>("code-message").text = "Code copied. It shares only the maze.";
+                root.Q<Label>("code-message").text = _words["challengeCopied"];
             };
             root.Q<Button>("cycle-biome").clicked += () =>
             {
@@ -115,18 +118,18 @@ namespace Beatitude.UI
             if (!valid)
             {
                 _diagram = null;
-                message.text = "Check the B1 code or shuffle for a new maze.";
+                message.text = _words["challengeInvalid"];
                 return;
             }
 
-            message.text = "Practice leaves your journey and daily streak unchanged.";
+            message.text = _words["rematchInfo"];
             _diagram = new MazeDiagram(_choice, showCrystals: true);
             _preview.MarkDirtyRepaint();
             _root.Q<Label>("preview-title").text = _chapters[_choice.Biome];
-            _root.Q<Label>("preview-stats").text = $"{_choice.Size}×{_choice.Size}   ·   {_choice.Crystals} crystals";
+            _root.Q<Label>("preview-stats").text = $"{_choice.Size}×{_choice.Size}   ·   {_choice.Crystals} {_words["crystalLabel"]}";
             var best = _race.Recent.FirstOrDefault(item => item.Code == _choice.Code);
-            _root.Q<Label>("preview-best").text = best == null ? "No time yet" : $"Best  {best.Seconds:0.00} s";
-            _root.Q<Button>("play-challenge").text = best == null ? "Play maze" : "Race again";
+            _root.Q<Label>("preview-best").text = best == null ? _words["noRecord"] : $"{_words["bestShort"]}  {best.Seconds:0.00} s";
+            _root.Q<Button>("play-challenge").text = best == null ? _words["panel-play-challenge"] : _words["rematchButton"];
         }
 
         private void DrawPreview(MeshGenerationContext context) =>

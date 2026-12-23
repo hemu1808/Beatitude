@@ -124,6 +124,7 @@ namespace Beatitude.Gameplay.Level
 
             var position = _playerController.PhysicsBody.Position;
             _plan.Race.Sample(_levelController.ElapsedTimeSeconds, position.x, position.y);
+            _plan.Practice?.Remember();
         }
 
         /// <inheritdoc />
@@ -143,7 +144,7 @@ namespace Beatitude.Gameplay.Level
                     float displayTime = RaceClock.PresentationSeconds(_levelController.ElapsedTicks, blend);
                     board.TickGate();
                     board.TickBridge(_plan.ReducedMotion);
-                    bool doorOpen = _levelController.Gate?.OpenProgress >= 1f;
+                    bool doorOpen = _levelController.Gate?.Passable == true;
                     if (_plan.HintActive && (_hintDoorOpen != doorOpen || !_showingHint || _hintOrigin != _playerController.CurrentCell ||
                         _viaCrystals != _plan.HintViaCrystals || _hintStage != _plan.Duet?.Phase))
                     {
@@ -249,6 +250,7 @@ namespace Beatitude.Gameplay.Level
             {
                 _playerController.ActiveRenderMode = mode;
                 _playerController.GetComponent<PlayerVisuals>()?.ShowMarble(_activeBiome.Palette, _plan.Mastery.Pearl);
+                _playerController.RecordInput = _plan.Race.RecordInput;
                 _playerController.BindMazeGrid(grid);
                 _playerController.TeleportTo(startWorldPos, startCell);
                 _plan.BindPractice(_levelController, _playerController.PhysicsBody, PresentCheckpoint);
@@ -345,13 +347,15 @@ namespace Beatitude.Gameplay.Level
                 return;
             }
 
+#if ENABLE_PROFILER && UNITY_5_3_OR_NEWER
+            using var scope = new Unity.Profiling.ProfilerMarker("Beatitude.Results").Auto();
+#endif
             if (_plan.Campaign && _difficultyProvider != null && _activeLevelData != null)
             {
-                // Exploration needs extra time. Only adjust the learning signal, never the actual race time.
-                int detour = Math.Max(0, evt.ScoringPar - evt.OptimalLength);
+                // Scoring and adaptation share the target for the completed objective.
                 _difficultyProvider.RecordLevelResult(new LevelResult(
                     evt.CompletionTimeSeconds,
-                    _activeLevelData.TargetTimeSeconds + detour * LevelController.SecondsPerMove,
+                    _activeLevelData.TargetTimeSeconds,
                     _plan.Retries,
                     evt.CollectiblesFound,
                     evt.CollectiblesTotal,
@@ -392,6 +396,7 @@ namespace Beatitude.Gameplay.Level
             }
 
             _disposed = true;
+            if (_playerController != null) _playerController.RecordInput = null;
 #if DEVELOPMENT_BUILD && (UNITY_ANDROID || UNITY_IOS)
             _frames.Dispose();
 #endif

@@ -19,10 +19,10 @@ function run(seconds, size = 8) {
   return { seconds, moves: 26, ghost: track.toString('base64') };
 }
 
-async function fixture(t) {
+async function fixture(t, verifier = process.env.BEATITUDE_VERIFIER) {
   const directory = mkdtempSync(join(tmpdir(), 'beatitude-'));
   let now = today;
-  const service = createServer(directory, () => now);
+  const service = createServer(directory, () => now, verifier);
   service.listen(0, '127.0.0.1');
   await once(service, 'listening');
   t.after(() => {
@@ -51,6 +51,8 @@ test('rivals retrieve a timed ghost, slower repeats do not replace it, expired w
   const { request, nextWeek } = await fixture(t);
   const path = 'weekly/' + weekly(today);
   await request(path, a, run(18));
+  const tied = await request(path, a, { ...run(18), moves: 22 });
+  assert.equal(tied.rows[0].moves, 22);
   await request(path, b, run(15));
   await request(path, a, run(19));
   const { rows } = await request(path);
@@ -117,5 +119,32 @@ test('a private cloud slot rejects stale writes and keeps credentials out of sto
   for (const name of readdirSync(directory)) {
     assert.equal(name.includes(a), false);
     assert.equal(readFileSync(join(directory, name), 'utf8').includes(a), false);
+  }
+});
+
+test('a disabled verifier cannot publish a casual score into verified standings', async t => {
+  const { request } = await fixture(t, null);
+  await request('verified/' + weekly(today), a, run(12), 503);
+  assert.deepEqual((await request('weekly/' + weekly(today))).rows, []);
+});
+
+test('verified weekly replays the managed client traces and publishes only derived results', {
+  skip: !process.env.BEATITUDE_REPLAY_FIXTURES || !process.env.BEATITUDE_VERIFIER
+}, async t => {
+  const { request, nextWeek } = await fixture(t);
+  for (let week = 0; week < 5; week++) {
+    const [code, inputs, ghost, ticks, moves] = readFileSync(
+      join(process.env.BEATITUDE_REPLAY_FIXTURES, 'week-' + week + '.txt'), 'utf8').trim().split(/\r?\n/);
+    const path = 'verified/' + code;
+    await request(path, a, run(10), 400);
+    await request(path, a, { rules: 1, inputs: 'AAAAAAAAAAA=' }, 422);
+    const { rows } = await request(path, a, { rules: 1, seconds: 1, moves: 1, inputs });
+    assert.equal(rows[0].ghost, ghost);
+    assert.equal(rows[0].moves, Number(moves));
+    assert.equal(rows[0].seconds, ticks / 50);
+    assert.equal(rows[0].inputs, undefined);
+    assert.deepEqual((await request('weekly/' + code)).rows, []);
+    nextWeek();
+    await request(path, a, { rules: 1, inputs }, 409);
   }
 });

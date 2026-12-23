@@ -34,11 +34,14 @@ namespace Beatitude.UI
         }
         private const float Step = 2 * Mathf.PI / 5;
 
-        public JourneyAtlas(VisualElement root, ISaveService save, string[] names, Action<MazeChallenge, CampaignPuzzle> play, Beatitude.Audio.SanctuaryChimes sound)
+        private readonly JourneyLanguage _words;
+
+        public JourneyAtlas(VisualElement root, JourneyLanguage words, ISaveService save, string[] names, Action<MazeChallenge, CampaignPuzzle> play, Beatitude.Audio.SanctuaryChimes sound)
         {
+            _words = words;
             _root = root;
             _save = save;
-            Music = new IslandMusicBox(root, save, sound);
+            Music = new IslandMusicBox(root, words, save, sound);
             _names = names;
             _play = play;
             _canvas = root.Q("islands");
@@ -94,7 +97,7 @@ namespace Beatitude.UI
             list.Clear();
             for (int i = 0; i < Mastery.Titles.Length; i++)
             {
-                var label = new Label($"{(Data.Earned(i) ? "Earned" : "Locked")}  ·  {Mastery.Titles[i]}\n{Mastery.Goals[i]}");
+                var label = new Label($"{(Data.Earned(i) ? _words["atlasEarned"] : _words["atlasLocked"])}  ·  {_words["medal" + i]}\n{_words["goalMedal" + i]}");
                 label.AddToClassList("region");
                 label.EnableInClassList("here", Data.Earned(i));
                 list.Add(label);
@@ -103,12 +106,12 @@ namespace Beatitude.UI
 
         private void Equipment()
         {
-            _root.Q<Button>("skin").text = "Pearl · " + Mastery.Pearls[Data.Pearl];
-            _root.Q<Button>("trail").text = "Trail · " + Mastery.Trails[Data.Trail];
+            _root.Q<Button>("skin").text = _words["atlasPearl"] + _words["skin" + Data.Pearl];
+            _root.Q<Button>("trail").text = _words["atlasTrail"] + _words["tail" + Data.Trail];
             int count = Data.Count;
-            string next = count == 6 ? "Collection complete" : "Next · " +
-                (count % 2 == 0 ? Mastery.Pearls[Data.PearlCount] + " pearl" : Mastery.Trails[Data.TrailCount] + " trail");
-            _root.Q<Label>("unlocks").text = $"Mastery  {count}/6   ·   {next}";
+            string next = count == Mastery.Titles.Length ? _words["atlasDone"] : _words["atlasNext"] +
+                (count % 2 == 0 ? _words["skin" + Data.PearlCount] : _words["tail" + Data.TrailCount]);
+            _root.Q<Label>("unlocks").text = _words.Format("masteryCount", count, Mastery.Titles.Length, next);
         }
 
         private void Select(int index)
@@ -120,8 +123,8 @@ namespace Beatitude.UI
             int start = _selected * 5;
             int completed = Mathf.Clamp(_current - start, 0, 5);
             _root.Q<Label>("island-title").text = _names[_selected];
-            _root.Q<Label>("island-progress").text = _current < start ? $"Opens at maze {start + 1}" :
-                $"{completed}/5 cleared   ·   Select a maze to replay";
+            _root.Q<Label>("island-progress").text = _current < start ? _words.Format("opensAt", start + 1) :
+                _words.Format("islandClears", completed);
             var row = _root.Q("island-mazes");
             row.Clear();
             for (int i = start; i < start + 5; i++)
@@ -134,7 +137,7 @@ namespace Beatitude.UI
                 var button = new Button(() => _play(maze, puzzle))
                 {
                     text = (i + 1).ToString("00"),
-                    tooltip = puzzle?.Title ?? (i == _current ? "Continue journey" : maze?.Code ?? "")
+                    tooltip = puzzle?.Title ?? (i == _current ? _words["atlasContinue"] : maze?.Code ?? "")
                 };
                 button.AddToClassList("secondary");
                 button.SetEnabled(i == _current || (i < _current && (maze != null || puzzle != null)));

@@ -64,6 +64,12 @@ namespace Beatitude.UI.Screens
         }
 
         /// <inheritdoc />
+        public void OrientationChanged()
+        {
+            _calibrator.Reset();
+            CurrentPhase = CalibrationPhase.HoldDeviceGuide;
+        }
+
         public void OnPause() => IsVisible = false;
 
         /// <inheritdoc />

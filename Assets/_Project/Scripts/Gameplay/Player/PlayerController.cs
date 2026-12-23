@@ -47,6 +47,7 @@ namespace Beatitude.Gameplay.Player
         public PlayerPhysicsBody PhysicsBody => _physics;
 
         /// <summary>Gets the total number of discrete cell transitions made by the player.</summary>
+        internal System.Action<float, float> RecordInput { get; set; }
         public int MovesCount => _movesCount;
 
         /// <summary>Gets or sets the active coordinate plane mode (XY for Mode2D, XZ for Mode3D).</summary>
@@ -142,6 +143,7 @@ namespace Beatitude.Gameplay.Player
                 var aligned = Quaternion.Euler(0f, camera.transform.eulerAngles.y, 0f) * new Vector3(tilt.x, 0f, tilt.y);
                 tilt = new Vector2(aligned.x, aligned.z);
             }
+            RecordInput?.Invoke(tilt.x, tilt.y);
             Vector2 nextPos = _physics.Step(tilt, deltaTime, out bool hitWall, out Vector2 wallNormal, out float impactSpeed);
 
             Vector3 worldPos;

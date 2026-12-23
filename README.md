@@ -58,9 +58,11 @@ dotnet run --project Tools/MazePreview/MazePreview.csproj -c Release -- artifact
 
 ## Maze Designer and Bell Garden
 
+For the other four islands, choose **Beatitude → Maze Designer → Stone, Crystal, Void and Cloud**. Toggle walls and paint crystals, ice, sand, sun forks, a portal pair or a wind hub. The editor checks connectivity and full collection par before export. Both designers use the same unranked Workshop slot in Challenges.
+
 Play **Challenges → Bell Garden** in Unity. Find the blue switch on the west side to lower the sliding wall. Gather both crystals south of the river and return to the gold plate to turn the bridge. Each crystal opens a water lily. The shortest clear takes 31 moves. Detour to the northern crystal before the arch for a 39-move full collection.
 
-In the Unity Editor, open **Beatitude → Maze Designer**. Start with any Garden template or a blank 5×5 to 12×12 board. Select two neighboring tiles to change a passage, then place the objectives and mechanisms. Step through **Direct** and **All crystals** to compare routes. The [designer playtest guide](Documentation/PLAYTEST.md#maze-designer-and-bell-garden) covers validation, file export and the Workshop slot.
+In the Unity Editor, open **Beatitude → Maze Designer → Garden**. Start with any Garden template or a blank 5×5 to 12×12 board. Select two neighboring tiles to change a passage, then place the objectives and mechanisms. Step through **Direct** and **All crystals** to compare routes. The [designer playtest guide](Documentation/PLAYTEST.md#maze-designer-and-bell-garden) covers validation, file export and the Workshop slot.
 
 ## Garden Duet
 
@@ -78,17 +80,21 @@ The race clock advances with the pearl at 50 steps per second. For a quick clear
 
 Use **Race your time** after a clear to replay the same board with a white and violet ring following your fastest run. Use **Controls → Show best run** to hide it. **Reduce motion** also hides the ring. Playing by code or racing again leaves campaign progress, adaptive difficulty and daily streaks unchanged.
 
-Choose **Watch replay** on results to review the latest run. Drag the timeline to seek or switch between 0.5×, 1× and 2×. When two recordings are available, the teal pearl shows your last run and the plum ring shows the rival or previous best. In Challenges, **Watch best** plays the saved record even after a slower rematch. The most recent ten boards keep their best runs across launches. Comparisons use the current session.
+Choose **Watch replay** on results to review the latest run. Drag the timeline to seek or switch between 0.5×, 1× and 2×. When two recordings are available, the teal pearl shows your last run and the plum ring shows the rival or previous best. In Challenges, **Watch best** plays the saved record even after a slower rematch. The most recent ten boards keep their best runs across launches. Comparisons use the current session. In a results replay choose a section and **Practice this section**. The game restores the last half-second checkpoint at or before its start. Practice cannot change records or progress. Saved ghosts from previous sessions contain positions only.
 
 Open **Controls** with gyro or accelerometer selected. Calibrate at a comfortable angle, then tilt each way. The dot and direction label show the steering signal. Return to neutral and check that the label reads **Centered**.
 
-After the first five boards, generated campaign mazes adapt to route complexity and your recent play. Hints and repeated restarts keep a fast finish from immediately raising difficulty.
+The journey introduces Sun Court at maze 4, Frost Bend at 13, Dusk Crossing at 18 and First Wind at 21. Existing attempts keep their saved layout. After the first five boards, generated campaign mazes adapt to route complexity and your recent play. Hints and repeated restarts keep a fast finish from immediately raising difficulty.
+
+In Controls, use the visibility preset for larger text, high contrast and reduced motion. **Controls · Standard** cycles through left and right thumb layouts with short-reach touch steering. Returning to Standard moves the buttons back. Select your steering profile independently. Tilt players can reverse the vertical axis. Recalibrate after rotating the screen.
+
+For optional server replay, see [verified weekly races](Server/README.md#verified-weekly-races). Both local and online ties favor fewer moves.
 
 **Backing up a long journey** — Copy the entire save directory, including `save.history` and the three backup slots when present. Once either scores or times exceed 512 records, older builds cannot read the new local format. See [data and compatibility](Documentation/PLAYTEST.md#data-and-compatibility).
 
 ## Journey and sound
 
-Open the chapter name to turn the island map. Choose a recorded board to replay, check six mastery goals, or cycle through unlocked pearls and trails.
+Open the chapter name to turn the island map. Choose a recorded board to replay, check eight mastery goals, or cycle through unlocked pearls and trails.
 
 In play, **Hint** shows up to four steps for five seconds. The default route heads to the arch. Choose **Controls → Route via crystals** to visit every remaining crystal first. The dots update as you move, including after a plate or a portal. Changing the preference keeps the run eligible for ranking. Pressing **Hint** immediately marks the attempt as assisted, which keeps it out of ghost records and online standings.
 

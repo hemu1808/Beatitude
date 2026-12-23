@@ -8,6 +8,34 @@ namespace Beatitude.Gameplay.Level
     /// <summary>Hand-drawn corridors. Each path joins its corners in order, starting at the southwest origin.</summary>
     public sealed class FinaleLayout
     {
+        private static readonly FinaleLayout Court = new FinaleLayout(CampaignPuzzle.Court, 7,
+            MazeFeatures.WithForks(C(2,4)), new[] { C(1,1), C(5,3), C(4,5) },
+            new[] { C(0,0), C(6,0), C(6,2), C(0,2), C(0,4), C(5,4), C(5,6), C(6,6) },
+            new[] { C(2,4), C(2,5), C(5,5) }, new[] { C(0,0), C(0,1), C(5,1) },
+            new[] { C(0,3), C(6,3), C(6,5) }, new[] { C(0,4), C(0,6), C(4,6) },
+            new[] { C(0,5), C(1,5) });
+
+        private static readonly FinaleLayout Rink = new FinaleLayout(CampaignPuzzle.Rink, 6,
+            new MazeFeatures(new[] { C(1,0), C(2,0), C(3,0), C(4,2), C(3,2) }, new[] { C(4,0), C(2,2) }),
+            new[] { C(4,1), C(3,3), C(2,5) },
+            new[] { C(0,0), C(5,0), C(5,2), C(0,2), C(0,4), C(5,4), C(5,5) },
+            new[] { C(5,1), C(0,1) }, new[] { C(0,3), C(5,3) }, new[] { C(0,4), C(0,5), C(4,5) });
+
+        private static readonly FinaleLayout Crossing = new FinaleLayout(CampaignPuzzle.Crossing, 7,
+            new MazeFeatures(new[] { C(1,1), C(2,1), C(3,1) }, Array.Empty<MazeCell>(), (C(5,0), C(4,2))),
+            new[] { C(4,1), C(6,2), C(2,5) },
+            new[] { C(0,0), C(6,0), C(6,2), C(0,2), C(0,4), C(6,4), C(6,6) },
+            new[] { C(0,0), C(0,1), C(5,1) }, new[] { C(0,3), C(6,3) },
+            new[] { C(1,4), C(1,5), C(5,5) }, new[] { C(0,4), C(0,6), C(5,6) });
+
+        private static readonly FinaleLayout Breeze = new FinaleLayout(CampaignPuzzle.Breeze, 7,
+            new MazeFeatures(C(3,3), new[] { C(1,0), C(2,0) }, new[] { C(3,1), C(3,4), C(4,3) }),
+            new[] { C(1,3), C(6,3), C(2,6) },
+            new[] { C(0,0), C(3,0), C(3,5), C(0,5), C(0,6), C(6,6) },
+            new[] { C(0,0), C(0,2), C(2,2) }, new[] { C(0,1), C(2,1) },
+            new[] { C(3,3), C(0,3), C(0,4), C(2,4) }, new[] { C(3,3), C(6,3), C(6,5), C(4,5) },
+            new[] { C(6,4), C(4,4) }, new[] { C(3,0), C(6,0), C(6,2), C(4,2), C(4,1), C(5,1) });
+
         private static readonly FinaleLayout Prism = new FinaleLayout(CampaignPuzzle.Prism, 7,
             new MazeFeatures(C(2,0), C(3,0), C(4,0), C(4,2), C(3,2), C(2,2), C(2,4), C(3,4), C(4,4), C(4,6), C(3,6)),
             new[] { C(2,1), C(4,3), C(1,3), C(2,6) },
@@ -69,7 +97,7 @@ namespace Beatitude.Gameplay.Level
         private readonly MazeCell[][] _paths;
         private static MazeCell C(int x, int y) => new MazeCell(x, y);
 
-        private FinaleLayout(CampaignPuzzle puzzle, int size, MazeFeatures features,
+        internal FinaleLayout(CampaignPuzzle puzzle, int size, MazeFeatures features,
             MazeCell[] crystals, params MazeCell[][] paths)
         {
             Puzzle = puzzle;
@@ -81,18 +109,24 @@ namespace Beatitude.Gameplay.Level
 
         public static LevelData Level(CampaignPuzzle puzzle, bool standalone)
         {
-            var layout = puzzle == CampaignPuzzle.Prism ? Prism :
+            var layout = puzzle == CampaignPuzzle.Court ? Court :
+                puzzle == CampaignPuzzle.Rink ? Rink :
+                puzzle == CampaignPuzzle.Crossing ? Crossing :
+                puzzle == CampaignPuzzle.Breeze ? Breeze :
+                puzzle == CampaignPuzzle.Prism ? Prism :
                 puzzle == CampaignPuzzle.Eclipse ? Eclipse :
                 puzzle == CampaignPuzzle.Loom ? Loom :
                 puzzle == CampaignPuzzle.Vault ? Vault :
                 throw new ArgumentException("Unknown finale layout.", nameof(puzzle));
-            return new LevelData
-            {
-                Finale = layout, IsChallenge = standalone, LevelIndex = puzzle.Index,
-                Seed = 21000 + puzzle.Index, Biome = (BiomeType)puzzle.Biome, RouteTiming = true,
-                Width = layout._size, Height = layout._size, CollectibleCount = layout._crystals.Length
-            };
+            return layout.Level(standalone);
         }
+
+        internal LevelData Level(bool standalone) => new LevelData
+        {
+            Finale = this, IsChallenge = standalone, LevelIndex = Puzzle.Index,
+            Seed = 21000 + Puzzle.Index, Biome = (BiomeType)Puzzle.Biome, RouteTiming = true,
+            Width = _size, Height = _size, CollectibleCount = _crystals.Length
+        };
 
         internal MazeGrid BuildGrid()
         {

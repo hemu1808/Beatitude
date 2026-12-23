@@ -98,7 +98,7 @@ namespace Beatitude.UI
             BindBoardInput(_shell.Q("hud"));
             _tiltPreview = new TiltPreview(_shell, _calibration, _words);
             document.rootVisualElement.RegisterCallback<GeometryChangedEvent>(_ => FitScreen());
-            _atlas = new JourneyAtlas(_shell, _save, Chapters, (maze, puzzle) => Run(() => LeaveAtlas(true, maze, puzzle)), _chimes);
+            _atlas = new JourneyAtlas(_shell, _words, _save, Chapters, (maze, puzzle) => Run(() => LeaveAtlas(true, maze, puzzle)), _chimes);
             _shell.RegisterCallback<ClickEvent>(evt =>
             {
                 if (evt.target is Button button && !button.ClassListContains("note-pad")) _audio.PlayOneShot(AudioEvents.UI_ButtonTap);
@@ -106,13 +106,21 @@ namespace Beatitude.UI
             _run.Bind(_shell, Run);
             BindMix("music", gain => _settings.MusicVolume = gain);
             BindMix("effects", gain => _settings.SfxVolume = gain);
-            _challenges = new ChallengePanel(_shell, _plan.Race, Chapters, maze => Begin(false, maze), CloseChallenges);
+            _challenges = new ChallengePanel(_shell, _words, _plan.Race, Chapters, maze => Begin(false, maze), CloseChallenges);
             _practice = new PracticePanel(_shell, _plan, _words,
                 () => !_busy && !_editingControls && _machine.IsInState<PausedState>(), Resume);
-            _review = new RunReview(_shell, _plan.Race, CloseReview);
+            _shell.Q<Button>("review-practice").clicked += () => Run(async () =>
+            {
+                if (!_showingReview || _showingChallenges || _machine.CurrentState is not LevelCompleteState result ||
+                    result.SaveFailed || _plan.Practice?.SelectSection(_review.SectionStart) != true) return;
+                _review.Pause();
+                _showingReview = false;
+                await _machine.ReplaceStateAsync<GameplayState>();
+            });
+            _review = new RunReview(_shell, _words, _plan.Race, CloseReview);
             _shell.Q<Button>("watch-run").clicked += () => OpenReview(_challenges.Choice);
             _shell.Q<Button>("review-result").clicked += () => OpenReview(_plan.Race.Board);
-            _online = new OnlinePanel(_shell, _save, _plan.Race, Chapters, (maze, rival) => Begin(false, maze, rival));
+            _online = new OnlinePanel(_shell, _words, _save, _plan.Race, Chapters, (maze, rival) => Begin(false, maze, rival));
             _shell.Q<Button>("open-online").clicked += () =>
             {
                 _showingOnline = true;
@@ -141,6 +149,12 @@ namespace Beatitude.UI
                     var workshop = _shell.Q<Button>("workshop");
                     workshop.RemoveFromClassList("hidden");
                     workshop.clicked += () => Run(() => StartSelected(false, null, null, garden: custom));
+                }
+                else if (WorkshopBoard.Parse(asset.text, out var draft) && (error = draft.Validate(out var layout, out _)) == null)
+                {
+                    var workshop = _shell.Q<Button>("workshop");
+                    workshop.RemoveFromClassList("hidden");
+                    workshop.clicked += () => Run(() => StartSelected(false, null, null, layout: layout));
                 }
                 else Debug.LogWarning("Workshop layout ignored. " + error);
             }
@@ -174,6 +188,14 @@ namespace Beatitude.UI
             _shell.Q<Button>("input-mode").clicked += ChangeInput;
             _shell.Q<Button>("calibrate").clicked += Calibrate;
             _steering = new SteeringPanel(_shell, _input, _sensors, _save, _settings, _words);
+            var recoveryLanguage = _shell.Q<Button>("recovery-language");
+            recoveryLanguage.clicked += () =>
+            {
+                if (_machine.CurrentState is not BootState boot || boot.LoadError == null) return;
+                _words.Apply(_shell, _words.Next);
+                _shell.Q<Label>("load-message").text = _words.Error(boot.LoadError);
+                recoveryLanguage.Focus();
+            };
             var language = _shell.Q<Button>("language");
             language.clicked += () =>
             {
@@ -184,6 +206,27 @@ namespace Beatitude.UI
                 language.Focus();
             };
             _shell.RegisterCallback<FocusInEvent>(RevealFocus);
+            _orientation = Screen.orientation;
+            _shell.Q<Button>("comfort").clicked += () =>
+            {
+                _shell.Q<Toggle>("larger-text").value = true;
+                _shell.Q<Toggle>("high-contrast").value = true;
+                _shell.Q<Toggle>("reduce-motion").value = true;
+            };
+            _shell.Q<Toggle>("invert-tilt").RegisterValueChangedCallback(evt =>
+                _sensors.InvertTiltY = _save.CurrentData.Settings.InvertTiltY = evt.newValue);
+            _shell.Q<Button>("hand").clicked += () =>
+            {
+                var prefs = _save.CurrentData.Settings;
+                prefs.Hand = (Mathf.Clamp(prefs.Hand, 0, 2) + 1) % 3;
+                if (prefs.Hand != 0 && Array.IndexOf(_input.GetAvailableProviders(), "Touch Joystick") >= 0)
+                {
+                    _settings.InputMode = "Touch Joystick";
+                    prefs.TouchProfile = _sensors.TouchProfile = Beatitude.Systems.Settings.SteeringProfile.ShortReach;
+                }
+                RefreshReadability();
+                RefreshControls();
+            };
             _shell.Q<Toggle>("diagnostics").RegisterValueChangedCallback(evt =>
                 _save.CurrentData.Analytics.AnalyticsConsentGranted = evt.newValue);
             _shell.Q<Toggle>("haptics").RegisterValueChangedCallback(evt => _settings.HapticsEnabled = evt.newValue);
@@ -227,10 +270,11 @@ namespace Beatitude.UI
             Run(() => StartSelected(daily, challenge, rival));
 
         private async Task StartSelected(bool daily, MazeChallenge challenge, MazeBest rival,
-            GardenBoard garden = null, CampaignPuzzle puzzle = null)
+            GardenBoard garden = null, CampaignPuzzle puzzle = null, FinaleLayout layout = null)
         {
             _showingChallenges = _showingOnline = false;
-            if (puzzle != null) _plan.SelectPuzzle(puzzle);
+            if (layout != null) _plan.SelectWorkshop(layout);
+            else if (puzzle != null) _plan.SelectPuzzle(puzzle);
             else if (garden != null) _plan.SelectGarden(garden);
             else if (challenge == null) _plan.Select(daily, DateTime.UtcNow);
             else _plan.SelectChallenge(challenge, rival);
@@ -286,6 +330,10 @@ namespace Beatitude.UI
         private void OpenReview(MazeChallenge board)
         {
             if (_busy || !_review.Open(board, Chapters, _settings.ReducedMotion, bestOnly: _showingChallenges)) return;
+            var practice = _shell.Q<Button>("review-practice");
+            practice.text = _words["sectionPractice"];
+            practice.EnableInClassList("hidden", _showingChallenges || _review.SectionStart < 0 ||
+                _machine.CurrentState is not LevelCompleteState result || result.SaveFailed || _plan.Practice == null);
             _showingReview = true;
             ShowState();
         }
@@ -398,15 +446,28 @@ namespace Beatitude.UI
             else ShowState();
         }
 
+        private bool _retryDeparture;
+
         private async Task LeavePaused(bool restart)
         {
             if (!_machine.IsInState<PausedState>()) return;
             bool practice = _plan.Practicing;
+            bool reviewing = practice && _plan.Practice.FromReview;
+            if (!practice && (restart || _plan.Campaign))
+            {
+                if (_retryDeparture) _plan.SaveAttempt();
+                else _plan.Restart();
+                _retryDeparture = _plan.Campaign && !await _plan.AttemptWrite;
+                var error = _shell.Q<Label>("attempt-error");
+                error.text = _words["saveError"];
+                error.EnableInClassList("hidden", !_retryDeparture);
+                if (_retryDeparture) return;
+            }
             await _machine.PopStateAsync();
             await _machine.ReplaceStateAsync<MainMenuState>();
-            // Leaving a campaign maze through the menu also counts as another attempt.
-            if (!practice && (restart || _plan.Campaign)) _plan.Restart();
             if (!restart) return;
+            // A results replay belongs to a maze already cleared. Restart it as a rematch.
+            if (reviewing && !_plan.SelectReplay()) return;
             await _menu.StartJourneyAsync();
         }
 
@@ -444,13 +505,16 @@ namespace Beatitude.UI
             var settings = _save.CurrentData.Settings;
             _shell.EnableInClassList("large-type", settings.LargerText);
             _shell.EnableInClassList("strong-contrast", settings.HighContrast);
+            _shell.EnableInClassList("hand-left", settings.Hand == 1);
+            _shell.EnableInClassList("hand-right", settings.Hand == 2);
             _shell.Q<Toggle>("larger-text").SetValueWithoutNotify(settings.LargerText);
             _shell.Q<Toggle>("high-contrast").SetValueWithoutNotify(settings.HighContrast);
         }
 
         private void ShowState()
         {
-            _words.Apply(_shell, _save.CurrentData.Settings.Locale);
+            if (_machine.CurrentState is not BootState bootError || bootError.LoadError == null || !_words.Applied)
+                _words.Apply(_shell, _save.CurrentData.Settings.Locale);
             RefreshReadability();
             string page = _machine.CurrentState switch
             {
@@ -469,6 +533,8 @@ namespace Beatitude.UI
             EndBoardInput();
             if (page == "hud")
             {
+                _retryDeparture = false;
+                _shell.Q<Label>("attempt-error").AddToClassList("hidden");
                 _readingTime = Time.realtimeSinceStartup;
                 _input.Enable(); // Clear the previous gesture or sensor history on entry and resume.
             }
@@ -476,7 +542,7 @@ namespace Beatitude.UI
             connection.EnableInClassList("hidden", !_lostInput);
             connection.text = _words["interrupted"];
             _shell.Q<Button>("daily").SetEnabled(_machine.IsInState<MainMenuState>());
-            if (_machine.CurrentState is BootState bootState) _shell.Q<Label>("load-message").text = bootState.LoadError;
+            if (_machine.CurrentState is BootState bootState) _shell.Q<Label>("load-message").text = _words.Error(bootState.LoadError);
             foreach (var child in _shell.Children()) child.EnableInClassList("hidden", child.name != page);
             _shell.Q<Button>("play").SetEnabled(_machine.IsInState<MainMenuState>());
             _shell.Q<Button>("menu-controls").SetEnabled(_machine.IsInState<MainMenuState>());
@@ -499,8 +565,8 @@ namespace Beatitude.UI
                 _shell.Q<Label>("atlas-error").AddToClassList("hidden");
                 var totals = _save.CurrentData.Analytics;
                 _shell.Q<Label>("map-stats").text = totals.AnalyticsConsentGranted
-                    ? $"{totals.TotalMazesCompleted} clears   ·   {totals.TotalPlayTimeSeconds / 60f:0.0} min played"
-                    : $"Journey  ·  Maze {current + 1:00}";
+                    ? _words.Format("journeyClears", totals.TotalMazesCompleted, totals.TotalPlayTimeSeconds / 60f)
+                    : _words.Format("journeyIndex", current + 1);
                 _shell.Q<Button>("close-map").Focus();
             }
             else if (_machine.IsInState<MainMenuState>()) _shell.Q<Button>("play").Focus();
@@ -516,7 +582,7 @@ namespace Beatitude.UI
             int level = _progress.CurrentLevel;
             _shell.Q<Button>("chapter").text = $"{Chapters[level / 5 % 5].ToUpperInvariant()}    /    {_words["map"]}";
             var puzzle = CampaignPuzzle.Saved(level, _save.CurrentData.Progression.AttemptBoard);
-            _shell.Q<Label>("welcome").text = _plan.StartError ?? (puzzle == null ? _words["welcome"] :
+            _shell.Q<Label>("welcome").text = _plan.StartError != null ? _words["chapterFail"] : (puzzle == null ? _words["welcome"] :
                 puzzle.Finale ? _words.Format("finale", puzzle.Title) : _words.Format("maze", level + 1) + "   ·   " + puzzle.Title);
             _shell.Q<Button>("daily").text = _plan.CompletedToday ? _words["daily"] + $" · {_plan.Streak}d" : _words["daily"];
             int index = 0;
@@ -559,8 +625,14 @@ namespace Beatitude.UI
             var volume = _shell.Q<Slider>("volume");
             volume.SetValueWithoutNotify(_settings.MasterVolume);
             volume.label = $"{_words["sound"]}  {_settings.MasterVolume:P0}";
-            _steering.Refresh();
             bool tilt = _input.ActiveProvider is GyroscopeInputProvider || _input.ActiveProvider is AccelerometerInputProvider;
+            _shell.Q<Button>("comfort").text = _words["comfort"];
+            _shell.Q<Button>("hand").text = _words["hand" + Mathf.Clamp(_save.CurrentData.Settings.Hand, 0, 2)];
+            var invert = _shell.Q<Toggle>("invert-tilt");
+            invert.label = _words["invert"];
+            invert.SetValueWithoutNotify(_sensors.InvertTiltY);
+            invert.EnableInClassList("hidden", !tilt);
+            _steering.Refresh();
             _shell.Q<Toggle>("show-ghost").SetValueWithoutNotify(_save.CurrentData.Settings.ShowGhost);
             _shell.Q<Toggle>("hint-via-crystals").SetValueWithoutNotify(_plan.HintViaCrystals);
             RefreshVoidPreference();
@@ -574,7 +646,7 @@ namespace Beatitude.UI
                 : NeedsCalibration ? _words["calibrationHelp"]
                 : _words["calibrated"];
             var mode = _shell.Q<Button>("input-mode");
-            mode.text = _words["input"] + "   ·   " + _input.ActiveProviderName;
+            mode.text = _words["input"] + "   ·   " + _words["input" + _input.ActiveProviderName];
             mode.SetEnabled(_input.GetAvailableProviders().Length > 1 || !_input.IsAvailable);
             var calibrate = _shell.Q<Button>("calibrate");
             calibrate.EnableInClassList("hidden", !tilt);
@@ -591,6 +663,15 @@ namespace Beatitude.UI
             if (_shell == null) return;
             if (_showingMap) _atlas.Music.Tick();
             if (_showingReview) _review.Tick(Time.unscaledDeltaTime);
+            if (_orientation != Screen.orientation)
+            {
+                _orientation = Screen.orientation;
+                EndBoardInput();
+                _calibration.OrientationChanged();
+                _input.OrientationChanged();
+                if (_editingControls) RefreshControls();
+                if (NeedsCalibration && _machine.IsInState<GameplayState>()) { _hud.RequestPause(); return; }
+            }
             if (_screenSize.x != Screen.width || _screenSize.y != Screen.height || _safeArea != Screen.safeArea) FitScreen();
             if (_machine.IsInState<GameplayState>())
             {
@@ -606,7 +687,7 @@ namespace Beatitude.UI
                     _lastReading = sensorInput.lastUpdateTime;
                     _readingTime = Time.realtimeSinceStartup;
                 }
-                _lostInput = !_input.IsAvailable || (sensorInput != null && Time.realtimeSinceStartup - _readingTime > 4f);
+                _lostInput = !_input.IsAvailable || NeedsCalibration || (sensorInput != null && Time.realtimeSinceStartup - _readingTime > .75f);
                 if (_lostInput) _hud.RequestPause();
             }
             if (!_editingControls) return;
@@ -681,8 +762,12 @@ namespace Beatitude.UI
 
         private void OnApplicationFocus(bool focused)
         {
-            if (!focused) EndBoardInput();
+            if (focused) return;
+            EndBoardInput();
+            if (_machine != null && _machine.IsInState<GameplayState>()) _hud.RequestPause();
         }
+
+        private ScreenOrientation _orientation;
 
         private void FitScreen()
         {
@@ -703,6 +788,8 @@ namespace Beatitude.UI
         private void OnApplicationPause(bool paused)
         {
             if (paused) EndBoardInput();
+            if (paused && _machine != null && (_machine.IsInState<GameplayState>() || _machine.IsInState<PausedState>()))
+                _plan.SaveAttempt();
             if (paused && _showingReview) _review.Pause();
             if (paused && _machine != null && _machine.IsInState<GameplayState>()) _hud.RequestPause();
         }

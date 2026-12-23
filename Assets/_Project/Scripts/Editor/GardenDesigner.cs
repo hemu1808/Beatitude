@@ -41,7 +41,7 @@ namespace Beatitude.EditorTools
         private string _notice;
         private GUIStyle _stamp;
 
-        [MenuItem("Beatitude/Maze Designer")]
+        [MenuItem("Beatitude/Maze Designer/Garden")]
         public static void Open()
         {
             var window = GetWindow<GardenDesigner>("Maze Designer");

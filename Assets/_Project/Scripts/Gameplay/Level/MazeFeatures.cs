@@ -32,6 +32,23 @@ namespace Beatitude.Gameplay.Level
         internal MazeFeatures(params MazeCell[] ice) => _ice = ice;
         internal MazeFeatures((MazeCell entry, MazeCell landing) portal) => Portal = portal;
 
+        internal MazeFeatures(MazeCell[] forks, MazeCell[] ice, MazeCell[] sand,
+            (MazeCell entry, MazeCell landing)? portal, (MazeCell pivot, Direction direction)? wind)
+        {
+            _forks = forks;
+            _ice = ice;
+            _sand = sand;
+            Portal = portal;
+            Wind = wind;
+        }
+
+        internal MazeFeatures(MazeCell[] ice, MazeCell[] sand, (MazeCell entry, MazeCell landing)? portal = null)
+        {
+            _ice = ice;
+            _sand = sand;
+            Portal = portal;
+        }
+
         internal MazeFeatures(MazeCell pivot, MazeCell[] ice, MazeCell[] sand)
         {
             Wind = (pivot, Direction.North);

@@ -110,6 +110,8 @@ try {
     if ($FullSweep) {
         Write-Output 'Checking direct and collection par on 16,000 boards.'
         $testOptions += '--environment', 'BEATITUDE_FULL_SWEEP=1'
+        $traces = New-Item -ItemType Directory -Path "$out/replay"
+        $testOptions += '--environment', "BEATITUDE_REPLAY_FIXTURES=$($traces.FullName)"
     }
     & $sdk test .github/build/tests/Beatitude.Core.Tests.csproj @testOptions -c Release --artifacts-path "$out/tests" `
         "-p:BeatitudeManagedDir=$out" "-p:BeatitudeEngineDir=$engine" "-p:BeatitudeJson=$json" `
@@ -119,6 +121,25 @@ try {
     $counts = $report.TestRun.ResultSummary.Counters
     if ([int]$counts.passed -lt 1 -or $counts.passed -ne $counts.total) {
         throw "Expected a complete managed run. Inspect $out/results/managed.trx"
+    }
+    if ($FullSweep -and (Get-Command node -ErrorAction SilentlyContinue)) {
+        & $sdk build Server/Verifier/Verifier.csproj -c Release --artifacts-path "$out/server"
+        if ($LASTEXITCODE) { throw 'Could not build the weekly verifier.' }
+        $oldPath = $env:PATH
+        $oldVerifier = $env:BEATITUDE_VERIFIER
+        $oldFixtures = $env:BEATITUDE_REPLAY_FIXTURES
+        try {
+            $env:PATH = (Split-Path $sdk) + [IO.Path]::PathSeparator + $env:PATH
+            $env:BEATITUDE_VERIFIER = (Resolve-Path "$out/server/bin/Verifier/release/Verifier.dll").Path
+            $env:BEATITUDE_REPLAY_FIXTURES = $traces.FullName
+            & node --test Server/server.test.mjs
+            if ($LASTEXITCODE) { throw 'Weekly replay verification failed.' }
+        }
+        finally {
+            $env:PATH = $oldPath
+            $env:BEATITUDE_VERIFIER = $oldVerifier
+            $env:BEATITUDE_REPLAY_FIXTURES = $oldFixtures
+        }
     }
     Write-Output "Verified $($counts.passed) managed tests. Unity EditMode and PlayMode still require the Editor."
 }

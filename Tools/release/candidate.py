@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+from xml.etree import ElementTree
 from zipfile import ZipFile
 
 BUNDLE = 'com.hemu1808.beatitude'
@@ -40,6 +41,16 @@ def check_android_contents(bundle):
         symbols = [name for name in names if name.startswith('BUNDLE-METADATA/com.android.tools.build.debugsymbols/arm64-v8a/')
                    and 'libil2cpp' in name and archive.getinfo(name).file_size > 0]
         require(symbols, 'Missing embedded ARM64 IL2CPP symbols.')
+
+
+def verify_android_identity(bundle, build, tool):
+    manifest = subprocess.check_output(['java', '-jar', str(tool), 'dump', 'manifest',
+                                        '--bundle=' + str(bundle), '--module=base'], text=True)
+    root = ElementTree.fromstring(manifest)
+    android = '{http://schemas.android.com/apk/res/android}'
+    require(root.tag == 'manifest' and root.get('package') == BUNDLE, 'Unexpected Android application identifier.')
+    require(root.get(android + 'versionCode') == number(build) and
+            root.get(android + 'versionCodeMajor', '0') == '0', 'Unexpected Android version code.')
 
 
 def verify_android(bundle, fingerprint):
@@ -91,6 +102,7 @@ def main():
     if args.action == 'android':
         package = existing_one(Path('build/Android'), '*.aab')
         verify_android(package, os.environ['ANDROID_UPLOAD_SHA256'])
+        verify_android_identity(package, args.build, os.environ['BUNDLETOOL_JAR'])
         files = [package]
     else:
         package = existing_one(Path('build/export'), '*.ipa')

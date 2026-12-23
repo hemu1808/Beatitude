@@ -195,6 +195,12 @@ namespace Beatitude.Systems.Save
         [JsonProperty("inputMode")]
         public string InputMode { get; set; } = "Gyroscope";
 
+        [JsonProperty("invertTiltY")]
+        public bool InvertTiltY { get; set; }
+
+        [JsonProperty("hand")]
+        public int Hand { get; set; }
+
         [JsonProperty("tiltProfile")]
         public SteeringProfile TiltProfile { get; set; }
 

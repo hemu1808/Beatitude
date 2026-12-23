@@ -76,6 +76,9 @@ namespace Beatitude.Systems.Analytics
         /// <inheritdoc />
         public void Initialize()
         {
+#if UNITY_5_3_OR_NEWER
+            UnityEngine.Application.logMessageReceived += OnLog;
+#endif
             var bag = DisposableBag.CreateBuilder();
             _mazeGeneratedSubscriber?.Subscribe(OnMazeGenerated).AddTo(bag);
             _levelCompletedSubscriber?.Subscribe(OnLevelCompleted).AddTo(bag);
@@ -161,10 +164,23 @@ namespace Beatitude.Systems.Analytics
         }
 
         /// <inheritdoc />
+#if UNITY_5_3_OR_NEWER
+        // Only retain the category in the bounded, local session buffer. Raw exception
+        // text and traces may include file paths, network addresses or private keys.
+        private void OnLog(string message, string stack, UnityEngine.LogType type)
+        {
+            if (!IsConsentGranted || (type != UnityEngine.LogType.Exception && type != UnityEngine.LogType.Error)) return;
+            RecordError(new Exception(type.ToString()), "maze " + (_saveService?.CurrentData.Progression.CurrentLevel + 1));
+        }
+#endif
+
         public void Dispose()
         {
             if (_disposed) return;
             _disposed = true;
+#if UNITY_5_3_OR_NEWER
+            UnityEngine.Application.logMessageReceived -= OnLog;
+#endif
             _subscriptions?.Dispose();
         }
     }

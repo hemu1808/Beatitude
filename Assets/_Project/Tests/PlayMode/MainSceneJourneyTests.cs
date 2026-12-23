@@ -338,6 +338,49 @@ namespace Beatitude.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator FirstMaze_TouchSteeringThroughScheduledTicksPersistsClear()
+        {
+            _touchscreen = InputSystem.AddDevice<Touchscreen>();
+            File.WriteAllText(Path.Combine(_directory, "save.json"),
+                "{'version':2,'progression':{'currentLevel':0},'settings':{'inputMode':'Touch Joystick'}}");
+            yield return LoadMain();
+            var screens = Object.FindAnyObjectByType<UIDocument>().rootVisualElement;
+            var root = Object.FindAnyObjectByType<ProjectLifetimeScope>().Container;
+            var touch = (TouchJoystickInputProvider)root.Resolve<InputRouter>().ActiveProvider;
+            Submit(screens, "play");
+            yield return WaitForPage(screens, "hud");
+            yield return null;
+            var level = Object.FindAnyObjectByType<GameplayLifetimeScope>().Container.Resolve<LevelController>();
+            var player = Object.FindAnyObjectByType<PlayerController>();
+            var route = new Beatitude.Core.MazeGeneration.MazeSolver().Solve(level.CurrentGrid).GetOrElse(null);
+            var origin = new Vector2(Screen.width, Screen.height) * .5f;
+            Assert.IsTrue(touch.BeginDrag(1, origin, 160));
+            var step = new WaitForFixedUpdate();
+            for (int i = 1; i < route.Count && !level.IsCompleted; i++)
+            {
+                var goal = new Vector2(route[i].X, route[i].Y);
+                for (int tick = 0; tick < 150 && !level.IsCompleted; tick++)
+                {
+                    var delta = goal - player.PhysicsBody.Position;
+                    if (delta.magnitude < .03f) break;
+                    var drive = Vector2.ClampMagnitude(delta * 4f - player.PhysicsBody.Velocity * .75f, 1);
+                    float yaw = UnityEngine.Camera.main.transform.eulerAngles.y;
+                    var screen = Quaternion.Euler(0, -yaw, 0) * new Vector3(drive.x, 0, drive.y);
+                    touch.MoveDrag(1, origin + 80 * new Vector2(screen.x, screen.z));
+                    yield return step;
+                }
+                Assert.AreEqual(route[i], player.CurrentCell);
+            }
+            touch.CancelDrag();
+            yield return WaitForPage(screens, "result");
+            Assert.AreEqual(10, player.MovesCount);
+            yield return LoadMain();
+            var reloaded = Object.FindAnyObjectByType<ProjectLifetimeScope>().Container;
+            Assert.AreEqual(1, reloaded.Resolve<IProgressionService>().CurrentLevel);
+            Assert.AreEqual(1, reloaded.Resolve<JourneyPlan>().Race.Recent.Count);
+        }
+
+        [UnityTest]
         public IEnumerator FirstMaze_FromSpawnThroughEveryPassage_SavesOnce()
         {
             _keyboard = InputSystem.AddDevice<Keyboard>();
@@ -379,6 +422,24 @@ namespace Beatitude.Tests.PlayMode
             Assert.AreNotEqual(first, screens.Q<Label>("review-summary").text);
             Submit(screens, "review-back");
             yield return WaitForPage(screens, "result");
+            var root = Object.FindAnyObjectByType<ProjectLifetimeScope>().Container;
+            var plan = root.Resolve<JourneyPlan>();
+            string code = plan.Race.Board.Code;
+            Submit(screens, "review-result");
+            yield return WaitForPage(screens, "review");
+            Submit(screens, "review-practice");
+            yield return WaitForPage(screens, "hud");
+            Assert.IsTrue(plan.Practicing);
+            Assert.IsNull(plan.Race.Finished);
+            Submit(screens, "pause");
+            yield return WaitForPage(screens, "pause-page");
+            Submit(screens, "restart");
+            yield return WaitForPage(screens, "hud");
+            yield return null;
+            Assert.AreEqual(code, plan.Race.Board.Code);
+            Assert.IsFalse(plan.Campaign);
+            Assert.IsFalse(plan.Practicing);
+            Assert.AreEqual(1, root.Resolve<IProgressionService>().CurrentLevel);
             yield return LoadMain();
             Assert.AreEqual(1, Object.FindAnyObjectByType<ProjectLifetimeScope>().Container.Resolve<IProgressionService>().CurrentLevel);
         }

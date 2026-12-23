@@ -16,9 +16,9 @@ Keep each item open until its check passes. Record the build, device or test env
 
 ### Campaign and puzzle design
 
-- [ ] **Advanced maze designer — Garden tools implemented, Editor review pending.** Follow the [designer checklist](PLAYTEST.md#maze-designer-and-bell-garden). Verify undo, both route previews, blocked export, file round trips and loading a custom Workshop board in Challenges.
+- [ ] **Advanced maze designer — all five biomes implemented, Editor review pending.** Follow the [designer checklist](PLAYTEST.md#maze-designer-and-bell-garden). Verify undo, both route previews, blocked export, file round trips and loading a custom Workshop board in Challenges.
 - [ ] **Advanced environmental puzzles — Bell Garden implemented, scene review pending.** Check the remote switch, sliding wall, crystal order and rotating bridge in the [Main scene playtest](PLAYTEST.md#play-bell-garden). Compare hints, collisions and practice retries while each mechanism is moving.
-- [ ] **Handcrafted campaign progression — Hanging Garden implemented.** Complete the [campaign playtest](PLAYTEST.md#hanging-garden-campaign) for mazes 8–10, including older saves and replay from the map. Review the learning curve with players and extend the approach to the other chapters.
+- [ ] **Handcrafted campaign progression — intermediate puzzles implemented for all islands.** Complete the [campaign playtest](PLAYTEST.md#hanging-garden-campaign) for mazes 8–10, including older saves and replay from the map. Review the learning curve with players and extend the approach to the other chapters.
 - [ ] **Chapter finales — all five implemented, Unity review pending.** Run the [finale checks](PLAYTEST.md#chapter-finales) in the Main scene and on phones. Verify the older maze 5 save, map replays, hint readability, biome unlocks, checkpoints and the return to Stone Sanctuary at maze 26.
 
 - [ ] **Finale music — implemented, listening review pending.** Run `dotnet run --project Tools/ScorePreview -- artifacts/FinaleMusic.wav --finales` to hear the five arrangements. In Unity, collect all crystals to hear the answering notes, reach the arch, then open the map music box. Check that Use finale melody and Undo preserve the original composition. Practice and standalone clears must leave locked music locked.
@@ -32,8 +32,8 @@ Keep each item open until its check passes. Record the build, device or test env
 
 ### Accessibility and competition
 
-- [ ] **Accessibility and localization — core journey in English, Spanish and French.** Cycle Language in Controls and verify saved selection, tilt labels, hints, results, visible focus and scrolling with large text. Check small screens and keyboard navigation. Translate the remaining atlas, music box, online, challenge and replay panels and verify Japanese glyph coverage before offering Japanese. Assistive technology and native speaker review remain open.
-- [ ] **Server-verified ghost competitions.** Online scores are currently player-reported. Version the rules, board definition and tick input stream. Replay submissions on the server to derive the finish tick and score. Test valid runs, altered times, illegal movement and incompatible versions. Keep unverified ghosts separate from competitive rankings.
+- [ ] **Accessibility and localization.** Review English, Spanish and French across all screens. Check large text, left and right thumb layouts, screen readers, focus return, contrast, orientation changes and motion preferences on phones.
+- [ ] **Server-verified ghost competitions.** The optional [trusted replay service](../Server/README.md#verified-weekly-races) matches managed fixtures for all islands. Verify cross-device steering, replay rejection and service capacity before hosting.
 
 ### Mobile optimization and release preparation
 

@@ -25,6 +25,7 @@ namespace Beatitude.Gameplay.Mechanisms
         public bool IsActive => _isActive;
 
         /// <summary>Gets the normalized slide progress [0 = closed, 1 = fully open].</summary>
+        public bool Passable => _grid != null && _grid.IsConnected(_cellA, _cellB);
         public float OpenProgress => _openProgress;
 
         internal void RestoreProgress(float progress)

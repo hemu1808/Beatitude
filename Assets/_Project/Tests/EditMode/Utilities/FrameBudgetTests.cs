@@ -6,6 +6,20 @@ namespace Beatitude.Tests.EditMode.Utilities
     public sealed class FrameBudgetTests
     {
         [Test]
+        public void SustainedFrameMissesReduceEffectsAndRecoveryIsGradual()
+        {
+            var quality = new AdaptiveEffects();
+            for (int i = 0; i < 240; i++) quality.Observe(.033f);
+            Assert.AreEqual(2, quality.Reduction);
+            for (int i = 0; i < 479; i++) quality.Observe(.016f);
+            Assert.AreEqual(2, quality.Reduction);
+            quality.Observe(.016f);
+            Assert.AreEqual(1, quality.Reduction);
+            for (int i = 0; i < 480; i++) quality.Observe(.016f);
+            Assert.AreEqual(0, quality.Reduction);
+        }
+
+        [Test]
         public void HistogramShowsJankEvenWhenTheMedianIsFast()
         {
             var window = new FrameBudget();

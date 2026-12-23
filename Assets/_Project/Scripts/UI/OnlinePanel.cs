@@ -28,9 +28,12 @@ namespace Beatitude.UI
         private bool _restore;
         public bool Busy { get; private set; }
 
-        public OnlinePanel(VisualElement root, ISaveService save, MazeRace race, string[] names,
+        private readonly JourneyLanguage _words;
+
+        public OnlinePanel(VisualElement root, JourneyLanguage words, ISaveService save, MazeRace race, string[] names,
             Action<MazeChallenge, MazeBest> play)
         {
+            _words = words;
             _root = root;
             _save = save;
             _race = race;
@@ -55,18 +58,20 @@ namespace Beatitude.UI
             {
                 if (!string.IsNullOrEmpty(_key.value))
                 {
-                    _status.text = "Save your current key privately, then clear the field to create a new one.";
+                    _status.text = _words["keyKeep"];
                     return;
                 }
                 _key.value = JourneyClient.NewKey();
-                _status.text = "Copy this key and keep it somewhere private.";
+                _status.text = _words["keyCopy"];
             };
             root.Q<Button>("copy-key").clicked += () =>
             {
-                if (!JourneyClient.ValidKey(_key.value)) { _status.text = "Create or paste your private key first."; return; }
+                if (!JourneyClient.ValidKey(_key.value)) { _status.text = _words["keyFirst"]; return; }
                 GUIUtility.systemCopyBuffer = _key.value;
-                _status.text = "Private key copied. Clear the clipboard once stored.";
+                _status.text = _words["keyCopied"];
             };
+            root.Q<Button>("verified-list").clicked += () => Run(client => Rank(client, true, false, true));
+            root.Q<Button>("post-verified").clicked += () => Run(client => Rank(client, true, true, true));
             root.Q<Button>("weekly-list").clicked += () => Run(client => Rank(client, true, false));
             root.Q<Button>("board-list").clicked += () => Run(client => Rank(client, false, false));
             root.Q<Button>("post-board").clicked += () => Run(client => Rank(client, false, true));
@@ -88,15 +93,16 @@ namespace Beatitude.UI
             _week = WeeklyMaze.For(today);
             var until = today.AddDays(7 - ((int)today.DayOfWeek + 6) % 7);
             _root.Q<Label>("weekly-name").text = $"{_names[_week.Biome]}   ·   {_week.Size} × {_week.Size}";
-            _root.Q<Label>("weekly-date").text = $"{_week.Code}\nEnds {until:dd MMM} at 00:00 UTC";
+            _root.Q<Label>("weekly-date").text = $"{_week.Code}\n{_words.Format("weeklyEnd", until.ToString("dd/MM"))}";
             _root.Q<Button>("board-list").SetEnabled(selected != null);
-            _root.Q<Label>("board-code").text = selected == null ? "Choose a valid maze first." : "Selected   ·   " + selected.Code;
+            _root.Q<Label>("board-code").text = selected == null ? _words["selectCode"] : _words["chosen"] + selected.Code;
             var last = _race.Finished;
             bool ready = last?.Ghost != null;
             _root.Q<Label>("share-details").text = ready
-                ? $"{last.Code}   ·   {last.Seconds:0.00} s\nPosting makes the time, move count and ghost public."
-                : "Finish in under three minutes without a hint to post your ghost.";
+                ? $"{last.Code}   ·   {last.Seconds:0.00} s\n{_words["publicPost"]}"
+                : _words["postHint"];
             _root.Q<Button>("post-board").SetEnabled(ready);
+            _root.Q<Button>("post-verified").SetEnabled(ready && last.Code == _week.Code && _race.CanVerify);
             _root.Q<Button>("post-week").SetEnabled(ready && last.Code == _week.Code);
         }
 
@@ -116,17 +122,17 @@ namespace Beatitude.UI
             Busy = true;
             _scroll.SetEnabled(false);
             _root.Q<Button>("online-back").SetEnabled(false);
-            _status.text = "Connecting…";
+            _status.text = _words["connecting"];
             try
             {
                 var client = new JourneyClient(_address.value, _key.value);
                 await action(client);
                 if (!_lifetime.IsCancellationRequested) PlayerPrefs.SetString("journey-server", _address.value.Trim());
             }
-            catch (ArgumentException ex) { _status.text = ex.Message; }
-            catch (InvalidDataException) { _status.text = "Invalid or incompatible server data. Local progress is unchanged."; }
-            catch (IOException ex) { _status.text = ex.Message; }
-            catch (Exception) { _status.text = "Could not complete the request. Check your server and connection."; }
+            catch (ArgumentException ex) { _status.text = _words.Error(ex.Message); }
+            catch (InvalidDataException) { _status.text = _words["invalidServer"]; }
+            catch (IOException ex) { _status.text = _words.Error(ex.Message); }
+            catch (Exception) { _status.text = _words["connectionFail"]; }
             finally
             {
                 Busy = false;
@@ -138,15 +144,15 @@ namespace Beatitude.UI
             }
         }
 
-        private async Task Rank(JourneyClient client, bool weekly, bool post)
+        private async Task Rank(JourneyClient client, bool weekly, bool post, bool verified = false)
         {
             MazeChallenge maze = weekly ? _week : _selected;
             var run = post ? _race.Finished : null;
             if (post && !weekly && !MazeChallenge.TryParse(run?.Code, out maze)) return;
-            var entries = await client.Standings(maze, weekly, run, _lifetime.Token);
+            var entries = await client.Standings(maze, weekly, run, _lifetime.Token, verified, verified && post ? _race.Inputs : null);
             if (_lifetime.IsCancellationRequested) return;
             _rows.Clear();
-            var heading = new Label((weekly ? "Weekly   ·   " : "Maze   ·   ") + maze.Code);
+            var heading = new Label((verified ? _words["verifiedName"] : weekly ? _words["weeklyName"] : _words["mazeName"]) + maze.Code);
             heading.AddToClassList("record");
             _rows.Add(heading);
             int rank = 1;
@@ -155,13 +161,13 @@ namespace Beatitude.UI
                 var rival = entry.run;
                 var button = new Button(() => _play(maze, rival))
                 {
-                    text = $"{rank++:00}    {entry.player}   ·   {rival.Seconds:0.00} s    Race"
+                    text = $"{rank++:00}    {entry.player}   ·   {rival.Seconds:0.00} s    {_words["raceAction"]}"
                 };
                 button.AddToClassList("recent-run");
                 _rows.Add(button);
             }
-            _status.text = entries.Count == 0 ? "No runs yet. Set the first time." :
-                post ? "Run submitted. Showing the top 50." : "Select a rival to race.";
+            _status.text = entries.Count == 0 ? _words["noRuns"] :
+                post ? _words["submitted"] : _words["pickRival"];
             _scroll.schedule.Execute(() => _scroll.ScrollTo(heading));
         }
 
@@ -170,11 +176,11 @@ namespace Beatitude.UI
             ResetTransfer();
             (_revision, _remote) = await client.Inspect(_lifetime.Token);
             if (_lifetime.IsCancellationRequested) return;
-            string cloud = _remote == null ? "Empty" : $"Maze {_remote.Progression.CurrentLevel + 1}   ·   Revision {_revision}";
-            _root.Q<Label>("cloud-details").text = $"Device   ·   Maze {_save.CurrentData.Progression.CurrentLevel + 1}\nCloud   ·   {cloud}";
+            string cloud = _remote == null ? _words["cloudEmpty"] : _words.Format("cloudVersion", _remote.Progression.CurrentLevel + 1, _revision);
+            _root.Q<Label>("cloud-details").text = _words.Format("cloudDevices", _save.CurrentData.Progression.CurrentLevel + 1, cloud);
             _root.Q<Button>("push-save").RemoveFromClassList("hidden");
             _root.Q<Button>("pull-save").EnableInClassList("hidden", _remote == null);
-            _status.text = "Choose which save to keep.";
+            _status.text = _words["cloudWhich"];
             _scroll.schedule.Execute(() => _scroll.ScrollTo(_root.Q<Button>(_remote == null ? "push-save" : "pull-save")));
         }
 
@@ -182,9 +188,9 @@ namespace Beatitude.UI
         {
             _restore = restore;
             var confirm = _root.Q<Button>("confirm-save");
-            confirm.text = restore ? "Replace device & reload" : "Write cloud save";
+            confirm.text = restore ? _words["cloudReload"] : _words["cloudWrite"];
             confirm.RemoveFromClassList("hidden");
-            _status.text = restore ? "Replace local progress with the cloud copy?" : "Replace the cloud copy with this device’s progress?";
+            _status.text = restore ? _words["cloudConfirmLocal"] : _words["cloudConfirmRemote"];
             _scroll.schedule.Execute(() => _scroll.ScrollTo(confirm));
         }
 
@@ -196,7 +202,7 @@ namespace Beatitude.UI
             {
                 await client.Backup(_save.CurrentData, _revision, _lifetime.Token);
                 ResetTransfer();
-                _status.text = "Backup saved. Use the same server and key on your second device.";
+                _status.text = _words["cloudSaved"];
                 return;
             }
             var latest = await client.Inspect(_lifetime.Token);
@@ -204,12 +210,12 @@ namespace Beatitude.UI
             if (_remote == null || latest.revision != _revision)
             {
                 ResetTransfer();
-                _status.text = "Cloud progress changed. Compare again before restoring.";
+                _status.text = _words["cloudChanged"];
                 return;
             }
             JourneyClient.PreserveDeviceData(_remote, _save.CurrentData);
             var saved = await _save.SaveResultAsync(_remote);
-            if (!saved.IsSuccess) { _status.text = "Unable to save locally. Check free space."; return; }
+            if (!saved.IsSuccess) { _status.text = _words["cloudDisk"]; return; }
             SceneManager.LoadScene("Main");
         }
 

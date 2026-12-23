@@ -865,8 +865,12 @@ namespace Beatitude.Tests.EditMode.Scoring
                 Assert.IsTrue(plan.Mastery.Earned(viaCrystals ? 1 : 2));
                 await plan.PrepareCampaignAsync(settings);
                 var next = progress.AttemptBoard;
-                Assert.IsTrue(MazeChallenge.TryParse(next, out var board));
-                Assert.AreEqual((puzzle.Biome + 1) % 5, board.Biome);
+                if (index == 19) Assert.AreEqual(CampaignPuzzle.Breeze.Code, next);
+                else
+                {
+                    Assert.IsTrue(MazeChallenge.TryParse(next, out var board));
+                    Assert.AreEqual((puzzle.Biome + 1) % 5, board.Biome);
+                }
                 Assert.IsTrue(plan.SelectReplay());
                 var replay = plan.Create(index + 1, settings);
                 Assert.AreSame(puzzle, replay.Finale.Puzzle);
@@ -883,9 +887,9 @@ namespace Beatitude.Tests.EditMode.Scoring
                 Assert.AreEqual(0, plan.Race.Recent.Count);
                 plan.Select(false, default);
                 var continued = plan.Create(progression.CurrentLevel, settings);
-                Assert.IsFalse(continued.Authored);
+                Assert.AreEqual(index == 19, continued.Authored);
                 plan.Race.Begin(continued);
-                Assert.AreEqual(next, plan.Race.Board.Code);
+                Assert.AreEqual(next, plan.ActivePuzzle?.Code ?? plan.Race.Board.Code);
             }
         }
 
@@ -951,7 +955,7 @@ namespace Beatitude.Tests.EditMode.Scoring
         {
             var easy = new AdaptiveDifficultyEngine(initialDifficulty: low).GetNextMazeSettings();
             var hard = new AdaptiveDifficultyEngine(initialDifficulty: high).GetNextMazeSettings();
-            int changes = 0;
+            int changes = 0, generated = 0;
             for (int index = 0; index < 25; index++)
             {
                 var a = new JourneyPlan(null).Create(index, easy);
@@ -959,9 +963,14 @@ namespace Beatitude.Tests.EditMode.Scoring
                 Assert.AreEqual(a.Width, b.Width);
                 Assert.AreEqual(a.CollectibleCount, b.CollectibleCount);
                 if (index < 5) Assert.AreEqual(a.Seed, b.Seed);
-                else if (a.Seed != b.Seed) changes++;
+                else if (CampaignPuzzle.At(index) == null)
+                {
+                    generated++;
+                    if (a.Seed != b.Seed) changes++;
+                }
             }
-            Assert.GreaterOrEqual(changes, 12);
+            Assert.AreEqual(11, generated);
+            Assert.AreEqual(generated, changes);
         }
 
         [Test]
@@ -1100,6 +1109,15 @@ namespace Beatitude.Tests.EditMode.Scoring
             Assert.IsTrue(plate.EvaluatePlayerCell(triggerCell));
             Assert.IsTrue(wall.IsActive);
             Assert.IsTrue(grid.IsConnected(cellA, cellB));
+            Assert.IsTrue(wall.Passable);
+            Assert.AreEqual(0f, wall.OpenProgress);
+            grid.Disconnect(cellA, cellB);
+            var timed = new MovingWallMechanism("bell", grid, cellA, cellB, openingTicks: GardenDuet.GateTicks);
+            timed.Activate();
+            for (int i = 1; i < GardenDuet.GateTicks; i++) timed.Tick(LevelController.StepSeconds);
+            Assert.IsFalse(timed.Passable);
+            timed.Tick(LevelController.StepSeconds);
+            Assert.IsTrue(timed.Passable);
         }
 
         [Test]

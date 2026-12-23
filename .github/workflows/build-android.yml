@@ -14,9 +14,17 @@ on:
 
 permissions:
   contents: read
+  checks: write
 
 jobs:
+  unity-tests:
+    uses: ./.github/workflows/unit-tests.yml
+    secrets:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
   build:
+    needs: unity-tests
     name: Build for Android
     if: inputs.build_number == '' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')
     environment: ${{ inputs.build_number != '' && 'mobile-release' || 'android-ci' }}
@@ -87,7 +95,14 @@ jobs:
           androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
           androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
 
-      - name: Verify candidate signature, signer and embedded ARM64 symbols
+      - name: Fetch pinned Android manifest reader
+        if: inputs.build_number != ''
+        run: |
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar
+          echo "378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584  $RUNNER_TEMP/bundletool.jar" | sha256sum --check
+          echo "BUNDLETOOL_JAR=$RUNNER_TEMP/bundletool.jar" >> "$GITHUB_ENV"
+
+      - name: Verify candidate identity, version, signature, signer and embedded ARM64 symbols
         if: inputs.build_number != ''
         env:
           BUILD_NUMBER: ${{ inputs.build_number }}

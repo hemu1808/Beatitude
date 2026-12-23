@@ -108,6 +108,7 @@ namespace Beatitude.Systems.Save
                     return Result<SaveData, SaveError>.Fail(SaveError.InvalidData);
                 }
 
+                awards.RestoreChapters(saveData.Progression?.CurrentLevel ?? 0);
                 saveData.Mastery = awards;
                 if (entries != null)
                 {

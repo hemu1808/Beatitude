@@ -171,3 +171,9 @@
 .strong-contrast Button:focus, .strong-contrast Button:hover {
     color: #08182b; background-color: #ffdb77; border-color: #08182b; }
 .hidden { display: none; }
+
+.hand-left .hud-buttons, .hand-right .hud-buttons { position: absolute; top: auto; bottom: 0; }
+.hand-left .hud-buttons { left: 0; flex-direction: row-reverse; }
+.hand-right .hud-buttons { right: 0; }
+.hand-left .hud-row, .hand-right .hud-row { flex-grow: 1; }
+.hand-left .hud-row .plaque, .hand-right .hud-row .plaque { align-self: flex-start; }

@@ -14,6 +14,7 @@
     <Compile Include="../../Assets/_Project/Scripts/Gameplay/Level/LevelData.cs" />
     <Compile Include="../../Assets/_Project/Scripts/Gameplay/Level/GardenDuet.cs" />
     <Compile Include="../../Assets/_Project/Scripts/Gameplay/Level/FinaleLayout.cs" />
+    <Compile Include="../../Assets/_Project/Scripts/Gameplay/Level/WorkshopBoard.cs" />
     <Compile Include="../../Assets/_Project/Scripts/Gameplay/Level/GardenBoard.cs" />
     <Compile Include="../../Assets/_Project/Scripts/Gameplay/Level/GardenReport.cs" />
     <Compile Include="../../Assets/_Project/Scripts/Gameplay/Level/LevelLoader.cs" />

@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -87,8 +88,29 @@ function owner(req) {
   return createHash('sha256').update(match[1]).digest('hex');
 }
 
+// Optional trusted local .NET verifier. Never fall back to accepting client-reported results.
+let pending = 0;
+async function replay(code, { rules, inputs }, verifier) {
+  if (!verifier) fail(503);
+  if (rules !== 1 || typeof inputs !== 'string' || !inputs.length || inputs.length > 96000 ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(inputs)) fail(400);
+  if (pending >= 2) fail(429);
+  pending++;
+  try {
+    return await new Promise((resolveResult, reject) => {
+      const child = execFile('dotnet', [verifier, code], { timeout: 5000, maxBuffer: 16384, windowsHide: true },
+        (error, output) => {
+          if (error) return reject(Object.assign(error, { status: error.code === 2 ? 422 : 503 }));
+          try { resolveResult(JSON.parse(output)); } catch (invalid) { reject(invalid); }
+        });
+      child.stdin.on('error', () => {}); // early process exit is handled in the callback
+      child.stdin.end(inputs + '\n');
+    });
+  } finally { pending--; }
+}
+
 // Single process. After reading a request, each compare/write pair runs in one event-loop turn.
-export function createServer(directory, clock = Date.now) {
+export function createServer(directory, clock = Date.now, verifier = process.env.BEATITUDE_VERIFIER) {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   async function route(req) {
     if (req.url === '/v1/save') {
@@ -103,19 +125,23 @@ export function createServer(directory, clock = Date.now) {
       persist(path, { revision: revision + 1, save });
       return { revision: revision + 1 };
     }
-    const match = /^\/v1\/(boards|weekly)\/(B1-[A-Z0-9-]+)$/.exec(req.url);
+    const match = /^\/v1\/(boards|weekly|verified)\/(B1-[A-Z0-9-]+)$/.exec(req.url);
     if (!match) fail(404);
     const [, category, code] = match;
     const size = boardSize(code);
+    if (category === 'verified' && !verifier) fail(503);
     const path = join(directory, category + '-' + code + '.json');
     if (req.method === 'POST') {
       const id = owner(req);
-      const { seconds, moves, ghost } = await body(req, 8192);
-      if (category === 'weekly' && code !== weekly(clock())) fail(409);
+      const verified = category === 'verified';
+      const submission = await body(req, verified ? 97000 : 8192);
+      if (category !== 'boards' && code !== weekly(clock())) fail(409);
+      const { seconds, moves, ghost } = verified ? await replay(code, submission, verifier) : submission;
+      if (verified && code !== weekly(clock())) fail(409);
       verifyRun({ seconds, moves, ghost }, size);
       const rows = read(path, []);
       const best = rows.find(row => row.id === id);
-      if (!best || seconds < best.seconds) {
+      if (!best || seconds < best.seconds || (seconds === best.seconds && moves < best.moves)) {
         if (best) rows.splice(rows.indexOf(best), 1);
         rows.push({ id, seconds, moves, ghost });
         rows.sort((a, b) => a.seconds - b.seconds || a.moves - b.moves);

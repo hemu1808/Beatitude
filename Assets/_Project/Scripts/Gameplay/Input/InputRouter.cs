@@ -65,6 +65,13 @@ namespace Beatitude.Gameplay.Input
         }
 
         /// <inheritdoc />
+        public void OrientationChanged()
+        {
+            foreach (var provider in _providers)
+                if (provider is AccelerometerInputProvider gravity) gravity.ResetCalibration();
+            Enable();
+        }
+
         public void Enable() => _active?.Enable();
 
         /// <inheritdoc />

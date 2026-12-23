@@ -117,9 +117,9 @@ namespace Beatitude.UI
             var record = _shell.Q<Label>("personal-best");
             string badges = "";
             for (int i = 0; i < Mastery.Titles.Length; i++)
-                if ((_plan.Awards & (1 << i)) != 0) badges += (badges.Length == 0 ? _words["earned"] + "   ·   " : "  /  ") + Mastery.Titles[i];
+                if ((_plan.Awards & (1 << i)) != 0) badges += (badges.Length == 0 ? _words["earned"] + "   ·   " : "  /  ") + _words["medal" + i];
             if (!_plan.Practicing && race.Rival != null)
-                badges += $"\nRival   ·   {race.Rival.Seconds:0.00} s   ·   {_result.CompletionTimeSeconds - race.Rival.Seconds:+0.00;-0.00;0.00} s";
+                badges += $"\n{_words["reviewRival"]}   ·   {race.Rival.Seconds:0.00} s   ·   {_result.CompletionTimeSeconds - race.Rival.Seconds:+0.00;-0.00;0.00} s";
             _shell.Q<Label>("awards").text = badges.Trim();
             record.text = DescribeRecord(race);
             _shell.Q<Label>("score").text = _words.Format("score", _result.Score);
@@ -148,6 +148,7 @@ namespace Beatitude.UI
             if (_plan.Authored) return _words["puzzleDone"];
             if (race.Assisted) return _words["helpDone"];
             if (race.Previous == null) return _words["first"];
+            if (race.Improved && race.Previous.Seconds == race.Finished.Seconds) return _words["fewerMoves"];
             return race.Improved
                 ? _words.Format("improved", race.Previous.Seconds - _result.CompletionTimeSeconds)
                 : _words.Format("best", race.Previous.Seconds);
@@ -164,7 +165,7 @@ namespace Beatitude.UI
         private string Title(int index) => _plan.Practicing ? _words["practice"] : _plan.Authored ? (_plan.ActivePuzzle?.Title ?? _plan.Duet.Title).ToUpperInvariant() : _plan.Daily ? _words["dailyMaze"]
             : _plan.Challenge != null ? _words["challenge"] : _words.Format("maze", index + 1).ToUpperInvariant();
 
-        private string FeatureGuide() => _plan.ActivePuzzle?.Guide != null ? _words[_plan.ActivePuzzle.Code] : ((_plan.Race.Board?.Biome ?? 0) switch
+        private string FeatureGuide() => _plan.ActivePuzzle?.Guide != null ? _words[_plan.ActivePuzzle.Code] : ((_plan.ActivePuzzle?.Biome ?? _plan.Race.Board?.Biome ?? 0) switch
         {
             1 => _words["gate"],
             2 => _words["ice"],
@@ -239,7 +240,7 @@ namespace Beatitude.UI
                 _lastTenth = tenth;
                 _pace.EnableInClassList("hidden", _plan.Campaign);
                 if (!_plan.Campaign)
-                    _pace.text = _plan.Practicing ? $"{race.Elapsed:0.0} s" : race.Rival != null ? $"{race.Elapsed:0.0} s  ·  Rival {race.Rival.Seconds:0.00} s" :
+                    _pace.text = _plan.Practicing ? $"{race.Elapsed:0.0} s" : race.Rival != null ? $"{race.Elapsed:0.0} s  ·  {_words["reviewRival"]} {race.Rival.Seconds:0.00} s" :
                         race.Previous == null ? $"{race.Elapsed:0.0} s"
                         : $"{race.Elapsed:0.0} s   ·   {_words["bestShort"]} {race.Previous.Seconds:0.00} s";
             }

@@ -17,7 +17,7 @@ namespace Beatitude.Core.Difficulty
         private const float MinDifficulty = 0.10f;
         private const float MaxDifficulty = 1.00f;
         private const float DerivativeDamping = 0.25f;
-        private const float MaxStepUpPerLevel = 0.15f;
+        private const float MaxStepUpPerLevel = 0.045f;
         private const float MaxStepDownPerLevel = 0.28f;
 
         private readonly PlayerPerformanceTracker _tracker;
@@ -77,7 +77,7 @@ namespace Beatitude.Core.Difficulty
             {
                 // Beat target time -> positive signal scaled by how fast they solved it
                 float speedMargin = MathExtensions.Clamp01(1.0f - timeRatio);
-                rawSignal += 0.05f + (0.06f * speedMargin);
+                rawSignal += 0.004f + (0.041f * speedMargin);
                 _masteryStreak++;
             }
             else if (timeRatio > 2.0f)
@@ -99,16 +99,16 @@ namespace Beatitude.Core.Difficulty
                 _masteryStreak = 0;
             }
 
-            // 3. Collectible completion bonus
-            if (result.FoundAllCollectibles && !result.Assisted && result.Retries < 2)
+            // Exploration alone should never force bigger boards.
+            if (timeRatio < .85f && result.FoundAllCollectibles && !result.Assisted && result.Retries < 2)
             {
-                rawSignal += 0.05f;
+                rawSignal += 0.003f;
             }
 
             // 4. Mastery streak momentum + rolling tracker trend
             if (_masteryStreak >= 3)
             {
-                rawSignal += 0.025f;
+                rawSignal += 0.004f;
             }
 
             if (_tracker.Count >= 2)
@@ -116,7 +116,7 @@ namespace Beatitude.Core.Difficulty
                 float trendTimeRatio = _tracker.AverageTimeRatio;
                 if (_tracker.AssistedClears == 0 && trendTimeRatio < 0.85f && _tracker.FullCollectibleClearRate >= 0.5f)
                 {
-                    rawSignal += 0.015f;
+                    rawSignal += 0.002f;
                 }
                 else if (trendTimeRatio > 1.75f || _tracker.AverageRetries > 2.0f)
                 {

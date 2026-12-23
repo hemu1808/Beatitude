@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Gameplay>../../Assets/_Project/Scripts/Gameplay</Gameplay>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../.github/build/Beatitude.Core.csproj" />
+    <Compile Include="$(Gameplay)/Player/PlayerPhysicsBody.cs;$(Gameplay)/Player/IPlayerController.cs" />
+    <Compile Include="$(Gameplay)/Mechanisms/IMechanism.cs;$(Gameplay)/Mechanisms/RotatingPlatformMechanism.cs" />
+    <Compile Include="$(Gameplay)/Tiles/SpecialTiles/IceTile.cs;$(Gameplay)/Tiles/SpecialTiles/SandTile.cs;$(Gameplay)/Tiles/SpecialTiles/ConveyorTile.cs" />
+  </ItemGroup>
+</Project>

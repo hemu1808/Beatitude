@@ -19,8 +19,11 @@ namespace Beatitude.UI
         private string _original;
         public bool IsOpen { get; private set; }
 
-        public IslandMusicBox(VisualElement root, ISaveService save, SanctuaryChimes sound)
+        private readonly JourneyLanguage _words;
+
+        public IslandMusicBox(VisualElement root, JourneyLanguage words, ISaveService save, SanctuaryChimes sound)
         {
+            _words = words;
             _save = save;
             _sound = sound;
             _open = root.Q<Button>("open-music");
@@ -40,6 +43,8 @@ namespace Beatitude.UI
                 _steps[i] = button;
                 row.Add(button);
             }
+            _encore = root.Q<Button>("encore-theme");
+            _encore.clicked += () => { if (Data.Encore(_world) is string notes) Change(notes); };
             _theme = root.Q<Button>("island-theme");
             _theme.clicked += () =>
             {
@@ -56,6 +61,7 @@ namespace Beatitude.UI
             root.Q<Button>("undo-music").clicked += () => Change(_original);
         }
 
+        private readonly Button _encore;
         private Mastery Data => _save.CurrentData.Mastery;
         public void Select(int biome)
         {
@@ -100,21 +106,22 @@ namespace Beatitude.UI
         private void Refresh()
         {
             string notes = Data.Melody(_world);
-            _open.text = IsOpen ? "Close music box" : notes == null ? "Compose a melody" : "Edit island melody";
+            _open.text = IsOpen ? _words["composeClose"] : notes == null ? _words["panel-open-music"] : _words["composeEdit"];
             if (!IsOpen) return;
             string theme = Data.UnlockedTheme(_world);
             _theme.SetEnabled(theme != null && theme != notes);
-            _theme.text = theme == null ? "Clear a maze here to unlock its theme"
-                : theme == notes ? "Island theme loaded" : "Use island theme";
+            _theme.text = theme == null ? _words["composeUnlock"]
+                : theme == notes ? _words["composeLoaded"] : _words["panel-island-theme"];
             string finale = Data.UnlockedFinale(_world);
+            _encore.SetEnabled(Data.Encore(_world) != null);
             _finale.SetEnabled(finale != null && finale != notes);
-            _finale.text = finale == null ? "Clear the chapter to unlock its finale"
-                : finale == notes ? "Finale loaded" : "Use finale melody";
+            _finale.text = finale == null ? _words["composeFinal"]
+                : finale == notes ? _words["composeReady"] : _words["panel-finale-theme"];
             var settings = _save.CurrentData.Settings;
             _caption.text = settings.MusicVolume == 0 || settings.MasterVolume == 0
-                ? "Music is muted. Raise Sound and Music in Controls."
-                : notes == null ? "Original score. Tap a beat to add a note."
-                : "Tap to change pitch. A dot leaves a rest. Back saves your melody.";
+                ? _words["composeMuted"]
+                : notes == null ? _words["composeOriginal"]
+                : _words["composeTip"];
             for (int i = 0; i < _steps.Length; i++)
             {
                 int key = notes == null ? 0 : notes[i] - '0';

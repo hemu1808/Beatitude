@@ -9,6 +9,25 @@ namespace Beatitude.Gameplay.Level
     public sealed class MazeRace
     {
         private readonly ISaveService _save;
+        // The raw 50 Hz input trace stays in memory for the most recent run only.
+        private readonly byte[] _inputs = new byte[GhostTrack.MaxSeconds * RaceClock.StepsPerSecond * 8];
+        private int _written;
+        public bool CanVerify => Finished?.Ghost != null && Finished.CompletionTicks > 0 &&
+            Finished.CompletionTicks * 8 == _written && _written <= _inputs.Length;
+        public string Inputs => CanVerify ? System.Convert.ToBase64String(_inputs, 0, _written) : null;
+
+        public void RecordInput(float x, float y)
+        {
+            if (_recording == null || Assisted || _written >= _inputs.Length) return;
+            void Write(float value)
+            {
+                int bits = System.BitConverter.SingleToInt32Bits(value);
+                for (int i = 0; i < 32; i += 8) _inputs[_written++] = (byte)(bits >> i);
+            }
+            Write(x);
+            Write(y);
+        }
+
         private GhostTrack _recording;
         private GhostTrack _playback;
 
@@ -39,6 +58,7 @@ namespace Beatitude.Gameplay.Level
 
         public void Begin(LevelData level)
         {
+            _written = 0;
             if (level.Authored)
             {
                 // Authored puzzles have no B1 identity and must never read or replace a ranked ghost.
@@ -63,6 +83,8 @@ namespace Beatitude.Gameplay.Level
 
         internal void BeginPractice()
         {
+            Finished = null;
+            Improved = false;
             Assisted = true;
             _recording = null;
             _playback = null;
@@ -94,8 +116,9 @@ namespace Beatitude.Gameplay.Level
             }
             var entries = _save.CurrentData.PersonalBests;
             if (Previous != null) entries.Remove(Previous);
-            Improved = Previous == null || (ticks > 0 && Previous.ClockVersion == RaceClock.Version &&
-                Previous.CompletionTicks > 0 ? ticks < Previous.CompletionTicks : seconds < Previous.Seconds);
+            int comparison = Previous == null ? -1 : ticks > 0 && Previous.ClockVersion == RaceClock.Version &&
+                Previous.CompletionTicks > 0 ? ticks.CompareTo(Previous.CompletionTicks) : seconds.CompareTo(Previous.Seconds);
+            Improved = comparison < 0 || (comparison == 0 && moves < Previous.Moves);
             Finished = new MazeBest
             {
                 Code = Board.Code,

@@ -1,4 +1,4 @@
-﻿# Beatitude internal playtest • 21 December 2026
+﻿# Beatitude internal playtest • 22 December 2026
 
 ## What to play
 
@@ -14,7 +14,7 @@ Daily maze uses a seven by seven Garden board shared by UTC date. A run keeps th
 | Obsidian Void | 16 | The pearl lights connected passages. The violet portal jumps forward once and the return path stays open |
 | Cloud Citadel | 21 | The teal platform turns between open paths and pushes while aligned. Amber slows the pearl |
 
-The five chapters repeat. Adaptive boards are capped at 12 cells per side for readability. For generated mazes after the first five, the campaign ranks seven layouts using distance, forks, turns, branch depth, crystal detours and mechanisms. Try restarting twice or asking for a hint, then finishing quickly. Neither should increase difficulty. Leave for a daily challenge and return to check that the same campaign board is waiting. The current size cap, time targets and feedback effects are tuning choices pending observed play. These are initial biome mechanics with shared architecture and palette changes. Each biome still needs an art and game-feel review on a phone.
+The five chapters repeat. Adaptive boards are capped at 12 cells per side for readability. For generated mazes after the first five, the campaign screens fourteen layouts against chapter targets and ranks the seven closest using distance, forks, turns, branch depth, crystal detours and mechanisms. Try restarting twice or asking for a hint, then finishing quickly. Neither should increase difficulty. Leave for a daily challenge and return to check that the same campaign board is waiting. The current size cap, time targets and feedback effects are tuning choices pending observed play. These are initial biome mechanics with shared architecture and palette changes. Each biome still needs an art and game-feel review on a phone.
 
 ## Haptics on a phone
 
@@ -78,7 +78,7 @@ For the offline walkthrough, open `artifacts/HangingGarden.html` after portable 
 
 ### Edit and share a Garden layout
 
-1. Open **Beatitude → Maze Designer** in the Unity Editor. Select **Bell Garden**. Step through **Direct** and **All crystals**. Confirm 31 and 39 moves, 43 reachable floor cells and a difficulty estimate for the fully open layout.
+1. Open **Beatitude → Maze Designer → Garden** in the Unity Editor. Select **Bell Garden**. Step through **Direct** and **All crystals**. Confirm 31 and 39 moves, 43 reachable floor cells and a difficulty estimate for the fully open layout.
 2. Use **Crystal** on the gold plate. Expect an overlap warning and disabled export. Undo, redo and undo again. With **Switch**, move the switch to the bottom right cell behind its own wall. Expect an unreachable arch. Undo to recover the valid board.
 3. Use **Passage** or **Wall** on a pair of adjacent bank cells. Escape cancels a pending pair. **Bridge** moves the crossing and its gold plate together. Keep at least one crystal south of the river and leave a route to every floor cell before the finish.
 4. Use **Export...** to save a `BG1` text file, select a different template, then use **Open...** to reload the file. Compare the paths, markers and route lengths. Opening a malformed or unsolvable file should leave the current draft intact.
@@ -154,9 +154,9 @@ In Unity, choose **Controls → Route via crystals**. Close and reopen the app t
 
 ### Personal bests and ranking
 
-Unassisted campaign, daily and practice finishes update an on-device list of ten recently completed layouts. Each keeps the fastest time, its move count and, for times up to three minutes, a compressed path sampled at 12 Hz. Longer times still qualify for records. These local gameplay records are separate from optional statistics. The Show best run setting controls visibility. It does not disable recording. Only an explicit Copy writes to the clipboard.
+Unassisted generated campaign, daily and B1 rematch finishes update an on-device list of ten recently completed layouts. Each keeps the fastest time, the fewest moves at that time and, for times up to three minutes, a compressed path sampled at 12 Hz. Longer times still qualify for records. These local gameplay records are separate from optional statistics. The Show best run setting controls visibility. It does not disable recording. Only an explicit Copy writes to the clipboard.
 
-Verify replay after relaunch, pause and restart. Check the pace ring disappears when the best time elapses, hides for reduced motion and jumps across portals. A failed save must block Race again until retry succeeds. A campaign or daily rematch uses practice mode. It must never award another campaign clear or daily credit.
+Verify replay after relaunch, pause and restart. Check the pace ring disappears when the best time elapses, hides for reduced motion and jumps across portals. A failed save must block Race again until retry succeeds. A campaign or daily rematch can set a new personal record. It must never award another campaign clear or daily credit. Checkpoint practice, including practice launched from a replay section, is always unranked.
 
 ## Garden gate scoring
 
@@ -171,7 +171,7 @@ After an unassisted clear of three minutes or less, select Watch replay. Pause t
 ## Atlas, wind and sound
 
 1. Select the chapter name and rotate the map by dragging, tapping an island or using the arrows. The first 25 campaign layouts cleared with this version are kept for replay. A previously cleared maze with no saved layout stays disabled. Practice leaves campaign progress alone.
-2. Check the six mastery goals under the map. Each new badge alternates a pearl and a trail. Select a reward, go back and relaunch. Check the chosen finish in the next maze.
+2. Check the eight mastery goals under the map. Each new badge alternates a pearl and a trail. Select a reward, go back and relaunch. Check the chosen finish in the next maze.
 3. Use Hint near a gate and a portal. The next four steps should reroute with the pearl for five seconds. Assisted clears still advance a journey but cannot replace ghost records or be posted.
 4. Play Cloud Citadel and wait on the teal platform. It pauses between turns and pushes only into open paths. Check the lighting over two minutes. Reduced motion should leave a static sky and snap the directional marker without changing the physics.
 5. Pick an island and compose a melody. Check the note pads, undo, the original score and persistence after relaunch. Verify that a different island retains its own music. Inspecting the map without editing should leave the save file untouched.
@@ -183,11 +183,11 @@ Follow the [server guide](../Server/README.md) using isolated test keys. Play th
 
 ## Data and compatibility
 
-The v2 JSON format adds optional difficulty, tilt dead zone, mastery, atlas and replay fields. Missing optional fields use defaults. An existing level index remains valid, but the new opening seeds and size policy can change an unfinished board on upgrade. A level starts over on relaunch. A save retains the adaptive rating, selected campaign board code, retries and hint use. Exiting before the next save can lose the latest changes. The rolling performance window, derivative and mastery streak restart on launch. New personal bests include integer ticks and a clock version. Older seconds-only records retain their original duration.
+The v2 JSON format adds optional difficulty, tilt dead zone, mastery, atlas and replay fields. Missing optional fields use defaults. An existing level index remains valid, but the new opening seeds and size policy can change an unfinished board on upgrade. A level starts over on relaunch. A save retains the adaptive rating, selected campaign board code, retries and hint use. The first hint and each restart queue a write. Leaving a paused campaign awaits that write and shows a retryable error on failure. Suspension queues a snapshot. Force-quitting during a write can still lose the last change. The rolling performance window, derivative and mastery streak restart on launch. New personal bests include integer ticks and a clock version. Older seconds-only records retain their original duration.
 
-**Copy the entire local save directory when moving or backing up progress.** Above 512 level scores or 512 times the local file becomes a v3 envelope. It stores recent records inline and references immutable pages in `save.history`. The three rotating backups can share those pages. Losing a shared page can affect multiple generations. Older clients reject this envelope. The in-memory journey and cloud transfer still contain every record. A cloud upload over 512 KiB stops before submission.
+**Copy the entire local save directory when moving or backing up progress.** Above 512 level scores or 512 times the local file becomes a v3 envelope. It stores recent records inline and references immutable pages in `save.history`. The three rotating backups can share those pages. Each new page has an independently written, digest-checked spare. A successful subsequent save rebuilds missing replicas, including pages from earlier builds. Loss of both copies can still affect multiple generations. Older clients reject this envelope. The in-memory journey and cloud transfer still contain every record. A cloud upload over 512 KiB stops before submission.
 
-Test with disposable data. Load a v2 journey above the threshold, change a setting and save. Restart and compare all scores and times. Remove one page from a copy and confirm recovery selects a readable backup or offers retry without replacing the damaged file. On threaded platforms, disk operations run in order on a worker. Wait for completion before exiting. WebGL uses a synchronous fallback.
+Test with disposable data. Load a v2 journey above the threshold, change a setting and save. Restart and compare all scores and times. Damage a shared page in a disposable copy. Confirm the latest progress survives using its spare. Damage both copies and confirm recovery selects a readable backup or offers retry without replacing the damaged file. On threaded platforms, disk operations run in order on a worker. Wait for completion before exiting. WebGL uses a synchronous fallback.
 
 Saves require numeric integer progression.currentLevel after migration. Missing progression, missing current level, invalid values or duplicate keys are rejected. This deliberately rejects settings-only files that used to look like a fresh journey. Recovery tries the rotating backups. If none are readable, keep all files and investigate before reset. A newer-version save is protected. Use disposable app data to simulate corruption. Do not overwrite a real journey to test recovery.
 
@@ -217,6 +217,22 @@ Run `./Tools/test-managed.ps1 -FullSweep` for all 16,000 configurations. Without
 `RaceRegressionTests` schedules the opening route at 5, 30, 60, 90 and 120 FPS. It checks completion ticks, elapsed time, moves and encoded ghost data using the managed physics body and level. For each generated board, a forward search tracks collected crystals, gate access and one-use portal state independently of the route planner. It verifies legal direct and collection walks, then drives cell events with the time target met to isolate the scoring rule. The route check does not measure how fast a person can roll the pearl.
 
 ## Validation evidence
+
+### 22 December 2026 — engineering follow-up
+
+- The 12-assembly build and 455 managed tests include the 16,000-board sweep. The portable run passed 249 overlapping tests, 26 Node checks with replay fixtures, and ten audio checks. Six release-fixture tests and workflow lint passed. Android and iOS development symbols compiled against local desktop references, including the profiler scopes.
+- Five consecutive weekly fixtures reproduced the client time, move count and ghost in the headless verifier. Repeat on IL2CPP devices before opening the verified leaderboard. A server replay validates a physically legal run under its rules. It cannot identify human input.
+- A separate steering probe completed 180 full-collection cases across six fixed ratings at collection par with three internal stars. In a fast simulated campaign, full routes at mazes 20–22 measured 61, 28 and 60 moves. That simulation first reached the rating ceiling at maze 18. A run using 2.5 times the measured durations stayed below the ceiling for 30 mazes. These are synthetic tuning checks. Measure player times on phones before finalizing thresholds.
+- The latest isolated Unity attempt exited with 198 before EditMode because the Editor has no valid license. Neither mobile module was installed. The new scheduled steering and replay-practice scene checks have compiled and still need execution. The signed packages, device controls, sustained performance, screen-reader behavior and audio need independent verification.
+
+#### Focused regression checks
+
+1. Clear mazes 4, 13, 18 and 21. The direct and collection move counts should be 24/38, 20/34, 19/37 and 18/28. Reload a legacy generated attempt and confirm its B1 identity survives. Clear an old generated chapter ending and check the finale melody without losing a custom composition.
+2. Pause after a hint, leave and reopen. Check retry count and hint history. Simulate a failed write and retry from pause. Confirm a generated Garden gate disappears on connection and the authored door remains closed for 25 ticks.
+3. Open a results replay, select a section and choose **Practice this section**. Verify prior pickups, gates, portal and wind state. Retry the checkpoint, restart the same board, then reload. The original clear should be the only campaign advancement. Previous-session ghosts should only offer playback.
+4. Open **Beatitude → Maze Designer → Stone, Crystal, Void and Cloud**. Try each floor tool, isolate a cell and remove one portal endpoint. Check invalid export blocking, undo and redo. Round-trip a valid BW1 file and launch it from Workshop. Garden files still use the Garden editor.
+5. Check Spanish and French on the map, composer, recovery, challenge, replay and online panels. Try left and right thumb layouts, larger text and contrast. Rotate during play and calibration, interrupt motion updates, and confirm old steering stops within 0.2 seconds. Resume should require a fresh reading.
+6. Inspect Unity Profiler samples under `Beatitude.LoadSave`, `Beatitude.BootSettings`, `Beatitude.CampaignBoard`, `Beatitude.BuildLevel`, `Beatitude.CollectionRoute`, `Beatitude.Results` and `Beatitude.WriteSave`. Check reduced decoration under sustained load and gradual recovery. Confirm wind and hint changes remain immediate.
 
 ### 22 December 2026 — island presentation, music, language and mobile preparation
 
@@ -337,7 +353,7 @@ Compare the same path with the default trail and a custom trail. The `Beatitude.
 Normal pushes still run the Android bundle and iOS Xcode project jobs. A candidate is an explicit **Run workflow** on **Build Android** or **Build iOS** from main or a release branch with a positive `build_number`. Choose a new store build number for each platform. Leaving this field empty keeps the normal build path.
 
 1. Configure the GitHub **mobile-release** environment. Restrict deployment branches and require review before signing. Keep production signing secrets there. Use **android-ci** with separate Android CI credentials for ordinary pushes. Check for old signing secrets at repository level because actions can fall back to them. Unity jobs also need the [existing license secrets](../README.md#ci-secrets-github--settings--secrets--actions).
-2. For Android, set `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASS`, `ANDROID_KEYALIAS_NAME` and `ANDROID_KEYALIAS_PASS` as secrets. Set the environment variable `ANDROID_UPLOAD_SHA256` to the SHA-256 fingerprint of the expected upload certificate. The [GameCI builder](https://game.ci/docs/github/builder/) receives the version code and key. The Unity batch initializer enables the custom keystore and [embedded symbols](https://docs.unity3d.com/ja/current/ScriptReference/Android.UserBuildSettings.DebugSymbols-format.html). A candidate must pass its JAR signature check, signer comparison and ARM64 library and symbol checks. Inspect the bundle in the Android tooling to confirm the application ID and version code.
+2. For Android, set `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASS`, `ANDROID_KEYALIAS_NAME` and `ANDROID_KEYALIAS_PASS` as secrets. Set the environment variable `ANDROID_UPLOAD_SHA256` to the SHA-256 fingerprint of the expected upload certificate. The [GameCI builder](https://game.ci/docs/github/builder/) receives the version code and key. The Unity batch initializer enables the custom keystore and [embedded symbols](https://docs.unity3d.com/ja/current/ScriptReference/Android.UserBuildSettings.DebugSymbols-format.html). A candidate must pass its JAR signature check, signer comparison and ARM64 library and symbol checks. The workflow uses pinned bundletool to read the base manifest and compare the application ID and version code before recording a candidate. Both mobile builds depend on EditMode and PlayMode jobs for the same commit.
 3. For iOS, set `IOS_TEAM_ID` as an environment variable. Store `IOS_CERTIFICATE_BASE64` (distribution certificate and private key in PKCS#12), `IOS_CERTIFICATE_PASSWORD` and `IOS_PROFILE_BASE64` (App Store profile for `com.hemu1808.beatitude`) as secrets. The macOS runner imports a [temporary signing keychain](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications), sets the app build number, archives and exports locally. Verify the IPA signature, bundle identity, build number and UnityFramework dSYM.
 4. Download the **Beatitude-Android** or **Beatitude-iOS** artifact within 14 days. Match the SHA-256 digests and commit in `manifest.json`. Retain the AAB with embedded symbols, IPA and dSYMs in the release archive. Check symbolication against a test crash. The workflows do not upload to Play Console, App Store Connect or TestFlight.
 5. Run the [device gates](#device-and-release-gates) before any distribution. The release fixture tests use simulated archives and signer output. Actual credentials, the Android toolchain, macOS and native device checks are still required.

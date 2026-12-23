@@ -51,6 +51,16 @@ class CandidateTests(unittest.TestCase):
         with patch('subprocess.check_output', side_effect=['jar verified.', cert]):
             candidate.verify_android(bundle, 'ab' * 32)
 
+    def test_manifest_must_match_before_recording_candidate(self):
+        manifest = ('<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
+                    'package="{}" android:versionCode="{}"/>')
+        for app, code in [('wrong.app', '42'), (candidate.BUNDLE, '43')]:
+            with patch('subprocess.check_output', return_value=manifest.format(app, code)):
+                with self.assertRaises(ValueError):
+                    candidate.verify_android_identity(self.bundle(), '42', 'tool.jar')
+        with patch('subprocess.check_output', return_value=manifest.format(candidate.BUNDLE, '42')):
+            candidate.verify_android_identity(self.bundle(), '42', 'tool.jar')
+
     def test_ios_identity_and_build(self):
         package = self.root / 'test.ipa'
         for identifier in ['other.app', candidate.BUNDLE]:

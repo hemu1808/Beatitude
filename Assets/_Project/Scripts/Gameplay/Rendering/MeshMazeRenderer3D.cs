@@ -158,7 +158,7 @@ namespace Beatitude.Gameplay.Rendering
             if (_gate == null || _door == null || !_door.activeSelf) return;
             _door.transform.position = (GetWorldPosition(_gateA) + GetWorldPosition(_gateB)) * 0.5f
                 + Vector3.up * (_wallHeight * (0.5f - _gate.OpenProgress));
-            if (_gate.OpenProgress >= 1f) _door.SetActive(false);
+            if (_gate.Passable) _door.SetActive(false);
         }
 
         private void ShowGate()

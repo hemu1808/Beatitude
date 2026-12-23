@@ -37,7 +37,11 @@ namespace Beatitude.Gameplay.Level
         {
             // The player may cross the arch before the renderer's next tick.
             Race.Assisted = true;
-            if (Campaign && _save != null) _save.CurrentData.Progression.AttemptHint = true;
+            if (Campaign && _save != null && !_save.CurrentData.Progression.AttemptHint)
+            {
+                _save.CurrentData.Progression.AttemptHint = true;
+                SaveAttempt();
+            }
             _hintUntil = Race.Elapsed + 5f;
         }
 
@@ -66,6 +70,7 @@ namespace Beatitude.Gameplay.Level
         public MazeChallenge Challenge { get; private set; }
         public GardenDuet Duet { get; private set; }
         public CampaignPuzzle ChapterPuzzle { get; private set; }
+        private FinaleLayout _workshop;
         private CampaignPuzzle _replay;
         public CampaignPuzzle ActivePuzzle => ChapterPuzzle ?? _replay;
         public bool Authored => ActivePuzzle != null || Duet != null;
@@ -78,7 +83,25 @@ namespace Beatitude.Gameplay.Level
         public void Restart()
         {
             Retries++;
-            if (Campaign && _save != null) _save.CurrentData.Progression.AttemptRetries = Retries;
+            if (Campaign && _save != null)
+            {
+                _save.CurrentData.Progression.AttemptRetries = Math.Min(1000, Retries);
+                SaveAttempt();
+            }
+        }
+
+        public Task<bool> AttemptWrite { get; private set; } = Task.FromResult(true);
+
+        public void SaveAttempt()
+        {
+            if (Campaign && _save?.CurrentData.Progression.AttemptBoard != null)
+                AttemptWrite = WriteAsync();
+        }
+
+        private async Task<bool> WriteAsync()
+        {
+            try { await _save.SaveAsync(); return true; }
+            catch (System.IO.IOException) { return false; }
         }
         public int Streak => _save.CurrentData.DailyChallenge.CurrentStreak;
         public bool CompletedToday => _save.CurrentData.DailyChallenge.LastCompletedSeed == _daily.GetTodaySeed();
@@ -91,11 +114,20 @@ namespace Beatitude.Gameplay.Level
             Challenge = null;
             Duet = null;
             ChapterPuzzle = null;
+            _workshop = null;
             _replay = null;
             Daily = daily;
             Retries = 0;
             _date = utc.Date;
             StartError = null;
+        }
+
+        public void SelectWorkshop(FinaleLayout layout)
+        {
+            if (layout?.Puzzle.Code != "BW1") throw new ArgumentException(nameof(layout));
+            Select(false, default);
+            _workshop = layout;
+            _replay = layout.Puzzle;
         }
 
         public void SelectDuet() => SelectPuzzle(CampaignPuzzle.Duet);
@@ -139,7 +171,7 @@ namespace Beatitude.Gameplay.Level
         {
             _hintUntil = 0f;
             Awards = 0;
-            if (StandalonePuzzle) return Duet?.Level() ?? FinaleLayout.Level(_replay, true);
+            if (StandalonePuzzle) return _workshop?.Level(true) ?? Duet?.Level() ?? FinaleLayout.Level(_replay, true);
             if (Challenge != null) return LevelData.FromChallenge(Challenge);
             if (Daily)
                 return new LevelData { IsDaily = true, Width = 7, Height = 7, Seed = _daily.GetDailySeed(_date),
@@ -171,7 +203,7 @@ namespace Beatitude.Gameplay.Level
         {
             var progress = _save.CurrentData.Progression;
             int index = progress.CurrentLevel;
-            if (index < Sizes.Length) return;
+            if (index < Sizes.Length - 1) return;
             string saved = progress.AttemptBoard;
 #if UNITY_WEBGL && !UNITY_EDITOR
             var board = await Task.FromResult(CampaignBoard(index, settings, saved));
@@ -185,9 +217,12 @@ namespace Beatitude.Gameplay.Level
         private static (MazeChallenge generated, CampaignPuzzle puzzle) CampaignBoard(
             int index, DifficultySettings settings, string code)
         {
+#if ENABLE_PROFILER && UNITY_5_3_OR_NEWER
+            using var scope = new Unity.Profiling.ProfilerMarker("Beatitude.CampaignBoard").Auto();
+#endif
             bool guided = index < Sizes.Length;
             int chapterLimit = Math.Min(8 + index / 5, 12);
-            int size = guided ? Sizes[index] : Math.Max(5, Math.Min(chapterLimit, settings.MazeWidth));
+            int size = guided ? Sizes[index] : CampaignSelector.Size(index, settings.MazeWidth);
             var level = new LevelData
             {
                 LevelIndex = index, Width = size, Height = size,
@@ -197,7 +232,8 @@ namespace Beatitude.Gameplay.Level
                 RouteTiming = true
             };
 
-            if (!guided && MazeChallenge.TryParse(code, out var saved) &&
+            if (MazeChallenge.TryParse(code, out var saved) &&
+                (!guided || (saved.Seed == level.Seed && saved.Size == size && saved.Crystals == level.CollectibleCount)) &&
                 saved.Biome == (int)level.Biome && saved.Size <= chapterLimit)
                 return (saved, null);
 
@@ -218,7 +254,11 @@ namespace Beatitude.Gameplay.Level
                 Awards = Mastery.Award(ChapterPuzzle, all, par);
             else if (Race.Board != null)
                 Awards = Mastery.Award(Race.Board, Campaign ? result.LevelIndex : -1, all, par, Daily,
-                    Race.Improved && Race.Previous != null);
+                    Race.Improved && Race.Previous != null && Race.Finished.Seconds < Race.Previous.Seconds);
+            if (ChapterPuzzle != null || Race.Board != null)
+                Awards |= Mastery.AwardObjectives(ChapterPuzzle?.Biome ?? Race.Board.Biome,
+                    !UsedAssistance && result.CompletionTimeSeconds > 0 &&
+                    result.CompletionTimeSeconds <= result.OptimalLength, all);
         }
 
         public void Complete(int seed, float difficulty)

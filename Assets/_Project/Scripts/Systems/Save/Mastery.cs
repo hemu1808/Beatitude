@@ -10,11 +10,33 @@ namespace Beatitude.Systems.Save
     [JsonObject(MemberSerialization.OptIn)]
     public sealed class Mastery
     {
-        public static readonly string[] Titles = { "Arrival", "Full bloom", "Compass", "Sunrise", "Echo", "Traveller" };
+        public static readonly string[] Titles = { "Arrival", "Full bloom", "Compass", "Sunrise", "Echo", "Traveller", "Swift", "Pathfinder" };
         public static readonly string[] Goals = { "Clear a maze", "Find every crystal", "Meet par without hints",
-            "Complete a daily maze", "Beat your own time", "Clear all five biomes" };
-        public static readonly string[] Pearls = { "Opal", "Jade", "Rose quartz", "Solar" };
-        public static readonly string[] Trails = { "Off", "Mist", "Fireflies", "Aurora" };
+            "Complete a daily maze", "Beat your own time", "Clear all five biomes",
+            "Beat direct par in seconds without hints", "Find every crystal in all five biomes" };
+        public static readonly string[] Pearls = { "Opal", "Jade", "Rose quartz", "Solar", "Moonstone" };
+        public static readonly string[] Trails = { "Off", "Mist", "Fireflies", "Aurora", "Embers" };
+
+        [JsonProperty("chapters")] private int _chapters;
+        [JsonProperty("explored")] private int _explored;
+
+        internal void RestoreChapters(int nextLevel)
+        {
+            // Progression is sequential. Older saves may predate the atlas entirely.
+            _chapters |= (1 << Math.Min(5, Math.Max(0, nextLevel / 5))) - 1;
+        }
+
+        public int AwardObjectives(int biome, bool swift, bool all)
+        {
+            if (biome < 0 || biome > 4) return 0;
+            if (all) _explored |= 1 << biome;
+            int before = Badges;
+            Badges |= (swift ? 64 : 0) | (_explored == 31 ? 128 : 0);
+            return before ^ Badges;
+        }
+
+        public string Encore(int world) => Earned(6) && Earned(7) && UnlockedTheme(world) != null
+            ? new[] { "13243542", "25241321", "35425312", "54203120", "51342531" }[world] : null;
 
         [JsonProperty("badges")] public int Badges { get; private set; }
         [JsonProperty("biomes")] public int Biomes { get; private set; }
@@ -31,7 +53,9 @@ namespace Beatitude.Systems.Save
         {
             if (world < 0 || world >= CampaignPuzzle.Finales.Count) return null;
             var puzzle = CampaignPuzzle.Finales[world];
-            return Atlas.TryGetValue(puzzle.Index, out var code) && CampaignPuzzle.Saved(puzzle.Index, code) == puzzle
+            return (_chapters & (1 << world)) != 0 ||
+                (Atlas.TryGetValue(puzzle.Index, out var code) && (CampaignPuzzle.Saved(puzzle.Index, code) == puzzle ||
+                 (MazeChallenge.TryParse(code, out var board) && board.Biome == world)))
                 ? SanctuaryScore.FinaleTheme(world) : null;
         }
 
@@ -80,7 +104,7 @@ namespace Beatitude.Systems.Save
 
         internal Mastery Snapshot()
         {
-            var copy = new Mastery { Badges = Badges, Biomes = Biomes, Pearl = Pearl, Trail = Trail };
+            var copy = new Mastery { _chapters = _chapters, _explored = _explored, Badges = Badges, Biomes = Biomes, Pearl = Pearl, Trail = Trail };
             foreach (var pair in Atlas) copy.Atlas.Add(pair.Key, pair.Value);
             foreach (var pair in _melodies) copy._melodies.Add(pair.Key, pair.Value);
             return copy;
@@ -90,7 +114,8 @@ namespace Beatitude.Systems.Save
         {
             int Value(string key, int maximum) => int.TryParse(data?[key]?.ToString(), out int value) &&
                 value >= 0 && value <= maximum ? value : 0;
-            var result = new Mastery { Badges = Value("badges", 63), Biomes = Value("biomes", 31) };
+            var result = new Mastery { _chapters = Value("chapters", 31), _explored = Value("explored", 31),
+                Badges = Value("badges", 255), Biomes = Value("biomes", 31) };
             result.Pearl = Value("pearl", result.PearlCount - 1);
             result.Trail = Value("trail", result.TrailCount - 1);
             if (data?["melodies"] is JObject melodies)
